@@ -27,6 +27,13 @@ export const dayAndTime = (value: string | Date) =>
     timeZone: INDIA,
   });
 
+export const time = (value: string | Date) =>
+  new Date(value).toLocaleTimeString('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: INDIA,
+  });
+
 export const minutesSince = (value: string | Date, now = new Date()) =>
   Math.max(0, Math.round((now.getTime() - new Date(value).getTime()) / 60_000));
 

@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import { sql } from 'kysely';
 import { toAcres, type AreaUnit } from '@shared/area.ts';
 import { FIELD_NAMES } from '@shared/field-names.ts';
-import type { Crop, Source } from '@shared/labels.ts';
+import type { Crop, MachineType, Source } from '@shared/labels.ts';
+import { atHour } from '@shared/plan.ts';
 import { now } from '../../server/clock.ts';
 import { config } from '../../server/config.ts';
 import { db } from '../../server/db.ts';
 import { createBookings } from '../../server/rules/bookings.ts';
+import { planAsOf } from '../../server/rules/plan.ts';
 import { saveVoiceNote } from '../../server/rules/files.ts';
 import type { CurrentUser } from '../../server/rules/login.ts';
 import { hashPassword } from '../../server/rules/passwords.ts';
@@ -14,6 +16,8 @@ import { FIRST_NAMES, LAST_NAMES, STAFF } from './people.ts';
 import { DISTRICTS, VILLAGES } from './places.ts';
 
 const FARMERS = 1200;
+/** The first callers already have a time. The rest wait, so there is something to plan. */
+const PLANNED_ALREADY = 18;
 
 // The same numbers every time, so the demo is repeatable.
 let state = 20261226;
@@ -48,6 +52,7 @@ export async function seed() {
   await addGroups();
   await addBookings(manager);
   await addOpenRequests(manager);
+  await sendOperatorHome(manager);
   console.log(`Demo data is ready: ${FARMERS} farmers in ${VILLAGES.length} villages.`);
 }
 
@@ -108,6 +113,7 @@ export async function addFleetAndRentals() {
         name: 'Tractor + Rotavator',
         unit: 'HOUR',
         rate_paise: 100000,
+        minutes_per_acre: 60,
         sort_order: 1,
       },
       {
@@ -115,6 +121,7 @@ export async function addFleetAndRentals() {
         name: 'Seed Drill',
         unit: 'ACRE',
         rate_paise: 90000,
+        minutes_per_acre: 40,
         sort_order: 2,
       },
       {
@@ -122,6 +129,7 @@ export async function addFleetAndRentals() {
         name: 'Combine Harvester',
         unit: 'ACRE',
         rate_paise: 200000,
+        minutes_per_acre: 30,
         sort_order: 3,
       },
       {
@@ -129,6 +137,7 @@ export async function addFleetAndRentals() {
         name: 'Straw Reaper',
         unit: 'ACRE',
         rate_paise: 120000,
+        minutes_per_acre: 30,
         sort_order: 4,
       },
       {
@@ -146,6 +155,21 @@ export async function addFleetAndRentals() {
         sort_order: 6,
       },
     ])
+    .execute();
+  const needs: Record<string, MachineType[]> = {
+    ROTAVATOR: ['TRACTOR'],
+    SEED_DRILL: ['SEED_DRILL', 'TRACTOR'],
+    HARVESTER: ['HARVESTER'],
+    STRAW_REAPER: ['STRAW_REAPER', 'TRACTOR'],
+  };
+  const types = await db.selectFrom('rental_types').select(['id', 'code']).execute();
+  await db
+    .insertInto('rental_type_machines')
+    .values(
+      types.flatMap(({ id, code }) =>
+        (needs[code] ?? []).map((machine_type) => ({ rental_type_id: id, machine_type })),
+      ),
+    )
     .execute();
 }
 
@@ -218,9 +242,15 @@ async function addFarmers() {
   }
 }
 
-/** Three farmer groups. Each is led by its sarpanch and has more than twenty families. */
+/** Three farmer groups with agreed rates. Each is led by its sarpanch and has over twenty families. */
 async function addGroups() {
-  for (const village of ['Ajnod', 'Barotha', 'Tajpur']) {
+  const rentals = await db.selectFrom('rental_types').select(['id', 'code']).execute();
+  const agreed: Record<string, Record<string, number>> = {
+    Ajnod: { SEED_DRILL: 850, HARVESTER: 1900 },
+    Barotha: { SEED_DRILL: 850, ROTAVATOR: 950 },
+    Tajpur: { HARVESTER: 1850 },
+  };
+  for (const [village, rates] of Object.entries(agreed)) {
     const { id: villageId } = await db
       .selectFrom('villages')
       .select('id')
@@ -249,6 +279,16 @@ async function addGroups() {
         'id',
         'in',
         members.map((member) => member.id),
+      )
+      .execute();
+    await db
+      .insertInto('group_rates')
+      .values(
+        Object.entries(rates).map(([code, rupees]) => ({
+          group_id: group.id,
+          rental_type_id: rentals.find((rental) => rental.code === code)!.id,
+          rate_paise: rupees * 100,
+        })),
       )
       .execute();
   }
@@ -281,7 +321,9 @@ async function addBookings(manager: CurrentUser) {
   const orders = plan
     .flatMap((line) => Array.from({ length: line.total }, () => ({ ...line, askedAt: callTime() })))
     .sort((a, b) => a.askedAt.getTime() - b.askedAt.getTime());
+  const earlyToday = atHour(dayFromNow(0), 4);
   for (const [i, order] of orders.entries()) {
+    if (i === PLANNED_ALREADY) await planAsOf(manager, { kind: 'QUEUE' }, earlyToday);
     const rental = rentals.find((type) => type.code === order.code)!;
     const farmer = farmers[(i * 37) % farmers.length]!;
     const from = between(...order.from);
@@ -311,6 +353,20 @@ async function addBookings(manager: CurrentUser) {
   await sql`UPDATE bookings SET created_at = asked_at + interval '20 minutes'`.execute(db);
   await sql`UPDATE messages m SET created_at = b.created_at, sent_at = b.created_at
     FROM bookings b WHERE b.id = m.booking_id`.execute(db);
+}
+
+/** One operator has gone home to sow his own field. */
+async function sendOperatorHome(manager: CurrentUser) {
+  const operator = await db
+    .selectFrom('users')
+    .select('id')
+    .where('name', '=', 'Lokesh Panwar')
+    .executeTakeFirstOrThrow();
+  await planAsOf(
+    manager,
+    { kind: 'LEAVE', operatorId: operator.id, from: dayFromNow(0), to: dayFromNow(2) },
+    atHour(dayFromNow(0), 4),
+  );
 }
 
 /** Calls still waiting for someone to pick up. */

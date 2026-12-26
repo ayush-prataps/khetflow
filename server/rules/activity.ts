@@ -5,7 +5,7 @@ export const logActivity = (
   tx: Db,
   userId: number | null,
   action: string,
-  entity: 'request' | 'booking' | 'farmer' | 'field',
+  entity: 'request' | 'booking' | 'farmer' | 'field' | 'operator' | 'group',
   entityId: number,
   note?: string,
 ) =>

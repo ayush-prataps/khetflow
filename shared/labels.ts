@@ -22,7 +22,7 @@ export const AREA_UNITS = { BIGHA: 'bigha', ACRE: 'acre' };
 export const RENTAL_UNITS = { HOUR: 'hour', ACRE: 'acre', DAY: 'day' };
 export type RentalUnit = keyof typeof RENTAL_UNITS;
 
-export const BOOKING_STATUS = { WAITING: 'Waiting', CANCELLED: 'Cancelled' };
+export const BOOKING_STATUS = { WAITING: 'Waiting', SCHEDULED: 'Planned', CANCELLED: 'Cancelled' };
 export type BookingStatus = keyof typeof BOOKING_STATUS;
 
 export const MACHINE_TYPES = {

@@ -7,6 +7,7 @@ import { db, type Db } from '../db.ts';
 import { AppError, invalid, notFound } from '../errors.ts';
 import { booked } from '../messaging/hindi.ts';
 import { logActivity } from './activity.ts';
+import { dropJob, lockPlan } from './plan.ts';
 import type { CurrentUser } from './login.ts';
 import { saveMessages, sendWaitingMessages } from './messages.ts';
 import { turnInQueue } from './queue.ts';
@@ -23,7 +24,7 @@ export interface BookingOrder {
   wantedFrom: string;
   wantedTo: string;
   families: { farmerId: number; fieldId?: number | null }[];
-  /** Set when one person books for many families. They get a summary message. */
+  /** Set when one person, such as a sarpanch, books for many families. */
   callerPhone?: string;
 }
 
@@ -45,7 +46,7 @@ export async function createBookings(user: CurrentUser, order: BookingOrder) {
     if (needsField && order.families.some((family) => !family.fieldId))
       throw invalid({ fieldId: 'Choose the field' });
 
-    const people = await loadFamilies(tx, order.families, needsField);
+    const people = await loadFamilies(tx, order.families, rental.id, needsField);
     const request = await takeRequest(tx, user, order, order.callerPhone ?? people[0]!.phone);
     const rows = await tx
       .insertInto('bookings')
@@ -61,7 +62,8 @@ export async function createBookings(user: CurrentUser, order: BookingOrder) {
           wanted_to: order.wantedTo,
           asked_at: request.received_at,
           unit: rental.unit,
-          rate_paise: rental.rate_paise,
+          // A farmer group's agreed rate, or else the normal one. Fixed now for the later bill.
+          rate_paise: person.agreed_paise ?? rental.rate_paise,
           created_by: user.id,
         })),
       )
@@ -129,12 +131,20 @@ function checkDates(from: string, to: string) {
   if (to > last) throw invalid({ wantedTo: 'Choose a day within one year' });
 }
 
-async function loadFamilies(tx: Db, families: BookingOrder['families'], needsField: boolean) {
+async function loadFamilies(
+  tx: Db,
+  families: BookingOrder['families'],
+  rentalTypeId: number,
+  needsField: boolean,
+) {
   const found = await tx
     .selectFrom('farmers as f')
     .leftJoin('fields as x', 'x.farmer_id', 'f.id')
     .leftJoin('villages as v', 'v.id', 'x.village_id')
-    .select(['f.id as farmer_id', 'f.name', 'f.phone'])
+    .leftJoin('group_rates as a', (join) =>
+      join.onRef('a.group_id', '=', 'f.group_id').on('a.rental_type_id', '=', rentalTypeId),
+    )
+    .select(['f.id as farmer_id', 'f.name', 'f.phone', 'a.rate_paise as agreed_paise'])
     .select(['x.id as field_id', 'x.name as field', 'x.area_acres', 'v.name as field_village'])
     .where(
       'f.id',
@@ -202,6 +212,10 @@ export async function listBookings({
       .innerJoin('villages as v', 'v.id', 'f.village_id')
       .innerJoin('rental_types as r', 'r.id', 'b.rental_type_id')
       .leftJoin('fields as x', 'x.id', 'b.field_id')
+      .leftJoin('jobs as j', (join) =>
+        join.onRef('j.booking_id', '=', 'b.id').on('j.status', '=', 'PLANNED'),
+      )
+      .select('j.planned_start')
       .select([
         'b.id',
         'b.token_no',
@@ -219,6 +233,7 @@ export async function listBookings({
         'r.name as rental',
         'x.name as field',
       ])
+      .orderBy('j.planned_start')
       .orderBy('b.asked_at')
       .orderBy('b.id')
       .limit(PAGE)
@@ -234,14 +249,16 @@ export async function listBookings({
 
 export async function cancelBooking(user: CurrentUser, id: number, reason: string) {
   await db.transaction().execute(async (tx) => {
+    await lockPlan(tx);
     const booking = await tx
       .updateTable('bookings')
       .set({ status: 'CANCELLED', cancelled_reason: reason })
       .where('id', '=', id)
-      .where('status', '=', 'WAITING')
+      .where('status', 'in', ['WAITING', 'SCHEDULED'])
       .returning('id')
       .executeTakeFirst();
-    if (!booking) throw new AppError(409, 'This booking is no longer waiting.');
+    if (!booking) throw new AppError(409, 'This booking is already cancelled.');
+    await dropJob(tx, id, `Booking cancelled: ${reason}`);
     await logActivity(tx, user.id, 'Cancelled booking', 'booking', id, reason);
   });
 }

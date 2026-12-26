@@ -100,6 +100,67 @@ export const groupBookingInput = bookingBasics
   })
   .refine(datesInOrder, datesError);
 
+/** What the manager wants to do to the plan. Shown first, then saved with the version they saw. */
+export const planChange = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('QUEUE') }),
+    z.object({
+      kind: z.literal('RAIN'),
+      from: date('Choose the first wet day'),
+      until: date('Choose the day work can start again'),
+    }),
+    z.object({
+      kind: z.literal('LEAVE'),
+      operatorId: id('Choose the operator'),
+      from: date('Choose the first day away'),
+      to: date('Choose the last day away'),
+    }),
+  ])
+  .superRefine((value, context) => {
+    if (value.kind === 'RAIN' && value.until <= value.from)
+      context.addIssue({
+        code: 'custom',
+        path: ['until'],
+        message: 'Choose a day after the first wet day',
+      });
+    if (value.kind === 'LEAVE' && value.to < value.from)
+      context.addIssue({
+        code: 'custom',
+        path: ['to'],
+        message: 'The last day cannot be before the first',
+      });
+  });
+export const savePlanInput = z.object({
+  change: planChange,
+  version: z.string().regex(/^\d+-[0-9a-f]{64}$/),
+});
+export const dayQuery = z.object({ day: date('Choose a day') });
+export const backInput = z.object({
+  operatorId: id('Choose the operator'),
+  day: date('Choose a day'),
+});
+export const queueQuery = z.object({ rentalTypeId: z.coerce.number().int().positive().optional() });
+
+/** In rupees as people say it. Empty means the normal rate. */
+export const groupRateInput = z.object({
+  groupId: id('Choose the group'),
+  rentalTypeId: id('Choose the machine'),
+  rupees: z
+    .union([
+      z.literal('').transform(() => null),
+      z.null(),
+      z.coerce.number({ error: 'Enter the rate' }),
+    ])
+    .refine(
+      (value) => value === null || (value > 0 && value <= 100_000),
+      'Enter a rate between ₹1 and ₹1,00,000',
+    )
+    .refine(
+      (value) => value === null || Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
+      'Use at most 2 decimals',
+    ),
+});
+
 const page = z.coerce.number().int().positive().default(1);
 export const farmerListQuery = z.object({
   search: z.string().trim().max(80).default(''),
@@ -111,7 +172,7 @@ export const requestListQuery = z.object({
   page,
 });
 export const bookingListQuery = z.object({
-  status: z.enum(['WAITING', 'CANCELLED']).default('WAITING'),
+  status: z.enum(['WAITING', 'SCHEDULED', 'CANCELLED']).default('WAITING'),
   rentalTypeId: z.coerce.number().int().positive().optional(),
   page,
 });
