@@ -1,0 +1,200 @@
+# Architecture
+
+Status: **approved by Ayush on 26 December.** Reasons and rejected options are in [DECISIONS.md](DECISIONS.md).
+
+## The whole system in one picture
+
+```mermaid
+flowchart TD
+  A[Office laptop: manager, owner] --> N
+  B[Phone on Wi-Fi: operator, mechanic] --> N
+  C[Farmer: no login. Queue page and bill link] --> N
+  N[React screens in the browser] --> P
+  subgraph E[Express server]
+    P[API: check login, role and input] --> R[Business rules: one file per rule]
+  end
+  R --> D[(PostgreSQL: data + clash and money guards)]
+  R --> F[Photos and voice notes on local disk]
+  R --> O[Message outbox: simulated SMS, WhatsApp]
+```
+
+Three parts: React in the browser, Express in the middle, PostgreSQL underneath. The browser never talks to the database. Nothing needs the internet.
+
+## How a request flows
+
+Example: the manager saves a booking.
+
+1. **React screen** checks the form and calls `POST /api/bookings`.
+2. **Express route** checks login, role and input. It has no business rules.
+3. **Business rule file** opens one database transaction: saves the booking, its place in the queue and the Hindi message together.
+4. **Database** has the last word. If a rule is broken it refuses, and nothing is saved.
+5. **Express** turns the result or the error into a plain-language answer.
+
+Pages that only show data go the same way with `GET`. There is no second path to the database.
+
+## Folders
+
+```
+db/migrations/     numbered SQL files: the schema
+db/seed/           repeatable demo data
+client/            React app: pages, and shared buttons, tables, forms
+server/routes/     Express routes: login, role and input checks
+server/rules/      business rules, one folder per area (bookings, planning, khata, tools ...)
+shared/            input checks and formatting used by both client and server
+tests/             money, planning and permission tests on a real test database
+```
+
+## Stack
+
+| Part | Choice |
+|---|---|
+| Screens | React with TypeScript, built by Vite. React Router for pages, TanStack Query for loading, errors and refresh |
+| API | Express 5 with TypeScript |
+| Database | PostgreSQL 17, plain SQL migrations |
+| Queries | Kysely (typed SQL) with `pg` |
+| Input checks | Zod, same rules in client and server |
+| Styling | Tailwind CSS, our own small set of components, one bundled font covering Hindi and English |
+| Login | Our own: Node's built-in password hashing, sessions in the database, secure cookie |
+| Tests | Vitest against a real test database |
+
+While building, one command starts both the React app and Express. For the demo, Express also serves the finished React app, so laptop and phone open one address.
+
+## Screens per role
+
+| Role | Screens |
+|---|---|
+| Manager | Today, Requests, Farmers, Plan (day view), Queue, Tools, Bills and dues, Messages |
+| Operator (phone) | My jobs, Job sheet, Report breakdown, My hours |
+| Mechanic (phone) | Breakdowns, Servicing, Spare parts |
+| Owner | Overview, Machines, Money owed, Operator pay, Loans and subsidy, Rates. Can also open every manager screen |
+| Anyone, no login | Queue page (name, village, turn; no phone numbers), own bill by private link |
+
+## Planning
+
+**The rule for farmers:** whoever asked first picks first.
+
+The planner takes waiting bookings in the order they were asked. Each gets the earliest time, on or after the day the farmer wants, when every needed machine and an operator are free, drive time included. The manager sees the plan before saving it.
+
+**When plans break**, there is one flow for all causes. The order matters, because the database refuses to block a machine that still has jobs on it:
+
+```mermaid
+flowchart LR
+  A[Lock the machine or operator] --> B[Stop the running job at the real time] --> C[Call off only jobs inside the blocked time] --> D[Block the calendar] --> E[Tell mechanic and farmers] --> F[Manager picks from the offered times] --> G[Farmers get the new time]
+```
+
+**Breakdown or sudden absence**
+
+1. The operator reports it. Steps A to E are one transaction: all of it happens or none of it.
+2. Only jobs that overlap the expected repair time are called off. Until the mechanic gives a time, that is the rest of today. If the mechanic extends it, the newly covered jobs go through the same steps. If the machine is ready early, it is free early.
+3. Those farmers are told at once: the machine broke down, your turn is kept, a new time is coming.
+4. The manager sees the affected jobs in queue order, each with an offer already worked out: **the other harvester at the same time**, or else whichever harvester is free first, drive time included. Jobs already promised on the other harvester are not moved.
+5. Saving sends the new times. Until then these jobs stay in red at the top of the "Today" page.
+
+**Rain or planned leave:** the manager sees the new plan first, then everything is saved in one transaction. Rain re-plans every job from that day on in the same order, so rained-off farmers go first on the next dry day.
+
+**When a job runs late,** the machine must not look free. A job keeps its planned and real times separately, and three things protect the machine:
+
+1. **"Running late" button** on the operator's screen: +30 minutes, +1 hour or +2 hours. In one transaction the hold on the machine and operator is stretched, the next jobs slide by just enough, and those farmers are told now, not when they are already waiting.
+2. **Nobody pressed it:** once the planned end passes, the operator's phone asks "Finished, or need more time?" and the manager sees the job marked late.
+3. **The database refuses** new jobs that day for a machine or operator still on an unfinished job past its time. Other days can still be booked. It opens again when the job is finished or given a new end.
+
+The real end time is always accepted, because it is a fact and not a promise. A later job that no longer fits in the day, or whose other machine is taken, goes to the manager's list.
+
+## The operator's phone
+
+The phone opens the laptop's address over plain HTTP, for example `http://192.168.1.5:4000`. Browsers call that "not secure" and switch some features off. We tested this on 26 December, in Chrome on the laptop and in Safari on Ayush's iPhone:
+
+| Works on the LAN address, so we use it | Switched off there, so we never depend on it |
+|---|---|
+| Taking a photo through a normal file button | Live camera view inside the page |
+| Shrinking the photo, drawing a signature | Location (GPS) |
+| Saving entries and photos on the phone (IndexedDB) | Opening the app with no network (service worker) |
+| Random IDs from `crypto.getRandomValues` | `crypto.randomUUID`, `crypto.subtle` |
+| Login cookie without the "Secure" flag | Login cookie with it: silently dropped, so login fails |
+| | Clipboard, share button, keeping the screen awake |
+
+Two traps work on the laptop and fail only on the phone: the "Secure" cookie flag, and the `upgrade-insecure-requests` header that common security packages add, which leaves a blank page. The first follows a setting that is on only with HTTPS. The second is not sent.
+
+How we keep it that way:
+
+- A lint rule fails the build if client code uses a switched-off feature.
+- The operator screens are tested through the LAN address, not only `localhost`.
+- Ayush opens the app and logs in on the real phone in slice 1, when it is cheap to fix.
+
+**Honest limit:** on plain HTTP, anyone on the same Wi-Fi could read passwords. Use our own hotspot for the demo. Real use needs HTTPS.
+
+### Weak network (built in slice 3)
+
+- Each operator step gets an ID on the phone. If the phone sends it twice, the server saves it once.
+- Each step carries the time it happened, not only the time it arrived.
+- Entries are kept on the phone until the server confirms them, then sent again automatically.
+
+This survives the network dropping while the page is open. Opening the app with no network at all is the innovation part, and needs the step below first.
+
+### iPhone (the phone we test and demo on)
+
+**Checked on the iPhone over plain HTTP:** taking a photo (3,021 KB shrunk to a 433 KB JPEG), drawing, the login cookie, and reaching the laptop by its name all work.
+
+**Saving on the phone:** the first test gave no answer within 4 seconds. A second, more careful test saved text, raw bytes and a file in under 10 milliseconds each, and all three survived a reload. The first test was in a Private tab, where Safari limits storage. Operators must use a normal tab. In slice 3 we:
+
+- save photos as raw bytes, and wait for each save to finish before going on;
+- show "not saved on this phone" if a save fails or takes over 5 seconds, and never report it as saved;
+- repeat the test with the real job sheet on the iPhone, in a normal tab and a Private one.
+
+Every iPhone browser uses Safari's engine, so Safari is what counts.
+
+- Text boxes use letters of at least 16 px. Smaller ones make Safari zoom in when tapped.
+- iPhone photos can arrive in Apple's HEIC format. The phone turns them into JPEG while shrinking them.
+- Safari cannot send waiting entries in the background. They go out when the page is open or opened again, and the screen says how many are waiting.
+- Many venue networks stop devices from seeing each other. If the phone cannot reach the laptop, connect the laptop to the iPhone's own hotspot.
+
+### If offline is chosen: trusted address first, code second
+
+Limit: 30 minutes. No offline code is written until this passes on the iPhone.
+
+1. Make a certificate on the laptop with `mkcert`, for the laptop's name (`<laptop-name>.local`) and its current address. The name stays the same when the Wi-Fi changes, so the certificate keeps working.
+2. Express also listens on HTTPS. Plain HTTP stays on for everything else.
+3. Ayush sends the root certificate (never its key) to the iPhone by AirDrop, installs it under Settings > General > VPN & Device Management, then switches on full trust under Settings > General > About > Certificate Trust Settings.
+4. **Test to pass:** Safari opens the HTTPS address without a warning, and a one-page trial still opens in airplane mode. If not, we build the rain watch instead.
+
+We also need to keep key files out of Git, turn the "Secure" cookie on, and send waiting entries before switching (saved data belongs to one address). Remove the certificate from the iPhone after the event, because anyone holding its key could imitate websites to that phone.
+
+Rejected: the Android trick of using `localhost` over a USB cable (iPhones have no equivalent), tapping past a certificate warning (offline features stay off), and tunnels or public certificates (need internet).
+
+## Simulated parts
+
+| Real world | In KhetFlow |
+|---|---|
+| SMS and WhatsApp | Messages are written to an outbox screen and marked "simulated" |
+| Incoming missed call | A button (and an API endpoint) that creates the request |
+| WhatsApp voice note | Staff attach the audio file |
+| UPI | Staff record the UPI reference number. No money moves |
+
+Each sits behind one small interface, so a real provider replaces one file.
+
+## Security
+
+Role check inside every API route, not only hidden buttons. Operators see only their own jobs. Uploads limited by size and real file type, stored outside the public folder. Login attempts limited per phone number and per device address. The "Secure" cookie flag is on whenever HTTPS is. Private bill links use long random codes.
+
+## Slice plan
+
+Clock times assume a 9 AM start on 26 December.
+
+| Slice | Time | You can show |
+|---|---|---|
+| 0 Design | 9:00 - 10:30 | These documents |
+| 1 Requests and bookings | 10:30 - 13:30 | Missed call to booking to Hindi message; sarpanch's twenty families; first "Today" page |
+| 2 Planning | 13:30 - 17:00 | Day view, clash refused, public queue, group rate, one flow for rain, leave and breakdown |
+| 3 Job to payment | 17:00 - 20:30 | Operator phone job sheet, bill, part payment, khata, reminders |
+| 4 Tools and upkeep | 20:30 - 23:00 | Tool return with damage, service by engine hours, spares, mechanic alert, straw reaper follow-up |
+| 5 Owner | 23:00 - 1:00 | Machine earnings, idle time, dues by village, pay, EMIs, subsidy, sharing |
+| Audit | 1:00 - 3:00 | Every requirement checked |
+| Innovation | 3:00 - 6:00 | Only if the audit passes and you choose it |
+| Freeze and video | 6:00 - 9:00 | Fixes, video |
+
+Two changes from the brief:
+
+- Moving jobs after a breakdown or an operator's absence shifts from slice 4 to slice 2, because it is the same code as rain.
+- The "Today" page starts in slice 1 and grows, so the owner's view is never missing when evaluators visit.
+
+In slice 1 the Hindi message confirms the request and queue number. From slice 2 a second message gives the date and time.

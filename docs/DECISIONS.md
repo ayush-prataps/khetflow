@@ -1,0 +1,130 @@
+# Decisions
+
+**All approved by Ayush on 26 December.** The stack (D1) is his choice. D7, D12, D19, D20, D21 and D22 were changed after his review. Format: what, why, what else we could have done, likely evaluator question.
+
+## D1. React app, Express API, PostgreSQL
+- **What:** Ayush's choice. TypeScript in both, one repository, input checks shared.
+- **Why:** three clear layers that are easy to draw and explain. The API stands on its own and can be called without the screens.
+- **Instead of:** Next.js, which puts screens and API in one program but blurs where one ends and the other begins.
+- **Cost:** two things to start while building. One command starts both, and for the demo Express serves the React app too.
+- **Q: Is this really your own backend?** Yes. Every read and change goes through our Express API to our own PostgreSQL.
+
+## D2. PostgreSQL with hand-written SQL migrations, queried through Kysely
+- **Why:** the no-double-booking rule is a PostgreSQL feature that most ORMs cannot describe. Kysely is SQL that TypeScript checks for mistakes.
+- **Instead of:** Prisma. It would hide the most important rules in side files and need raw SQL for the reports.
+- **Q: Why no ORM?** Our key rules live in the database, so we wanted the schema readable as SQL.
+
+## D3. One calendar for every reason to be busy
+- **What:** jobs, leave, servicing and breakdowns are all rows in `calendar_blocks`.
+- **Why:** one rule then covers everything. A person on leave cannot be booked for the same reason a busy one cannot.
+- **Instead of:** separate tables for leave and servicing, where the database could not compare one with another.
+- **Q: What if two staff press save together?** The database accepts one and refuses the other. We tried 30 at once and 1 got through.
+
+## D4. Drive time checked by the database
+- **What:** a trigger compares the gap between neighbouring jobs with the drive time between villages.
+- **Why:** the drive depends on the job before and after, so it cannot be a fixed padding.
+- **Instead of:** adding a fixed 30 minutes to every job, which wastes time in the same village and is too short across the district. Or a maps service, which needs internet and payment.
+- **Q: How accurate is the drive time?** It is an estimate: straight-line distance plus 30% at tractor speed. It works offline.
+
+## D5. Fair order: whoever asked first picks first
+- **Why:** a farmer understands it in one sentence, and it cannot be bent quietly. A missed call counts from the time it rang.
+- **Instead of:** a points system (small farmers, distance, crop), which may be cleverer but nobody can check it. Or grouping by village to save diesel, which makes early callers wait.
+- **Q: What about the sarpanch's cousin?** Staff can serve someone out of turn only with a reason, and it shows on the public queue with that reason.
+
+## D6. Twenty families are twenty places in the queue
+- **Why:** each family gets its own field, job and bill. All twenty carry the time of the sarpanch's call.
+- **Instead of:** one big booking, which cannot be split across machines or billed per family.
+- **Q: Doesn't that block everyone behind them?** They asked first. With 5 seed drills, twenty small fields take about a day.
+
+## D7. One flow for rain, leave and breakdown
+- **What:** lock the machine or operator, stop the running job at the real time, call off only the jobs inside the repair time, block the calendar, tell the mechanic and those farmers. One transaction. Then the manager picks new times, with the other harvester offered first.
+- **Why:** all causes mean "these jobs need a new time". The order matters: a machine with jobs on it cannot be blocked, so the jobs must go first.
+- **Instead of:** switching the clash rule off for breakdowns, which would leave farmers promised a broken machine.
+- **Q: What if someone books the machine while the breakdown is being saved?** The lock makes one wait for the other. We tried it on 15 machines at once: every breakdown was saved and no job was left on a broken machine.
+- **Q: Why not move farmers to the other harvester automatically?** It may be far away or need an operator. The offer is worked out already, so the manager only has to agree.
+- **Q: How long is the repair?** The rest of today until the mechanic says otherwise. Changing it re-checks which jobs are affected.
+- **Q: What happens to rained-off farmers?** They keep their place, so they go first on the next dry day.
+
+## D8. The bill comes from the job record
+- **What:** quantity comes from the meter or the area, the rate was fixed at booking, and the database refuses any other amount.
+- **Instead of:** letting staff edit the total, which is how arguments start.
+- **Q: What if the operator recorded it wrong?** The manager corrects the job record with a reason. The old charge is reversed and a new one added; both stay visible.
+
+## D9. The khata is one list of entries that are never edited
+- **Why:** charges and payments in one history, and the balance is their sum. Same idea as journal items in accounting software.
+- **Instead of:** a balance column, which can drift from the truth and cannot explain itself.
+- **Q: Is it slow to add up every time?** No. 1,200 farmers with a few entries each is small, and the column is indexed.
+
+## D10. One bill per farmer per season
+- **Why:** the statement asks for "one clear bill with each job, acre and hour on it", and farmers settle after selling the crop.
+- **Instead of:** a bill per job, which leaves the farmer with a pile of papers.
+- **Q: What does the farmer get on the day?** A Hindi message with that job's hours or acres, the charge and the total due.
+
+## D11. Stuck time is recorded and not charged
+- **Why:** the farmer sees it on the bill as "not charged", the operator is still paid, and the owner sees what mud costs.
+- **Instead of:** charging half, which still leaves something to argue about.
+- **Q: Can an operator misuse this?** The owner sees lost hours per operator and per machine.
+
+## D12. The farmer signs, and we keep exactly what was signed
+- **What:** the operator's screen shows hours, stuck time, acres and amount. The farmer signs with a finger. We save the signature with those figures, the signer's name and relation, the time, and what the farmer said the size was. The record cannot be edited.
+- **Why:** a time stamp alone only proves that someone pressed a button. The signature is tied to the figures, and the same figures go to the farmer's own phone in Hindi at once.
+- **Instead of:** a tap only (our first idea, too weak in a dispute), or a one-time code, which fails on a weak network.
+- **Limit:** a finger signature can be forged. The message to the farmer's phone and the field photo are what expose that.
+- **Q: What if the farmer disagrees or is not there?** The charge is held. The manager sees both sizes and the photo, or calls the farmer, and settles it with a note.
+- **Q: What if the record is corrected later?** The old signature stays with the old figures, and the farmer signs again.
+
+## D13. Income shared between the tractor and what it pulls
+- **What:** 50/50 for seed drill and straw reaper jobs. Changeable.
+- **Why:** otherwise the tractors look idle through the sowing rush. Operator pay on those jobs is split the same way.
+- **Instead of:** giving all of it to the drill.
+- **Q: Why 50/50?** It is the owner's choice, stored as data. Totals do not change, only the split.
+
+## D14. Money in whole paise
+- **Why:** computers cannot store 0.1 exactly as a decimal fraction, so rupees with decimals drift.
+- **Instead of:** floating-point rupees.
+- **Q: How do you round?** Once per line, to the nearest paisa, by the database.
+
+## D15. Our own login
+- **Why:** few staff, no internet. Node has strong password hashing built in.
+- **Instead of:** a login library or an outside login service.
+- **Q: How are passwords stored?** Hashed with a separate random salt each. Sessions can be ended from the database.
+
+## D16. Messages go to an outbox, saved with the booking
+- **Why:** both are saved in one step, so a booking without its confirmation cannot exist.
+- **Instead of:** pretending to send real SMS.
+- **Q: Is it real?** The text and the outbox are real, the sending is simulated. A provider would replace one file.
+
+## D17. Leave room for offline now, decide on full offline later
+- **Why:** repeat-safe entries and "time it happened" cost little today and are painful to add later.
+- **Limit:** opening the app without any network needs an address the phone trusts. See D22.
+- **Q: What if the network drops mid-job?** The entry stays on the phone and is sent when the network returns, once only.
+
+## D18. No GST
+- **Why:** the statement says machine hire for farming carries none, so there is no tax field at all.
+- **Background:** the exemption is commonly cited as entry 54 of Notification 12/2017 (renting of agro machinery). We found this in secondary sources and have not read the notification itself.
+- **Q: What if the law changes?** Add a rate to the rental type. Past bills stay as they were.
+
+## D19. Planned time and real time are kept apart
+- **What:** the plan is a promise, so the clash rule applies. The real time is a fact, so it is always accepted.
+- **Why:** a tractor stuck in mud finishes when it finishes. Refusing the true time would push operators to type a false one.
+- **Instead of:** one pair of times, which either loses the promise or refuses the truth.
+- **Q: Can someone book a machine that is running late?** No. "Running late" stretches the hold. If nobody pressed it, the database refuses new jobs that day until the job is finished or given a new end.
+- **Q: What about the next farmer?** In the same step, the next jobs slide by just enough and those farmers are told. If a job no longer fits, the manager gets it.
+
+## D20. A deposit is the farmer's money, not income
+- **What:** deposits have their own list: taken, used for damage, returned. Rent and late days go to the khata. Damage uses the deposit first; anything above it goes to the khata.
+- **Why:** counting ₹1,000 as income would make every sprayer look profitable on the day it goes out.
+- **Instead of:** putting the deposit in the khata as a payment, which would make the farmer look ₹1,000 in credit.
+- **Q: How do you know nothing went missing?** Each returned tool's deposit list must add up to zero, and the owner sees the total held.
+
+## D21. A spare part costs the machine that used it
+- **What:** buying records what was paid. Using it stores the average cost at that moment on the machine's repair, rounded to the nearest paisa. The last part takes what is left.
+- **Why:** running cost per machine is wrong without parts, and parts on the shelf are not yet anyone's cost.
+- **Instead of:** the last price paid, which does not add up to what was spent when prices change.
+- **Q: Two belts at ₹800 and two at ₹900?** Each used belt costs ₹850. After two are used, ₹1,700 is on the machine and ₹1,700 is on the shelf.
+
+## D22. The phone uses plain HTTP, and offline starts with a trusted address
+- **What:** operator screens use only features that work on `http://` over Wi-Fi. If offline is chosen, we first get a trusted address on Ayush's iPhone, using our own certificate.
+- **Why:** everything works on the laptop and then fails on the phone if this is ignored. We tested both addresses side by side.
+- **Instead of:** HTTPS from the start, which costs setup on every phone before anything can be shown. Or a tunnel, which needs internet.
+- **Q: Is plain HTTP safe?** Not for real use, because others on the Wi-Fi could read it. For the demo we use our own hotspot. Real use needs HTTPS, and the app has a setting ready for it.
