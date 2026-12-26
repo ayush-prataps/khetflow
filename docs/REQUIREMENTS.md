@@ -46,11 +46,12 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
+| R29 | The real start and end of a job are always saved | A job ending 40 minutes late is saved even if the next one was due; the next jobs slide and farmers are told | 3 | - |
 | R30 | Operator works from a phone | Whole job sheet usable at 375 px width with large buttons | 3 | - |
 | R31 | Start and end hour meter readings are recorded | End below start, or start below the machine's last reading, is refused | 3 | - |
 | R32 | Area covered is recorded | Job cannot finish without it | 3 | - |
 | R33 | A photo of the finished field is recorded | Job cannot finish without it; non-images refused | 3 | - |
-| R34 | The farmer confirms on the screen, or says it is wrong | "Not right" holds the charge until the manager settles it | 3 | - |
+| R34 | The farmer confirms on the screen, or says it is wrong | Signature is saved with the exact figures shown; "not right" or "not present" holds the charge until the manager settles it | 3 | - |
 | R35 | What the farmer said and what was measured are both kept | Job shows both figures side by side | 3 | - |
 | R36 | Stuck time is recorded and settled by a rule, not an argument | Shown on the bill as not charged | 3 | - |
 | R37 | The bill follows from what was recorded | No screen has a box for a total; the database refuses a wrong amount | 3 | - |
@@ -67,6 +68,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | R44 | Forty farmers can be served in one morning | Hand-over takes under 20 seconds; the rest join a waiting list | 4 | - |
 | R45 | A tool is never with two farmers | The database refuses a second open rental | 4 | - |
 | R46 | A farmer who stops answering is not forgotten | Late farmer gets reminders and stays listed until settled | 4 | - |
+| R47 | A deposit is never counted as income | Deposits held are shown apart; each returned tool's deposit adds up to zero | 4 | - |
 
 ## 6. The wheat harvest in March
 
@@ -79,6 +81,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | R54 | Every harvest is followed by a straw reaper booking | Finishing a harvest creates one; farmer may decline with a reason | 4 | - |
 | R55 | The farmer knows what stubble burning costs | The follow-up message says so | 4 | - |
 | R56 | A half-finished field is billed for what was done | The rest of the acres go back in the queue in the same place | 2, 3 | - |
+| R57 | A used spare part counts in the machine's cost | Fit an ₹850 belt; that machine's running cost rises by ₹850 | 4 | - |
 
 ## 7. The owner, after the wheat is sold
 
@@ -127,25 +130,25 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 ## Gaps in the statement and what we assume
 
-"Ask" marks a business choice for Ayush to confirm.
+"Agreed" marks business choices Ayush confirmed on 26 December.
 
-| ID | What is unclear | Our assumption | Ask |
+| ID | What is unclear | Our assumption | Status |
 |---|---|---|---|
-| A1 | What is a fair order? | Whoever asked first picks first. A missed call counts from the time it rang | Yes |
-| A2 | Does a group of twenty count as one place or twenty? | Twenty places, all at the time the sarpanch called | Yes |
+| A1 | What is a fair order? | Whoever asked first picks first. A missed call counts from the time it rang | Agreed |
+| A2 | Does a group of twenty count as one place or twenty? | Twenty places, all at the time the sarpanch called | Agreed |
 | A3 | Can an earlier request take a time already promised to someone else? | No. Promised times move only for rain, breakdown, operator away or a job running late | |
-| A4 | Who pays for the stuck hour? | The farmer does not. The operator is still paid. The owner sees it as lost time | Yes |
-| A5 | Straw reaper price is not given | ₹1,200 per acre, changeable by the owner | Yes |
-| A6 | A drill job uses two machines. Which one earned the money? | Split 50/50 between tractor and drill (same for straw reaper) | Yes |
+| A4 | Who pays for the stuck hour? | The farmer does not. The operator is still paid. The owner sees it as lost time | Agreed |
+| A5 | Straw reaper price is not given | ₹1,200 per acre, changeable by the owner | Agreed |
+| A6 | A drill job uses two machines. Which one earned the money? | Split 50/50 between tractor and drill (same for straw reaper) | Agreed |
 | A7 | How big is a bigha? | Set per district by the owner. Indore starts at 12,000 sq ft (0.2755 acre), so 12 bigha is 3.31 acres. Values for other districts are demo values | |
 | A8 | Farmer's size and measured size differ | Bill uses the measured size once the farmer confirms. The saved field size changes only if the farmer agrees | |
 | A9 | Rotavators are not in the fleet list | Each tractor has its own, so the tractor is what we schedule | |
 | A10 | Does a straw reaper need a tractor? | Yes, plus an operator | |
 | A11 | Can every operator run every machine? | Yes | |
-| A12 | Late fee for tools | Same ₹300 for each late day, no extra penalty. Added to the khata, not taken from the deposit | Yes |
+| A12 | Late fee for tools | Same ₹300 for each late day, no extra penalty. Added to the khata, not taken from the deposit | Agreed |
 | A13 | Damage above the deposit | The rest goes to the farmer's khata | |
 | A14 | How many small tools? | 25 battery sprayers and 10 water pumps | |
-| A15 | What does "one bill" cover? | One bill per farmer per season. Every job and tool rental adds lines to it | Yes |
+| A15 | What does "one bill" cover? | One bill per farmer per season. Every job and tool rental adds lines to it | Agreed |
 | A16 | When is a reminder sent? | On the promised date (or 15 days after the first charge), then weekly until paid | |
 | A17 | Season dates | Kharif 1 June to 31 October, Rabi 1 November to 31 May | |
 | A18 | Drive time | Straight-line distance x 1.3 at 20 km/h, rounded up to 5 minutes, at least 10. No map service needed | |
@@ -153,3 +156,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | A20 | Running cost of a machine | Diesel, operator pay, servicing, repairs. EMIs are shown beside it, not inside it | |
 | A21 | Families sharing one phone | Allowed. The same number can belong to several farmers, and staff pick from the list | |
 | A22 | Hours an operator is paid for | Hour meter hours on the job, stuck time included | |
+| A23 | Operator pay on a job with two machines | Split like the income, 50/50 | |
+| A24 | What does a used spare part cost? | The average price paid for the stock at that moment | |
+| A25 | The farmer is not at the field to sign | Charge is held until the manager confirms by phone | |
+| A26 | A job runs late | Later jobs that day slide automatically if they still fit | |

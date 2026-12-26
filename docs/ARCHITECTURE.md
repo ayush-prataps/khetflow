@@ -9,38 +9,38 @@ flowchart TD
   A[Office laptop: manager, owner] --> N
   B[Phone on Wi-Fi: operator, mechanic] --> N
   C[Farmer: no login. Queue page and bill link] --> N
-  subgraph N[One Next.js app]
-    S[Screens] --> P[API: check login, role and input]
-    P --> R[Business rules: one file per rule]
+  N[React screens in the browser] --> P
+  subgraph E[Express server]
+    P[API: check login, role and input] --> R[Business rules: one file per rule]
   end
   R --> D[(PostgreSQL: data + clash and money guards)]
   R --> F[Photos and voice notes on local disk]
   R --> O[Message outbox: simulated SMS, WhatsApp]
 ```
 
-One program and one database. Nothing needs the internet.
+Three parts: React in the browser, Express in the middle, PostgreSQL underneath. The browser never talks to the database. Nothing needs the internet.
 
 ## How a request flows
 
 Example: the manager saves a booking.
 
-1. **Screen** checks the form and calls `POST /api/bookings`.
-2. **API route** checks login, role and input. It has no business rules.
+1. **React screen** checks the form and calls `POST /api/bookings`.
+2. **Express route** checks login, role and input. It has no business rules.
 3. **Business rule file** opens one database transaction: saves the booking, its place in the queue and the Hindi message together.
 4. **Database** has the last word. If a rule is broken it refuses, and nothing is saved.
-5. **API route** turns the result or the error into a plain-language answer.
+5. **Express** turns the result or the error into a plain-language answer.
 
-Pages that only show data call the same rule files directly on the server.
+Pages that only show data go the same way with `GET`. There is no second path to the database.
 
 ## Folders
 
 ```
 db/migrations/     numbered SQL files: the schema
 db/seed/           repeatable demo data
-src/app/           screens, and api/ for the routes
-src/components/    shared buttons, tables, forms
-src/server/        business rules, one folder per area (bookings, planning, khata, tools ...)
-src/shared/        input checks and formatting used by both browser and server
+client/            React app: pages, and shared buttons, tables, forms
+server/routes/     Express routes: login, role and input checks
+server/rules/      business rules, one folder per area (bookings, planning, khata, tools ...)
+shared/            input checks and formatting used by both client and server
 tests/             money, planning and permission tests on a real test database
 ```
 
@@ -48,13 +48,16 @@ tests/             money, planning and permission tests on a real test database
 
 | Part | Choice |
 |---|---|
-| App and API | Next.js, React, TypeScript |
+| Screens | React with TypeScript, built by Vite. React Router for pages, TanStack Query for loading, errors and refresh |
+| API | Express 5 with TypeScript |
 | Database | PostgreSQL 17, plain SQL migrations |
 | Queries | Kysely (typed SQL) with `pg` |
-| Input checks | Zod, same rules in browser and server |
+| Input checks | Zod, same rules in client and server |
 | Styling | Tailwind CSS, our own small set of components, one bundled font covering Hindi and English |
 | Login | Our own: Node's built-in password hashing, sessions in the database, secure cookie |
 | Tests | Vitest against a real test database |
+
+While building, one command starts both the React app and Express. For the demo, Express also serves the finished React app, so laptop and phone open one address.
 
 ## Screens per role
 
@@ -72,16 +75,24 @@ tests/             money, planning and permission tests on a real test database
 
 The planner takes waiting bookings in the order they were asked. Each gets the earliest time, on or after the day the farmer wants, when every needed machine and an operator are free, drive time included. The manager sees the plan before saving it.
 
-**When plans break**, there is one flow for all three causes:
+**When plans break**, there is one flow for all causes. The order matters, because the database refuses to block a machine that still has jobs on it:
 
 ```mermaid
 flowchart LR
-  X[Rain / operator away / breakdown] --> Y[Block the calendar] --> Z[Affected jobs return to their place in the queue] --> W[Planner proposes new times] --> V[Manager checks and saves] --> U[Farmers get Hindi messages]
+  X[Rain / operator away / breakdown] --> A[Lock the machine or operator] --> B[Stop the running job at the real time] --> C[Call off its later jobs, keep their place in the queue] --> D[Block the calendar] --> E[Planner proposes new times] --> F[Farmers get Hindi messages]
 ```
 
-- Rain: every job from that day on is planned again in the same order, so rained-off farmers go first on the next dry day.
-- Operator away or breakdown: only that person's or machine's jobs move, to another free operator or machine at the same time if possible.
+- **Breakdown or sudden absence:** lock, stop, call off, block, and alerting the mechanic are **one transaction**: all of it happens or none of it. The manager then checks the new times and saves them as a second step, because the mechanic should not wait for that.
+- **Rain or planned leave:** the manager sees the new plan first, and everything is saved in one transaction.
+- Rain re-plans every job from that day on in the same order, so rained-off farmers go first on the next dry day. A breakdown or absence moves only that machine's or person's jobs, to another free one at the same time if possible.
 - Farmers get a message only if their time changed.
+
+**When a job runs late:** a job keeps its planned times and its real times separately.
+
+- The real end time is always accepted. No clash rule applies to it, because it is a fact and not a promise.
+- In the same transaction, the next jobs of that machine and operator slide by just enough, drive time included, and their farmers are told.
+- A job that no longer fits in the day, or whose other machine is taken, goes to the manager's "needs a new time" list.
+- "Running late" on the operator's screen does the same before the job ends. The planner never offers a machine whose job has not finished.
 
 ## Weak network and offline
 

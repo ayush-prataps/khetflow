@@ -1,11 +1,13 @@
 # Decisions
 
-All are **proposed** until Ayush says "approved". Format: what, why, what else we could have done, likely evaluator question.
+**Agreed on 26 December:** D1 (Ayush's choice of stack), D5, D6, D10, D11, D13, D20 (late fee part). **Changed after Ayush's review and waiting for his OK:** D7, D12, D19, D20, D21. The rest were proposed and not objected to. Format: what, why, what else we could have done, likely evaluator question.
 
-## D1. One Next.js app for screens and API
-- **Why:** one program to run, one language, shared input checks. Suits one person in 24 hours.
-- **Instead of:** a separate API server, which adds a second program and duplicate types with no gain at this size.
-- **Q: Is this really your own backend?** Yes. Every change goes through our own API routes to our own PostgreSQL, and you can call them without the screens.
+## D1. React app, Express API, PostgreSQL
+- **What:** Ayush's choice. TypeScript in both, one repository, input checks shared.
+- **Why:** three clear layers that are easy to draw and explain. The API stands on its own and can be called without the screens.
+- **Instead of:** Next.js, which puts screens and API in one program but blurs where one ends and the other begins.
+- **Cost:** two things to start while building. One command starts both, and for the demo Express serves the React app too.
+- **Q: Is this really your own backend?** Yes. Every read and change goes through our Express API to our own PostgreSQL.
 
 ## D2. PostgreSQL with hand-written SQL migrations, queried through Kysely
 - **Why:** the no-double-booking rule is a PostgreSQL feature that most ORMs cannot describe. Kysely is SQL that TypeScript checks for mistakes.
@@ -35,8 +37,10 @@ All are **proposed** until Ayush says "approved". Format: what, why, what else w
 - **Q: Doesn't that block everyone behind them?** They asked first. With 5 seed drills, twenty small fields take about a day.
 
 ## D7. One flow for rain, leave and breakdown
-- **Why:** all three mean "these jobs need a new time". One flow to learn, one set of tests.
-- **Instead of:** three separate screens.
+- **What:** lock the machine or operator, stop the running job at the real time, call off the later jobs, then block the calendar. One transaction.
+- **Why:** all causes mean "these jobs need a new time". The order matters: a machine with jobs on it cannot be blocked, so the jobs must go first.
+- **Instead of:** switching the clash rule off for breakdowns, which would leave farmers promised a broken machine.
+- **Q: What if someone books the machine while the breakdown is being saved?** The lock makes one wait for the other. We tried it on 15 machines at once: every breakdown was saved and no job was left on a broken machine.
 - **Q: What happens to rained-off farmers?** They keep their place, so they go first on the next dry day.
 
 ## D8. The bill comes from the job record
@@ -59,14 +63,17 @@ All are **proposed** until Ayush says "approved". Format: what, why, what else w
 - **Instead of:** charging half, which still leaves something to argue about.
 - **Q: Can an operator misuse this?** The owner sees lost hours per operator and per machine.
 
-## D12. Farmer confirms with one tap, and also gets a message
-- **Why:** the tap is quick. The message has the same figures, so an operator who taps for the farmer gets caught.
-- **Instead of:** a one-time code, which fails on a weak network, or a finger signature, which adds time and proves little.
-- **Q: What if the farmer disagrees?** "Not right" holds the charge. The manager sees both figures and the photo.
+## D12. The farmer signs, and we keep exactly what was signed
+- **What:** the operator's screen shows hours, stuck time, acres and amount. The farmer signs with a finger. We save the signature with those figures, the signer's name and relation, the time, and what the farmer said the size was. The record cannot be edited.
+- **Why:** a time stamp alone only proves that someone pressed a button. The signature is tied to the figures, and the same figures go to the farmer's own phone in Hindi at once.
+- **Instead of:** a tap only (our first idea, too weak in a dispute), or a one-time code, which fails on a weak network.
+- **Limit:** a finger signature can be forged. The message to the farmer's phone and the field photo are what expose that.
+- **Q: What if the farmer disagrees or is not there?** The charge is held. The manager sees both sizes and the photo, or calls the farmer, and settles it with a note.
+- **Q: What if the record is corrected later?** The old signature stays with the old figures, and the farmer signs again.
 
 ## D13. Income shared between the tractor and what it pulls
 - **What:** 50/50 for seed drill and straw reaper jobs. Changeable.
-- **Why:** otherwise the tractors look idle through the sowing rush.
+- **Why:** otherwise the tractors look idle through the sowing rush. Operator pay on those jobs is split the same way.
 - **Instead of:** giving all of it to the drill.
 - **Q: Why 50/50?** It is the owner's choice, stored as data. Totals do not change, only the split.
 
@@ -94,3 +101,21 @@ All are **proposed** until Ayush says "approved". Format: what, why, what else w
 - **Why:** the statement says machine hire for farming carries none, so there is no tax field at all.
 - **Background:** the exemption is commonly cited as entry 54 of Notification 12/2017 (renting of agro machinery). We found this in secondary sources and have not read the notification itself.
 - **Q: What if the law changes?** Add a rate to the rental type. Past bills stay as they were.
+
+## D19. Planned time and real time are kept apart
+- **What:** the plan is a promise, so the clash rule applies. The real time is a fact, so it is always accepted.
+- **Why:** a tractor stuck in mud finishes when it finishes. Refusing the true time would push operators to type a false one.
+- **Instead of:** one pair of times, which either loses the promise or refuses the truth.
+- **Q: What about the next farmer?** In the same step, the next jobs slide by just enough and those farmers are told. If a job no longer fits, the manager gets it.
+
+## D20. A deposit is the farmer's money, not income
+- **What:** deposits have their own list: taken, used for damage, returned. Rent and late days go to the khata. Damage uses the deposit first; anything above it goes to the khata.
+- **Why:** counting ₹1,000 as income would make every sprayer look profitable on the day it goes out.
+- **Instead of:** putting the deposit in the khata as a payment, which would make the farmer look ₹1,000 in credit.
+- **Q: How do you know nothing went missing?** Each returned tool's deposit list must add up to zero, and the owner sees the total held.
+
+## D21. A spare part costs the machine that used it
+- **What:** buying records the price. Using it copies the average price of the stock onto the machine's repair.
+- **Why:** running cost per machine is wrong without parts, and parts on the shelf are not yet anyone's cost.
+- **Instead of:** the last price paid, which does not add up to what was spent when prices change.
+- **Q: Two belts at ₹800 and two at ₹900?** Each used belt costs ₹850. After two are used, ₹1,700 is on the machine and ₹1,700 is on the shelf.

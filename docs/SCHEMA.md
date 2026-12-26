@@ -1,6 +1,6 @@
 # Database schema
 
-Status: **proposed, waiting for approval.** 36 small tables in total. Each slice adds only the ones it needs.
+Status: **proposed, waiting for approval.** 37 small tables in total. Each slice adds only the ones it needs.
 
 ## Draw this first: the main story (12 boxes)
 
@@ -24,7 +24,7 @@ erDiagram
 
 Read it aloud: a **request** becomes **bookings**. A booking is done in one or more **jobs**. A job reserves machines and an operator through **calendar blocks**. A finished job adds a charge to the farmer's **bill**, and a **payment** reduces it.
 
-Why a booking can have several jobs: rain or a breakdown can stop work halfway. The finished acres are billed, and the rest is a second visit.
+Why a booking can have several jobs: **a job is one promise.** If rain or a breakdown breaks the promise, that job is called off with the reason, its old time stays as history, and the booking gets a new job. If work stops halfway, the finished acres are billed and the rest is a second job.
 
 ## Tables
 
@@ -53,9 +53,9 @@ Why a booking can have several jobs: rain or a breakdown can stop work halfway. 
 | seasons | Kharif, Rabi | name, starts_on, ends_on |
 | **requests** | Every call, missed call, voice note | source, phone, farmer_id, note, audio_file_id, received_at, status, closed_reason |
 | **bookings** | One rental for one farmer | token_no, request_id, farmer_id, field_id, rental_type_id, crop, acres, wanted_from, wanted_to, **asked_at**, unit, rate_paise, status, follow_up_of, out_of_turn_reason |
-| **jobs** | One visit to a field | booking_id, starts_at, ends_at, status, meter_start, meter_end, area_acres, lost_hours, lost_reason, photo_file_id, confirmed_at, dispute_note |
-| **calendar_blocks** | Every reason a machine or person is busy | machine_id or operator_id, reason (job, leave, service, breakdown), job_id, starts_at, ends_at |
-| schedule_changes | Why a time moved | job_id, reason, old_start, new_start, note, changed_by |
+| **jobs** | One visit to a field | booking_id, **planned_start, planned_end** (the promise), **started_at, finished_at** (what happened), status, called_off_reason, meter_start, meter_end, area_acres, lost_hours, lost_reason, photo_file_id |
+| **calendar_blocks** | What each machine or person is held for | machine_id or operator_id, reason (job, leave, service, breakdown), job_id, starts_at, ends_at |
+| job_confirmations | What the farmer agreed to, never edited | job_id, answer (agreed, not right, not present), signer_name, signer_relation, signature_file_id, farmer_said_acres, shown_hours, shown_lost_hours, shown_acres, shown_amount_paise, answered_at |
 | diesel_fills | Every fill | machine_id, job_id, litres, cost_paise, meter_reading |
 | files | Photos and voice notes | kind, type, size, path, uploaded_by |
 
@@ -72,12 +72,38 @@ Why a booking can have several jobs: rain or a breakdown can stop work halfway. 
 | Table | What it holds | Main columns |
 |---|---|---|
 | tools | Each sprayer and pump | tag, type, condition |
-| tool_rentals | Out and back in | tool_id, farmer_id, out_at, out_condition, due_on, returned_at, in_condition, deposit_paise, damage_paise |
+| tool_rentals | Out and back in | tool_id, farmer_id, out_at, out_condition, due_on, returned_at, in_condition, deposit_paise, damage_paise; calculated: deposit_used_paise, refund_paise |
+| deposit_entries | Farmers' money we are holding, never edited | tool_rental_id, kind (taken, used for damage, returned), amount_paise, method, handled_by, at |
 | **machines** | The fleet (created in slice 1) | code, type, name, service_every_hours |
 | service_records | Servicing done | machine_id, done_at, meter_reading, labour_paise |
-| breakdowns | Reported to fixed | machine_id, job_id, problem, reported_by, reported_at, ready_at, fixed_at, cost_paise |
+| breakdowns | Reported to fixed | machine_id, job_id, problem, reported_by, reported_at, ready_at, fixed_at, repair_shop_paise (outside labour only, no parts) |
 | spare_parts | What we should stock | name, machine_type, min_stock |
-| stock_moves | Parts in and out, never edited | part_id, quantity, reason, service_record_id, breakdown_id |
+| stock_moves | Parts in and out, never edited | part_id, quantity, **unit_cost_paise**, reason (bought, used, counted), service_record_id, breakdown_id |
+
+#### Where the ₹1,000 deposit goes
+
+Sprayer taken for 1 day, returned 3 days late, damage ₹1,400:
+
+| Step | Deposit we hold | Farmer owes (khata) | Our income |
+|---|---|---|---|
+| Hand-over: deposit taken | +1,000 | | |
+| Hand-over: 1 day's rent | | +300 | +300 |
+| Return: 3 late days | | +900 | +900 |
+| Return: damage | | +1,400 | |
+| Return: deposit used for damage | -1,000 | -1,000 | |
+| Refund | 0 | | |
+| **End** | **0** | **1,600** | **1,200** |
+
+With ₹600 damage: ₹600 of the deposit is used, ₹400 is handed back and the farmer owes ₹1,200. The deposit held always ends at zero. Damage money is shown as "damage recovered", next to repair costs and not as rental income.
+
+#### What a machine costs to run
+
+Diesel + operator pay + servicing labour + repair shop + parts used on it.
+
+- Buying a part records the price paid. It costs no machine anything yet; it shows as spares in store.
+- Using a part copies the average price of the stock at that moment onto that row, so later price changes never alter old figures.
+- A used part must name the service or breakdown, and so the machine.
+- Operator pay on a drill or reaper job is split like the income, 50/50.
 
 ### Owner (slice 5)
 
@@ -104,14 +130,19 @@ These hold even if our code has a bug. The ones marked "tested" were tried in a 
 | A machine cannot be in two places at once | Exclusion constraint on `machine_id` + time range | Yes: 30 saves at once, 1 succeeded |
 | An operator cannot either; leave counts as busy | Same constraint on `operator_id` | Yes |
 | There must be time to drive from the previous job and to the next one | Trigger that locks the machine or operator, then compares the gap with the drive time | Yes: 15 pairs saved at once, 0 double promises |
-| Machine, operator and job always show the same time | Foreign key on job + start + end; moving the job moves its blocks | Yes |
+| A breakdown never leaves a job promised on the broken machine | Lock the machine, call off its jobs, then block it, all in one transaction | Yes: 15 breakdowns against 15 new bookings at the same instant, 0 left promised |
+| A real end time is always accepted | Real times sit on the job, outside the clash rule | Yes |
+| Deposit used and refund are never typed | Generated columns | Yes: damage of ₹0, ₹600 and ₹1,400 |
+| A used part always belongs to a machine | Check constraint | Yes |
 | A charge equals quantity x rate | Check constraint | Yes |
-| Khata entries are never changed | Trigger refuses update and delete | Yes |
+| Khata, deposit, stock and confirmation records are never changed | Trigger refuses update and delete | Yes, on the khata |
 | A tool is with one farmer at most | Unique index on tools not yet returned | Yes |
 | A job is charged once | Unique index on job charges | |
 | One bill per farmer per season | Unique constraint | |
 | One straw reaper follow-up per harvest | Unique constraint on `follow_up_of` | |
 | End meter is not below start meter | Check constraint | |
+
+One thing the database does not check: that a job's machine and operator are held for the same hours. One function writes both, and a test covers it.
 
 **Why the drive-time rule needs a lock:** two people can save neighbouring jobs in the same instant, and neither sees the other. We tested without the lock and all 15 pairs were wrongly accepted.
 
