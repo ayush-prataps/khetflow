@@ -30,4 +30,4 @@ Design documents are on branch `phase-0-design`. Ayush agreed the seven business
 - All "now" and "today" values must come from one clock function, so tests and the demo can set the date.
 
 ## Known problems
-- Saving a photo in the iPhone's own storage (IndexedDB) timed out in the first phone test. Cause unknown until the second test. It affects slice 3 only.
+None open. Saving a photo in the iPhone's storage timed out in one early test and worked in a stricter one. Slice 3 follows the saving rules in [ARCHITECTURE.md](ARCHITECTURE.md#iphone-the-phone-we-test-and-demo-on) and re-tests on the phone.

@@ -108,7 +108,7 @@ The phone opens the laptop's address over plain HTTP, for example `http://192.16
 |---|---|
 | Taking a photo through a normal file button | Live camera view inside the page |
 | Shrinking the photo, drawing a signature | Location (GPS) |
-| Saving entries on the phone (IndexedDB): works in Chrome, **not yet proven on the iPhone**, see below | Opening the app with no network (service worker) |
+| Saving entries and photos on the phone (IndexedDB) | Opening the app with no network (service worker) |
 | Random IDs from `crypto.getRandomValues` | `crypto.randomUUID`, `crypto.subtle` |
 | Login cookie without the "Secure" flag | Login cookie with it: silently dropped, so login fails |
 | | Clipboard, share button, keeping the screen awake |
@@ -135,7 +135,11 @@ This survives the network dropping while the page is open. Opening the app with 
 
 **Checked on the iPhone over plain HTTP:** taking a photo (3,021 KB shrunk to a 433 KB JPEG), drawing, the login cookie, and reaching the laptop by its name all work.
 
-**Open problem:** saving a photo in the phone's own storage gave no answer within 4 seconds. A second test looks for the cause. The weak-network design in slice 3 waits for that result.
+**Saving on the phone:** the first test gave no answer within 4 seconds. A second, more careful test saved text, raw bytes and a file in under 10 milliseconds each, and all three survived a reload. The cause of the first failure is not proven. The first test read the photo back before the save had finished, and the second waited. So in slice 3 we:
+
+- save photos as raw bytes, and wait for each save to finish before going on;
+- show "not saved on this phone" if a save fails or takes over 5 seconds, and never report it as saved;
+- repeat the test with the real job sheet on the iPhone, in a normal tab and a Private one.
 
 Every iPhone browser uses Safari's engine, so Safari is what counts.
 
