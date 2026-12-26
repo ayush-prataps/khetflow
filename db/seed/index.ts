@@ -12,7 +12,8 @@ import { closeAndMove } from '../../server/rules/calendar.ts';
 import { saveFile } from '../../server/rules/files.ts';
 import type { CurrentUser } from '../../server/rules/login.ts';
 import { hashPassword } from '../../server/rules/passwords.ts';
-import { asIfAt, bookLastDays, finishPastJobs } from './finished.ts';
+import { asIfAt, bookLastDays, finishPastJobs, workTheSeason } from './finished.ts';
+import { addLoansAndSubsidy, addPayments } from './money.ts';
 import { FIRST_NAMES, LAST_NAMES, STAFF } from './people.ts';
 import { DISTRICTS, VILLAGES } from './places.ts';
 import { addToolRentals, addUpkeep } from './store.ts';
@@ -47,11 +48,12 @@ export async function seed() {
     throw new Error('Set SEED_PASSWORD in .env first. Copy .env.example to start.');
   if (!/^\d{4}$/.test(config.seedPin))
     throw new Error('Set SEED_PIN in .env first: 4 digits. See .env.example.');
-  const manager = await addStaff();
+  const { manager, owner } = await addStaff();
   await addFleetAndRentals();
   await addVillages();
   await addFarmers();
   await addGroups();
+  await workTheSeason(manager, owner);
   await bookLastDays(manager);
   await addBookings(manager);
   await addOpenRequests(manager);
@@ -59,10 +61,12 @@ export async function seed() {
   await finishPastJobs();
   await addToolRentals(manager);
   await addUpkeep(manager);
+  await addPayments(manager);
+  await addLoansAndSubsidy(owner);
   console.log(`Demo data is ready: ${FARMERS} farmers in ${VILLAGES.length} villages.`);
 }
 
-async function addStaff(): Promise<CurrentUser> {
+async function addStaff() {
   const rows = await Promise.all(
     STAFF.map(async (person) => ({
       ...person,
@@ -74,7 +78,8 @@ async function addStaff(): Promise<CurrentUser> {
     .values(rows)
     .returning(['id', 'name', 'role'])
     .execute();
-  return saved.find((user) => user.role === 'MANAGER') as CurrentUser;
+  const first = (role: string) => saved.find((user) => user.role === role) as CurrentUser;
+  return { manager: first('MANAGER'), owner: first('OWNER') };
 }
 
 export async function addFleetAndRentals() {

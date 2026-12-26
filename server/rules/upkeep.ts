@@ -27,6 +27,17 @@ const paise = (rupees: number) => Math.round(rupees * 100);
 const SERVICE_EVERY_HOURS = 250;
 const PREFIX = { TRACTOR: 'TR', SEED_DRILL: 'SD', HARVESTER: 'HV', STRAW_REAPER: 'SR' };
 
+/** Labour, repair shop and used parts of machine m since a moment. */
+export const upkeepSince = (since: Date) => sql<number>`
+  (SELECT coalesce(sum(s.labour_paise), 0) FROM service_records s
+    WHERE s.machine_id = m.id AND s.done_at >= ${since})
+  + (SELECT coalesce(sum(d.repair_shop_paise), 0) FROM breakdowns d
+    WHERE d.machine_id = m.id AND d.fixed_at >= ${since})
+  + (SELECT coalesce(sum(-p.quantity * p.price_paise), 0) FROM stock_moves p
+    LEFT JOIN service_records s ON s.id = p.service_record_id
+    LEFT JOIN breakdowns d ON d.id = p.breakdown_id
+    WHERE coalesce(s.machine_id, d.machine_id) = m.id AND p.at >= ${since})`;
+
 /** Every machine: working or broken, when its next service is due, and what repairs have cost. */
 export async function machinesView() {
   const [machines, broken, ahead] = await Promise.all([
@@ -44,14 +55,7 @@ export async function machinesView() {
         ),
         sql<number | null>`(SELECT max(s.meter_reading) FROM service_records s
           WHERE s.machine_id = m.id)`.as('serviced_at_hours'),
-        sql<number>`(SELECT coalesce(sum(s.labour_paise), 0) FROM service_records s
-            WHERE s.machine_id = m.id)
-          + (SELECT coalesce(sum(d.repair_shop_paise), 0) FROM breakdowns d
-            WHERE d.machine_id = m.id)
-          + (SELECT coalesce(sum(-p.quantity * p.price_paise), 0) FROM stock_moves p
-            LEFT JOIN service_records s ON s.id = p.service_record_id
-            LEFT JOIN breakdowns d ON d.id = p.breakdown_id
-            WHERE coalesce(s.machine_id, d.machine_id) = m.id)`.as('spent_paise'),
+        upkeepSince(new Date(0)).as('spent_paise'),
       ])
       .orderBy('m.type')
       .orderBy('m.id')

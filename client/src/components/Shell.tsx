@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   CalendarDays,
   CalendarPlus,
+  ChartColumn,
   Ellipsis,
   Fuel,
   House,
@@ -35,7 +36,10 @@ const LINKS = [
 ];
 const ON_PHONE = LINKS.slice(0, 4);
 const UNDER_MORE = LINKS.slice(4);
-const FOR_OWNER = [{ to: '/staff', label: 'Staff', icon: IdCard }];
+const FOR_OWNER = [
+  { to: '/business', label: 'Business', icon: ChartColumn },
+  { to: '/staff', label: 'Staff', icon: IdCard },
+];
 
 /** Loads the page fresh, so nothing of this person's stays in the browser for the next one. */
 export const logOut = () => void api.post('/logout').finally(() => window.location.assign('/'));
@@ -60,8 +64,8 @@ export function Shell({ user }: { user: User }) {
   };
 
   return (
-    <div className="lg:grid lg:min-h-screen lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="bg-shade border-line sticky top-0 hidden h-screen flex-col border-r p-4 lg:flex">
+    <div className="lg:grid lg:min-h-screen lg:grid-cols-[15rem_minmax(0,1fr)] print:block">
+      <aside className="bg-shade border-line sticky top-0 hidden h-screen flex-col border-r p-4 lg:flex print:hidden">
         <Brand />
         <ButtonLink to="/book" className="mt-6">
           <CalendarPlus className="size-5" aria-hidden /> New booking
@@ -101,7 +105,7 @@ export function Shell({ user }: { user: User }) {
         </div>
       </aside>
 
-      <header className="border-line flex items-center justify-between border-b px-4 py-2 lg:hidden">
+      <header className="border-line flex items-center justify-between border-b px-4 py-2 lg:hidden print:hidden">
         <Brand />
         <ButtonLink to="/book">
           <CalendarPlus className="size-5" aria-hidden /> Book
@@ -114,7 +118,7 @@ export function Shell({ user }: { user: User }) {
 
       <nav
         aria-label="Main"
-        className="border-line fixed inset-x-0 bottom-0 grid grid-cols-5 border-t bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="border-line fixed inset-x-0 bottom-0 grid grid-cols-5 border-t bg-white pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
       >
         {ON_PHONE.map(({ to, label, icon: Icon }) => (
           <NavLink

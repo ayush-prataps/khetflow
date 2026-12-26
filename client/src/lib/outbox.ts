@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { z } from 'zod';
 import type { workInput } from '@shared/schemas.ts';
-import type { Answer, Problem } from '@shared/labels.ts';
+import type { Answer, PayMethod, Problem } from '@shared/labels.ts';
 import { ApiError, api } from './api.ts';
 
 // Every step of a job is written on the phone first and leaves it only after the office computer has
@@ -38,11 +38,22 @@ interface Broken {
   /** The whole field goes to another machine. */
   nothingDone: boolean;
 }
+interface Paid {
+  kind: 'PAYMENT';
+  entryId: string;
+  rupees: number;
+  method: PayMethod;
+  upiRef: string | null;
+}
 type What =
-  { kind: 'START'; meterStart: number } | { kind: 'DIESEL'; litres: number } | Broken | Finish;
+  | { kind: 'START'; meterStart: number }
+  | { kind: 'DIESEL'; litres: number }
+  | Broken
+  | Finish
+  | Paid;
 export type Step = Written & What;
 
-function newKey() {
+export function newKey() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6]! & 0x0f) | 0x40;
   bytes[8] = (bytes[8]! & 0x3f) | 0x80;
@@ -104,6 +115,13 @@ async function send(step: Step) {
       litres: step.litres,
       secondsAgo: secondsAgo(),
     });
+  if (step.kind === 'PAYMENT') {
+    const { entryId, rupees, method, upiRef } = step;
+    return api.post(`${at}/payment`, {
+      ...{ entryId, rupees, method, upiRef },
+      secondsAgo: secondsAgo(),
+    });
+  }
   if (step.kind === 'BREAKDOWN') {
     const { machineId, wrong, nothingDone } = step;
     return api.post(`${at}/breakdown`, { machineId, problem: wrong, nothingDone });

@@ -3,13 +3,16 @@ import {
   awayInput,
   backInput,
   bighaInput,
+  billListQuery,
   bookingInput,
   boughtInput,
   breakdownInput,
   changeMachineInput,
   changeStaffInput,
+  claimInput,
   dayQuery,
   dieselInput,
+  emiInput,
   familiesQuery,
   farmerInput,
   farmerListQuery,
@@ -21,6 +24,7 @@ import {
   groupInput,
   groupRateInput,
   idParam,
+  loanInput,
   loginInput,
   newFarmerInput,
   newMachineInput,
@@ -29,8 +33,12 @@ import {
   ownBookingInput,
   pageQuery,
   partInput,
+  paymentInput,
+  payoutInput,
+  periodQuery,
   phoneParam,
   priceInput,
+  promiseInput,
   rainInput,
   readyInput,
   reasonInput,
@@ -38,10 +46,12 @@ import {
   requestListQuery,
   serviceInput,
   settleInput,
+  stageInput,
   startInput,
   takeBackInput,
   timesQuery,
 } from '@shared/schemas.ts';
+import { asSheet } from '@shared/numbers.ts';
 import { allow, clearSession, currentUser, sessionToken, setSession } from '../access.ts';
 import { parse } from '../errors.ts';
 import * as bills from '../rules/bills.ts';
@@ -56,8 +66,11 @@ import * as groups from '../rules/groups.ts';
 import * as jobs from '../rules/jobs.ts';
 import { logIn, logOut, newPin } from '../rules/login.ts';
 import { listMessages } from '../rules/messages.ts';
+import * as moneyOut from '../rules/money-out.ts';
+import { businessNumbers } from '../rules/numbers.ts';
 import * as overview from '../rules/overview.ts';
-import { setGroupRate, setPrice } from '../rules/rates.ts';
+import * as payments from '../rules/payments.ts';
+import { setDieselPrice, setGroupRate, setPrice } from '../rules/rates.ts';
 import * as requests from '../rules/requests.ts';
 import * as staff from '../rules/staff.ts';
 import * as tools from '../rules/tools.ts';
@@ -269,6 +282,9 @@ api.post('/my/jobs/:id/finish', operator, async (req, res) => {
   res.json({ ok: true });
 });
 
+api.post('/my/jobs/:id/payment', operator, async (req, res) => {
+  res.json(await jobs.payOnJob(req.user!, id(req.params), parse(paymentInput, req.body)));
+});
 api.post('/my/jobs/:id/breakdown', operator, async (req, res) => {
   await upkeep.reportBreakdown(req.user!, parse(breakdownInput, req.body), id(req.params));
   res.json({ ok: true });
@@ -286,10 +302,27 @@ api.post('/jobs/:id/settle', office, async (req, res) => {
   res.json({ ok: true });
 });
 api.get('/bills', office, async (req, res) => {
-  res.json(await bills.listBills(parse(pageQuery, req.query).page));
+  res.json(await bills.listBills(parse(billListQuery, req.query)));
 });
 api.get('/bills/:id', office, async (req, res) => {
   res.json(await bills.getBill(id(req.params)));
+});
+api.put('/bills/:id/promise', office, async (req, res) => {
+  const { promisedOn } = parse(promiseInput, req.body);
+  await payments.promise(req.user!, id(req.params), promisedOn);
+  res.json({ ok: true });
+});
+api.post('/bills/:id/remind', office, async (req, res) => {
+  await payments.remindNow(req.user!, id(req.params));
+  res.json({ ok: true });
+});
+api.post('/farmers/:id/payments', office, async (req, res) => {
+  const input = parse(paymentInput, req.body);
+  res.status(201).json(await payments.takePayment(req.user!, id(req.params), input));
+});
+api.post('/payments/:id/undo', office, async (req, res) => {
+  await payments.undoPayment(req.user!, id(req.params), parse(reasonInput, req.body).reason);
+  res.json({ ok: true });
 });
 api.get('/diesel', office, async (_req, res) => {
   res.json(await dieselWeek());
@@ -359,6 +392,52 @@ api.delete('/machines/:id', owner, async (req, res) => {
 });
 api.post('/machines/:id/bring-back', owner, async (req, res) => {
   await upkeep.setMachineActive(req.user!, id(req.params), true);
+  res.json({ ok: true });
+});
+
+// The owner's own part: what was earned, operators' pay, loans and the subsidy
+api.get('/business/numbers', owner, async (req, res) => {
+  res.json(await businessNumbers(parse(periodQuery, req.query).period));
+});
+api.get('/business/sheet', owner, async (req, res) => {
+  const numbers = await businessNumbers(parse(periodQuery, req.query).period);
+  res.attachment(`khetflow-${numbers.from}-to-${numbers.to}.csv`);
+  // The mark in front tells Excel that the file holds Hindi and the rupee sign correctly.
+  res.type('text/csv').send(`\uFEFF${asSheet(numbers)}`);
+});
+api.get('/business/pay', owner, async (_req, res) => {
+  res.json(await moneyOut.operatorPay());
+});
+api.post('/business/pay/:id', owner, async (req, res) => {
+  await moneyOut.payOperator(req.user!, id(req.params), parse(payoutInput, req.body).rupees);
+  res.json({ ok: true });
+});
+api.put('/business/pay/:id/rate', owner, async (req, res) => {
+  await moneyOut.setOperatorRate(req.user!, id(req.params), parse(priceInput, req.body).rupees);
+  res.json({ ok: true });
+});
+api.put('/business/diesel-price', owner, async (req, res) => {
+  await setDieselPrice(req.user!, parse(priceInput, req.body).rupees);
+  res.json({ ok: true });
+});
+api.get('/business/loans', owner, async (_req, res) => {
+  res.json(await moneyOut.loans());
+});
+api.post('/business/loans', owner, async (req, res) => {
+  res.status(201).json(await moneyOut.addLoan(req.user!, parse(loanInput, req.body)));
+});
+api.post('/business/loans/:id/paid', owner, async (req, res) => {
+  await moneyOut.emiPaid(req.user!, id(req.params), parse(emiInput, req.body).dueOn);
+  res.json({ ok: true });
+});
+api.get('/business/claims', owner, async (_req, res) => {
+  res.json(await moneyOut.subsidyClaims());
+});
+api.post('/business/claims', owner, async (req, res) => {
+  res.status(201).json(await moneyOut.addClaim(req.user!, parse(claimInput, req.body)));
+});
+api.put('/business/claims/:id/stage', owner, async (req, res) => {
+  await moneyOut.moveClaim(req.user!, id(req.params), parse(stageInput, req.body).stage);
   res.json({ ok: true });
 });
 

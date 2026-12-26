@@ -6,6 +6,7 @@ import { addFleetAndRentals } from '../db/seed/index.ts';
 import type { Role } from '../shared/labels.ts';
 import { createApp } from '../server/app.ts';
 import { today } from '../server/clock.ts';
+import { atHour } from '../shared/days.ts';
 import { db } from '../server/db.ts';
 import { hashPassword } from '../server/rules/passwords.ts';
 
@@ -157,4 +158,46 @@ export async function dropTime(bookingId: number) {
   await sql`DELETE FROM calendar_blocks USING jobs j
     WHERE j.id = job_id AND j.booking_id = ${bookingId}`.execute(db);
   await db.deleteFrom('jobs').where('booking_id', '=', bookingId).execute();
+}
+
+export const TRACTOR = 1;
+export const DRILL = 9;
+export const OPERATOR = 3;
+export const JPEG = Buffer.concat([Buffer.from('ffd8ffe0', 'hex'), Buffer.alloc(60)]);
+export const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(60)]);
+let phones = 0;
+/** A booked job with a time, held by a tractor, a drill when needed, and the operator. */
+export async function addJob(
+  manager: Person,
+  {
+    rental = RENTAL.ROTAVATOR,
+    day = today(),
+    from = 6,
+    to = 8,
+    operatorId = OPERATOR,
+    machine = TRACTOR,
+    farmer = undefined as { farmerId: number; fieldId: number } | undefined,
+  } = {},
+) {
+  const family =
+    farmer ?? (await addFarmer(manager, 'Ramesh Patidar', `70002${10_000 + ++phones}`));
+  const booked = await manager('POST', '/bookings', seedDrill(family, { rentalTypeId: rental }));
+  // Tests need exact times, also in the past, so the time from booking is replaced.
+  await dropTime(booked.body.id);
+  const time = { from: atHour(day, from), to: atHour(day, to) };
+  const { id } = await db
+    .insertInto('jobs')
+    .values({ booking_id: booked.body.id, planned_start: time.from, planned_end: time.to })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const held = { reason: 'JOB', job_id: id, starts_at: time.from, ends_at: time.to };
+  await db
+    .insertInto('calendar_blocks')
+    .values([
+      { ...held, machine_id: machine },
+      ...(rental === RENTAL.SEED_DRILL ? [{ ...held, machine_id: DRILL }] : []),
+      { ...held, operator_id: operatorId },
+    ])
+    .execute();
+  return { ...family, id, bookingId: booked.body.id as number };
 }

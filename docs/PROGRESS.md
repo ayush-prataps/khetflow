@@ -1,13 +1,13 @@
 # Progress
 
-_Last updated: 27 December 2026, 03:00, after booking and calendar were joined into one step._
+_Last updated: 27 December 2026, 03:10, after slice 5 was merged._
 
 ## Now
-Slices 1 to 4 work end to end and are merged into `main` (27 December). All 135 tests, types and lint pass, and every role's screens and dialogs were used in the browser on the laptop. The merge is not pushed yet.
+Slices 1 to 5 work end to end and are merged into `main` (27 December). All 167 tests, types, lint and the build pass, and the new screens were used in the browser on the laptop, the main ones at phone size too.
 
-A copy of the project that was running before this needs `SEED_PIN` in `.env` (see `.env.example`) and `npm run db:reset`, because of the new migrations 006 and 007.
+A copy of the project that was running before this needs `npm run db:reset`, because of the new migration 008.
 
-**To check on the real iPhone:** the farmer page, the "Listen" button (needs a Hindi voice on the phone), "Machine broke down" and "Acres left to do". They were only checked in a phone-sized browser window on the laptop.
+**To check on the real iPhone:** the farmer page, the "Listen" button (needs a Hindi voice on the phone), "Machine broke down", "Acres left to do" and "Take payment". They were only checked in a phone-sized browser window on the laptop.
 
 ## What the mentor said (26 December, for the whole app)
 - Own ideas are welcome where they help in real life, each with a reason.
@@ -25,12 +25,13 @@ A copy of the project that was running before this needs `SEED_PIN` in `.env` (s
 - **Machines:** the owner adds, renames, removes and brings back.
 
 ## Our own choices, still to be confirmed by Ayush
+- "How busy" is shown as days worked, with the hours next to it, not as a share of all hours.
 - Left out: blocking a machine's day for servicing, and correcting the stock by counting.
 - Added: no second tool while one is late; "Service by Mon 28 Dec" worked out from the booked jobs; a photo of the damage.
 
 ## Next
 1. Ayush tests on the laptop and the iPhone. Bugs he reports are fixed first.
-2. Slice 5, the owner: payments, khata, reminders, machine earnings, idle time, dues by village, pay, EMIs, subsidy, sharing.
+2. Check every line of REQUIREMENTS once more. Stop there for direction.
 3. Only if time is left: a real missed call through Exotel. The trial needs an account that only Ayush can open. "Try a missed call" stays as the working way.
 
 ## How Ayush likes to work
@@ -45,8 +46,8 @@ A copy of the project that was running before this needs `SEED_PIN` in `.env` (s
 | 1 Requests and bookings | Done, simplified |
 | 2 Calendar | Done, simplified |
 | 3 Job sheet and bill | Done |
-| 4 Tools and upkeep | Done, waiting for Ayush's test |
-| 5 Owner | Not started |
+| 4 Tools and upkeep | Done |
+| 5 Owner | Done, waiting for Ayush's test on the iPhone |
 | Audit, innovation, freeze, video | Not started |
 
 ## What works
@@ -58,14 +59,15 @@ A copy of the project that was running before this needs `SEED_PIN` in `.env` (s
 - **Calendar:** seven days on top, below one row per tractor or harvester with its operator, drives and jobs. "Rain" and "Operator away" move the jobs of those days and list who got which new time.
 - **Tools:** how many are here, who is waiting in which order, who has one and who is late. Give takes the deposit, take back works out rent, late days, damage and refund.
 - **Machines:** broken ones on top, service by engine hours, spare parts with what to buy, prices. The owner also adds, renames and removes machines.
-- **Bills:** one per farmer per season, with jobs and tools. Nobody types an amount, except what a damage costs to repair.
+- **Bills:** one per farmer per season, with jobs, tools and payments. Those with something left are on top. Take a payment (cash or UPI, all or a part), undo one that was typed wrong, save the day a farmer promised, remind now. Reminders go out by themselves. Nobody types a total.
 - **Farmers, Diesel, Messages** as before. A farmer's page has "New PIN". **Staff** is for the owner.
+- **Business (owner only):** what made the most, sat idle and is still owed; earned, cost and left over for each machine; owed by village; today, this week or this season; share as text, spreadsheet or print. Operator pay, loans with their EMIs, and the subsidy claim.
 
-**Operator (phone):** my jobs, start, diesel, finish, farmer's signature. New: "Machine broke down" and "Is the whole field finished?". Acres left over are booked again by themselves.
+**Operator (phone):** my jobs, start, diesel, finish, farmer's signature. New: "Machine broke down" and "Is the whole field finished?". Acres left over are booked again by themselves. After a signed job: "Take payment", also with a weak network.
 
 **Mechanic (phone):** broken machines with "Repaired" and "Needs more time", service list, spare parts.
 
-**Farmer (phone):** Hindi or English. Own bookings with day, time and operator, tools and when to return them, what is free, booking and cancelling alone, the season's bill and all messages, which can be read aloud.
+**Farmer (phone):** Hindi or English. Own bookings with day, time and operator, tools and when to return them, what is free, booking and cancelling alone, the season's bill with what is paid and left, and all messages, which can be read aloud.
 
 **Everyone:** `/free` shows what is free and who comes when, without a login or phone numbers.
 
@@ -75,8 +77,9 @@ A copy of the project that was running before this needs `SEED_PIN` in `.env` (s
 - Words on screen: a machine booking has a day and a time. Only sprayers and pumps have a line ("Number 2 in line").
 - Anything that changes the calendar must call `lockCalendar` first (`server/rules/calendar.ts`). The database guards hold even without it, but then staff would see a refusal.
 - `server/rules/finder.ts` finds free times and has no database in it: calendar in, times out. Times are on the quarter hour.
-- `npm run db:reset` plays the last days through the app's own rules (`db/seed/`), so demo bills, moves and messages are real results. It was tried at eleven different times of day.
-- Demo people: Ramesh Patidar (70002 00001) is the farmer to follow. Bhagwan Damor (70001 00011) keeps today's job open for showing the job sheet. Lokesh Panwar is away. TR-2 used too much diesel. HV-1 is 80 hours over its service. SD-5 is broken. Two tools are late and three farmers wait for a pump.
+- `asIfAt` in `db/seed/finished.ts` moves the server's clock, not `app_now()` on connections that are already open. Rules that must be dated right write their time themselves.
+- `npm run db:reset` plays the season and the last days through the app's own rules (`db/seed/`), so demo bills, moves and messages are real results. It was tried at eleven different times of day.
+- Demo people: Ramesh Patidar (70002 00001) is the farmer to follow. Bhagwan Damor (70001 00011) keeps today's job open for showing the job sheet. Lokesh Panwar is away. One tractor is marked "Check" on the Diesel page; which one depends on when the data was loaded. Ramesh has paid ₹1,100 of ₹2,700. TR-4 has one overdue EMI. HV-1 is 80 hours over its service. SD-5 is broken. Two tools are late and three farmers wait for a pump.
 - Farmers who share a phone have no PIN in the demo data. The office gives each their own with "New PIN".
 - Queries and saves use `networkMode: 'always'`. Without it, the browser would hold back every request when the laptop has no Wi-Fi.
 - TypeScript stays on 6.0 until typescript-eslint supports 7.
@@ -90,4 +93,4 @@ A copy of the project that was running before this needs `SEED_PIN` in `.env` (s
 - All "now" and "today" values come from `server/clock.ts` and `app_now()` in the database, so tests and the demo can set the date with `APP_NOW`.
 
 ## Known problems
-None open. Correcting a bill the farmer has signed is not possible on a screen; if wanted, it belongs in slice 5 as a correction line with a reason.
+None open. Correcting a bill the farmer has signed is not possible on a screen; if wanted, it would be a correction line with a reason. The same is true for money paid to an operator, or an EMI marked by mistake.

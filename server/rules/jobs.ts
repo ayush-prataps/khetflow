@@ -5,7 +5,13 @@ import { day, hours } from '@shared/format.ts';
 import { chargeFor, meterProblem } from '@shared/job.ts';
 import { DRIVEN, type Answer, type JobStatus, type RentalUnit } from '@shared/labels.ts';
 import { atHour, dayOf } from '@shared/days.ts';
-import type { dieselInput, finishInput, settleInput, startInput } from '@shared/schemas.ts';
+import type {
+  dieselInput,
+  finishInput,
+  paymentInput,
+  settleInput,
+  startInput,
+} from '@shared/schemas.ts';
 import { now, today } from '../clock.ts';
 import { db, type Db } from '../db.ts';
 import { AppError, invalid, notFound } from '../errors.ts';
@@ -15,6 +21,7 @@ import type { CurrentUser } from './login.ts';
 import { bookWhatFollows } from './bookings.ts';
 import { lockCalendar } from './calendar.ts';
 import { sendWaitingMessages } from './messages.ts';
+import { takePayment } from './payments.ts';
 
 /** The tractor or harvester of a job. It has the engine, so it has the hour meter and the tank. */
 const engineOf = (tx: Db, jobId: number) =>
@@ -65,6 +72,9 @@ const jobs = (tx: Db) =>
       sql<string | null>`CASE WHEN x.area_acres = b.acres AND x.said_unit = 'BIGHA'
         THEN trim_scale(x.said_value) || ' bigha' END`.as('said'),
       lastReading.as('last_reading'),
+      // Over all their bills, so the operator can take the money that is really owed.
+      sql<number>`(SELECT coalesce(sum(o.owed_paise), 0) FROM bill_dues o
+        WHERE o.farmer_id = b.farmer_id)`.as('owed_paise'),
       // Set while one of its machines waits for the mechanic.
       sql<string | null>`(SELECT m.code || ': ' || d.problem FROM breakdowns d
         JOIN machines m ON m.id = d.machine_id JOIN calendar_blocks k ON k.machine_id = m.id
@@ -160,6 +170,7 @@ export const addDiesel = (user: CurrentUser, id: number, input: z.output<typeof 
         job_id: id,
         machine_id: engine.id,
         litres: input.litres,
+        paise_per_litre: sql<number>`(SELECT paise_per_litre FROM diesel_price)`,
         filled_at: happenedAt(input.secondsAgo),
         filled_by: user.id,
         entry_id: input.entryId,
@@ -167,6 +178,22 @@ export const addDiesel = (user: CurrentUser, id: number, input: z.output<typeof 
       .onConflict((conflict) => conflict.column('entry_id').doNothing())
       .execute();
   });
+
+/** Money handed over in the field, for a job this operator has finished. */
+export async function payOnJob(
+  user: CurrentUser,
+  id: number,
+  input: z.output<typeof paymentInput>,
+) {
+  const job = await jobs(db)
+    .where('j.id', '=', id)
+    .where('c.operator_id', '=', user.id)
+    .executeTakeFirst();
+  if (!job) throw notFound('job');
+  if (job.status !== 'DONE')
+    throw new AppError(409, 'This job is not on the bill yet. Take the money after that.');
+  return takePayment(user, job.farmer_id, input);
+}
 
 /** Saves what was recorded and what the farmer answered. Only a signed job goes on the bill. */
 export async function finishJob(
@@ -216,6 +243,8 @@ async function saveFinish(
       area_acres: input.acres,
       stuck_hours: input.stuckHours,
       photo_file_id: input.photoFileId,
+      // What an hour pays today. A new pay later does not touch this job.
+      pay_per_hour_paise: sql<number>`(SELECT pay_per_hour_paise FROM users WHERE id = ${user.id})`,
     })
     .where('id', '=', id)
     .execute();

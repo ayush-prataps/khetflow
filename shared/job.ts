@@ -57,6 +57,21 @@ export function seasonOf(day: string) {
   const sown = month >= 11 ? year : year - 1;
   return `Rabi ${sown}-${String(sown + 1).slice(2)}`;
 }
+/** The first day of that season. */
+export function seasonStart(day: string) {
+  const [year, month] = day.split('-').map(Number) as [number, number];
+  if (month >= 6 && month <= 10) return `${year}-06-01`;
+  return `${month >= 11 ? year : year - 1}-11-01`;
+}
+
+/** An operator is paid for every hour the engine ran, stuck time too: they were there. */
+export const payFor = (engineHours: number, perHourPaise: number) =>
+  Math.round((Math.round(engineHours * 100) * perHourPaise) / 100);
+
+/** A tractor and what it pulls earned the money together. The shares always add up to the whole. */
+export const splitEqually = (paise: number, ways: number) =>
+  Array.from({ length: ways }, (_, i) => Math.floor(paise / ways) + (i < paise % ways ? 1 : 0));
+
 /** What most fields have now, filled in first so staff only change the few that differ. */
 export const usualCrop = (day: string): Crop =>
   seasonOf(day).startsWith('Rabi') ? 'WHEAT' : 'SOYBEAN';

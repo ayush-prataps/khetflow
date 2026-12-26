@@ -42,6 +42,10 @@ const DATABASE_RULES: Record<string, string> = {
   spare_parts_name_key: 'A part with this name is already saved.',
   one_promise_per_booking: 'This booking already has a time.',
   job_charged_once: 'This job is already on the bill.',
+  upi_saved_once: 'This UPI number was already saved for another payment.',
+  undone_once: 'This payment was already undone.',
+  one_loan_per_machine: 'This machine already has a loan here.',
+  one_claim_per_machine: 'This machine already has a subsidy claim here.',
   field_belongs_to_farmer: 'That field belongs to a different farmer.',
   users_phone_key:
     'This number already belongs to someone on the staff. Look under removed staff too.',

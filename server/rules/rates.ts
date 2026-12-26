@@ -47,3 +47,12 @@ export async function setGroupRate(user: CurrentUser, input: z.output<typeof gro
     await logActivity(tx, user.id, 'Changed agreed rate', 'group', group_id, note);
   });
 }
+
+/** Diesel already filled keeps the price of that day. */
+export async function setDieselPrice(user: CurrentUser, rupees: number) {
+  await db.transaction().execute(async (tx) => {
+    const paise_per_litre = Math.round(rupees * 100);
+    await tx.updateTable('diesel_price').set({ paise_per_litre }).execute();
+    await logActivity(tx, user.id, 'Changed price', 'diesel', 1, inRupees(paise_per_litre));
+  });
+}

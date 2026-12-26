@@ -67,8 +67,8 @@ Five users, fixed from the start. All use the same login page, and the server de
 | User | Logs in with | Screens |
 |---|---|---|
 | Manager | Password | Today, Calls, New booking, Calendar, Tools, Machines (with service, spare parts and prices), Bills, Farmers, Diesel, Messages |
-| Owner | Password | Every manager screen, plus Staff, changing prices, bigha sizes and agreed rates, adding and removing machines, deleting a group. Slice 5: earnings, money owed, operator pay, loans and subsidy |
-| Operator (phone) | Password | My jobs, Job sheet, Machine broke down |
+| Owner | Password | Every manager screen, plus Staff, changing prices, bigha sizes and agreed rates, adding and removing machines, deleting a group, the diesel price, and Business: numbers, operator pay, loans and subsidy |
+| Operator (phone) | Password | My jobs, Job sheet, Machine broke down, Take payment |
 | Mechanic (phone) | Password | One page: broken now, service, spare parts |
 | Farmer (phone) | 4-digit PIN | One page in Hindi or English: my work, what is free, book, my bill, my messages |
 | Anyone | Nothing | What is free and who comes when. Names and villages, no phone numbers |
@@ -122,6 +122,25 @@ flowchart LR
 - **Real times are facts.** The plan keeps its promised times; the real start and end sit next to them and are always accepted, also when the next job was already due.
 - **Rain, operator away and cancelling** leave a started job alone. A machine still at work past its time gets no new job that day.
 - **Diesel** goes on the tractor or harvester of the job, never on the drill. The Diesel page divides 7 days of litres by the engine hours of the same jobs. Normal is the middle figure of the machines of that kind; a machine using more than 1.5 times that is marked "Check" and shown first, with its jobs and fills.
+
+## Money
+
+```mermaid
+flowchart LR
+  A[Charges: jobs and tools] --> C[Owed = charges - payments]
+  B[Payments: office or operator] --> C
+  C --> D[Bill, farmer's page, reminders, owed by village]
+  E[Diesel, operator pay, upkeep] --> F[Running cost of each machine]
+  A --> G[Earned by each machine]
+  F --> H[Left over]
+  G --> H
+```
+
+- **One place for what is owed:** the view `bill_dues`. The oldest bill is paid first.
+- **Taking money** locks the farmer, checks what is left, saves the payment and the Hindi receipt together. The operator's phone keeps it like any other entry when the network is weak, and it is saved once.
+- **Undo:** a payment typed wrong is taken back by a second row, never edited. The farmer gets a message, the reason goes to the activity log, and the payment counts as received on no day.
+- **Reminders** run inside the server every ten minutes (`remindUnpaid`). `shared/bill.ts` says which day is next, and the bill shows that day to the office.
+- **The owner's numbers** are worked out on request in `server/rules/numbers.ts`, from the same rows as the bills. Nothing is stored, so nothing can be out of date. `shared/numbers.ts` turns them into the WhatsApp text and the spreadsheet.
 
 ## Tools
 
@@ -233,7 +252,7 @@ Clock times assume a 9 AM start on 26 December.
 | 2 Calendar | 13:30 - 17:00 | Day view, clash refused, what is free for everyone, group rate, one flow for rain and leave |
 | 3 Job sheet and bill | 17:00 - 20:30 | Operator phone job sheet, signature, bill, disputes, diesel |
 | 4 Tools and upkeep | 20:30 - 23:00 | Tool return with damage, service by engine hours, spares, breakdown and mechanic alert, straw reaper follow-up |
-| 5 Owner | 23:00 - 1:00 | Part payment, khata, reminders, machine earnings, idle time, dues by village, pay, EMIs, subsidy, sharing |
+| 5 Owner | 23:00 - 1:00 (done at 3:10) | Part payment, reminders, machine earnings, idle time, dues by village, pay, EMIs, subsidy, sharing |
 | Audit | 1:00 - 3:00 | Every requirement checked |
 | Innovation | 3:00 - 6:00 | Only if the audit passes and you choose it |
 | Freeze and video | 6:00 - 9:00 | Fixes, video |
@@ -243,4 +262,4 @@ Changes from the brief:
 - Moving jobs when an operator is away is in slice 2, because it is the same code as rain.
 - The "Today" page starts in slice 1 and grows, so the owner's view is never missing when evaluators visit.
 
-**After the mentor's feedback on 26 December** the whole app was made simpler before slice 4: the time is given while booking, the preview and queue pages are gone, and farmers got their own page. Payments, khata and reminders stay in slice 5. The "Running late" button is left out.
+**After the mentor's feedback on 26 December** the whole app was made simpler before slice 4: the time is given while booking, the preview and queue pages are gone, and farmers got their own page. The "Running late" button is left out.

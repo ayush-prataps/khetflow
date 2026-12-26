@@ -23,10 +23,20 @@ export interface ActivityLog {
   user_id: number | null;
 }
 
+export interface BillDues {
+  bill_id: number | null;
+  charged_paise: number | null;
+  farmer_id: number | null;
+  first_charge_at: Timestamp | null;
+  owed_paise: number | null;
+}
+
 export interface Bills {
   created_at: Generated<Timestamp>;
   farmer_id: number;
   id: Generated<number>;
+  promised_on: string | null;
+  reminded_at: Timestamp | null;
   season: string;
 }
 
@@ -82,6 +92,12 @@ export interface DieselFills {
   job_id: number;
   litres: Numeric;
   machine_id: number;
+  paise_per_litre: number;
+}
+
+export interface DieselPrice {
+  only_one: Generated<boolean>;
+  paise_per_litre: number;
 }
 
 export interface Districts {
@@ -157,6 +173,7 @@ export interface Jobs {
   id: Generated<number>;
   meter_end: Numeric | null;
   meter_start: Numeric | null;
+  pay_per_hour_paise: number | null;
   photo_file_id: number | null;
   planned_end: Timestamp;
   planned_start: Timestamp;
@@ -176,6 +193,19 @@ export interface KhataEntries {
   rate_paise: number;
   tool_rental_id: number | null;
   unit: string;
+}
+
+export interface LoanInstalments {
+  due_on: string;
+  loan_id: number;
+  paid_on: string | null;
+}
+
+export interface Loans {
+  emi_paise: number;
+  id: Generated<number>;
+  lender: string;
+  machine_id: number;
 }
 
 export interface LoginAttempts {
@@ -211,6 +241,25 @@ export interface Messages {
 export interface Migrations {
   applied_at: Generated<Timestamp>;
   name: string;
+}
+
+export interface OperatorPayouts {
+  amount_paise: number;
+  id: Generated<number>;
+  operator_id: number;
+  paid_on: string;
+}
+
+export interface Payments {
+  amount_paise: number;
+  entry_id: string;
+  farmer_id: number;
+  id: Generated<number>;
+  method: string;
+  received_at: Generated<Timestamp>;
+  received_by: number;
+  undoes: number | null;
+  upi_ref: string | null;
 }
 
 export interface RentalTypeMachines {
@@ -280,6 +329,16 @@ export interface StockMoves {
   service_record_id: number | null;
 }
 
+export interface SubsidyClaims {
+  applied_on: string;
+  id: Generated<number>;
+  machine_cost_paise: number;
+  machine_id: number;
+  percent: Numeric;
+  received_on: string | null;
+  stage: Generated<string>;
+}
+
 export interface ToolRentals {
   booking_id: number;
   damage_note: string | null;
@@ -314,6 +373,7 @@ export interface Users {
   id: Generated<number>;
   name: string;
   password_hash: string;
+  pay_per_hour_paise: Generated<number>;
   phone: string;
   role: string;
 }
@@ -328,11 +388,13 @@ export interface Villages {
 
 export interface DB {
   activity_log: ActivityLog;
+  bill_dues: BillDues;
   bills: Bills;
   bookings: Bookings;
   breakdowns: Breakdowns;
   calendar_blocks: CalendarBlocks;
   diesel_fills: DieselFills;
+  diesel_price: DieselPrice;
   districts: Districts;
   farmer_groups: FarmerGroups;
   farmers: Farmers;
@@ -342,10 +404,14 @@ export interface DB {
   job_confirmations: JobConfirmations;
   jobs: Jobs;
   khata_entries: KhataEntries;
+  loan_instalments: LoanInstalments;
+  loans: Loans;
   login_attempts: LoginAttempts;
   machines: Machines;
   messages: Messages;
   migrations: Migrations;
+  operator_payouts: OperatorPayouts;
+  payments: Payments;
   rental_type_machines: RentalTypeMachines;
   rental_types: RentalTypes;
   requests: Requests;
@@ -353,6 +419,7 @@ export interface DB {
   sessions: Sessions;
   spare_parts: SpareParts;
   stock_moves: StockMoves;
+  subsidy_claims: SubsidyClaims;
   tool_rentals: ToolRentals;
   tools: Tools;
   users: Users;

@@ -11,6 +11,7 @@ import type {
 import type { heldJobs, jobRecord, myJobs } from '../../../server/rules/jobs.ts';
 import type { CurrentUser } from '../../../server/rules/login.ts';
 import type { listMessages } from '../../../server/rules/messages.ts';
+import type { loans, operatorPay, subsidyClaims } from '../../../server/rules/money-out.ts';
 import type { lookups, operators, todayView } from '../../../server/rules/overview.ts';
 import type { calendarDay, closeAndMove } from '../../../server/rules/calendar.ts';
 import type { farmerPage, ownTimes } from '../../../server/rules/farmer-page.ts';
@@ -60,6 +61,9 @@ export type HeldJob = Result<typeof heldJobs>[number];
 export type JobRecord = Result<typeof jobRecord>;
 export type BillList = Result<typeof listBills>;
 export type Bill = Result<typeof getBill>;
+export type PayRow = Result<typeof operatorPay>[number];
+export type Loan = Result<typeof loans>[number];
+export type Claim = Result<typeof subsidyClaims>[number];
 export type DieselMachine = Result<typeof dieselWeek>[number];
 export type PublicPage = Result<typeof publicPage>;
 export type FarmerPageData = Result<typeof farmerPage>;

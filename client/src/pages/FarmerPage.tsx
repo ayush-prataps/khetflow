@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { Link, useParams } from 'react-router';
-import { acres, dayAndTime, dayRange, phoneNumber } from '@shared/format.ts';
+import { acres, dayAndTime, dayRange, phoneNumber, rupees } from '@shared/format.ts';
 import { AREA_UNITS, bookingStatus, type BookingStatus } from '@shared/labels.ts';
 import { FarmerForm, FieldForm } from '../components/FarmerForm.tsx';
 import { Dialog } from '../components/form.tsx';
@@ -99,6 +99,30 @@ export function FarmerPage() {
                   <Empty title="No field saved yet.">Add one before booking a machine.</Empty>
                 )}
               </section>
+              {farmer.bills.length > 0 && (
+                <section>
+                  <h2 className="mb-2">Bills</h2>
+                  <ul className="border-line divide-line divide-y border-y">
+                    {farmer.bills.map((bill) => (
+                      <li key={bill.id}>
+                        <Link
+                          to={`/bills/${bill.id}`}
+                          className="hover:bg-shade flex justify-between gap-4 py-3"
+                        >
+                          <span className="font-medium">
+                            Bill {bill.id}, {bill.season}
+                          </span>
+                          <span className="tabular-nums">
+                            {bill.owed_paise
+                              ? `${rupees(bill.owed_paise)} left of ${rupees(bill.charged_paise)}`
+                              : `${rupees(bill.charged_paise)}, paid`}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <section>
                 <h2 className="mb-2">Bookings</h2>
                 {farmer.bookings.length ? (

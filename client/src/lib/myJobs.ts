@@ -49,8 +49,10 @@ function withSteps(jobs: MyJob[], steps: Step[]) {
       if (step.kind === 'START' && job.status === 'PLANNED')
         Object.assign(now, { status: 'STARTED', meter_start: step.meterStart, started_at: at });
       if (step.kind === 'BREAKDOWN') Object.assign(now, { broken: PROBLEMS[step.wrong] });
+      if (step.kind === 'PAYMENT') now.owed_paise -= Math.round(step.rupees * 100);
       if (step.kind === 'FINISH')
         Object.assign(now, {
+          owed_paise: now.owed_paise + (step.answer === 'AGREED' ? step.shownAmountPaise : 0),
           status: step.answer === 'AGREED' ? 'DONE' : 'HELD',
           meter_start: step.work.meterStart,
           meter_end: step.work.meterEnd,
