@@ -7,9 +7,9 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R1 | One system covers request, booking, job, bill and payment | One farmer's page shows the whole chain | 1-3 | - |
-| R2 | Holds about 1,200 farmers in 40 villages growing soybean and wheat | Seeded data; farmer search answers in under 1 second | 1 | - |
-| R3 | Knows the fleet: 8 tractors, 5 seed drills, 2 harvesters, 2 straw reapers, small tools, 10 operators | Fleet list comes from the database | 1 | - |
+| R1 | One system covers request, booking, job, bill and payment | One farmer's page shows the whole chain | 1-3 | P |
+| R2 | Holds about 1,200 farmers in 40 villages growing soybean and wheat | Seeded data; farmer search answers in under 1 second | 1 | D |
+| R3 | Knows the fleet: 8 tractors, 5 seed drills, 2 harvesters, 2 straw reapers, small tools, 10 operators | Fleet list comes from the database | 1 | P |
 | R4 | Tractor + rotavator costs ₹1,000 per hour, operator and diesel included | Bill has one hourly line and no diesel line | 3 | - |
 | R5 | Seed drill costs ₹900 per acre and needs a drill, a tractor and an operator | Booking one reserves all three together | 2, 3 | - |
 | R6 | Combine harvester costs ₹2,000 per acre with an operator | Booking one reserves both | 2, 3 | - |
@@ -19,14 +19,14 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R10 | Save a request from a call, missed call, WhatsApp voice note or walk-in | Only a phone number is required; done in under 10 seconds | 1 | - |
-| R11 | No request is lost, even a missed call | It stays on the list until booked or closed with a reason | 1 | - |
-| R12 | A voice note can be attached and played back | Upload, reopen, play | 1 | - |
-| R13 | A machine booking records farmer, village, field, size, crop and when it is needed | Saving with any of them missing is refused by the server | 1 | - |
-| R14 | A sarpanch can book for twenty families at once | One form makes 20 bookings, or none if any is invalid | 1 | - |
-| R15 | Every booking is confirmed in a simple Hindi message | Booking and message are saved together; outbox shows it | 1 | - |
-| R16 | Field size is entered in bigha or acres and stored in acres | The same bigha gives different acres in two districts | 1 | - |
-| R17 | A returning farmer repeats nothing | Typing the phone number brings up village, fields and sizes | 1 | - |
+| R10 | Save a request from a call, missed call, WhatsApp voice note or walk-in | Only a phone number is required; done in under 10 seconds | 1 | D |
+| R11 | No request is lost, even a missed call | It stays on the list until booked or closed with a reason | 1 | D |
+| R12 | A voice note can be attached and played back | Upload, reopen, play | 1 | D |
+| R13 | A machine booking records farmer, village, field, size, crop and when it is needed | Saving with any of them missing is refused by the server | 1 | D |
+| R14 | A sarpanch can book for twenty families at once | One form makes 20 bookings, or none if any is invalid | 1 | D |
+| R15 | Every booking is confirmed in a simple Hindi message | Booking and message are saved together; outbox shows it | 1 | D |
+| R16 | Field size is entered in bigha or acres and stored in acres | The same bigha gives different acres in two districts | 1 | D |
+| R17 | A returning farmer repeats nothing | Typing the phone number brings up village, fields and sizes | 1 | D |
 
 ## 3. After the 100 mm rain
 

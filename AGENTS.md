@@ -45,4 +45,14 @@ Works end to end in the browser on seeded data; money, planning and permission t
 - Never rewrite history. Never commit secrets; only `.env.example`.
 
 ## Running it
-No code yet. Commands are added here in slice 1.
+First time: `npm install`, `cp .env.example .env`, `npm run db:setup`. PostgreSQL 17 must be running.
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Screens on port 5173, API on port 4000, both reload on save |
+| `npm run demo` | Builds the screens and serves everything on port 4000. Prints the address for phones |
+| `npm run db:reset` | Wipes `khetflow` and loads the demo data again. Logs everyone out |
+| `npm run check` | Types, lint, formatting and all tests. Run before every merge |
+| `npm run db:types` | Rebuilds `server/db-types.ts`. Run after adding a migration |
+
+Tests use their own database, `khetflow_test`, and empty it each time. Demo logins are in the README.

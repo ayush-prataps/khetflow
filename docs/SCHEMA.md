@@ -51,8 +51,8 @@ Why a booking can have several jobs: **a job is one promise.** If rain or a brea
 | rental_type_machines | Machines each rental needs | rental_type_id, machine_type, income_share_pct |
 | group_rates | Agreed rates | group_id, rental_type_id, rate_paise, valid_from, valid_to |
 | seasons | Kharif, Rabi | name, starts_on, ends_on |
-| **requests** | Every call, missed call, voice note | source, phone, farmer_id, note, audio_file_id, received_at, status, closed_reason |
-| **bookings** | One rental for one farmer | token_no, request_id, farmer_id, field_id, rental_type_id, crop, acres, wanted_from, wanted_to, **asked_at**, unit, rate_paise, status, follow_up_of, out_of_turn_reason |
+| **requests** | Every call, missed call, voice note | source, phone, note, audio_file_id, received_at, times_called, status, closed_reason, handled_by, handled_at |
+| **bookings** | One rental for one farmer | token_no, request_id, farmer_id, field_id, rental_type_id, crop, acres, wanted_from, wanted_to, **asked_at**, unit, rate_paise, status, cancelled_reason, follow_up_of, out_of_turn_reason |
 | **jobs** | One visit to a field | booking_id, **planned_start, planned_end** (the promise), **started_at, finished_at** (what happened), status, called_off_reason, meter_start, meter_end, area_acres, lost_hours, lost_reason, photo_file_id |
 | **calendar_blocks** | What each machine or person is held for | machine_id or operator_id, reason (job, leave, service, breakdown), job_id, starts_at, ends_at |
 | job_confirmations | What the farmer agreed to, never edited | job_id, answer (agreed, not right, not present), signer_name, signer_relation, signature_file_id, farmer_said_acres, shown_hours, shown_lost_hours, shown_acres, shown_amount_paise, answered_at |
@@ -146,12 +146,23 @@ These hold even if our code has a bug. The ones marked "tested" were tried in a 
 | A tool is with one farmer at most | Unique index on tools not yet returned | Yes |
 | A job is charged once | Unique index on job charges | |
 | One bill per farmer per season | Unique constraint | |
+| Ringing again keeps one line on the list, at the first time | Unique index on open missed calls per phone | Yes: 10 calls at once, 1 line |
+| A field is not booked twice for the same machine | Unique index on waiting bookings | Yes: 8 saves at once, 1 booking |
+| A booking's field belongs to its farmer | Foreign key on field + farmer | Yes |
 | One straw reaper follow-up per harvest | Unique constraint on `follow_up_of` | |
 | End meter is not below start meter | Check constraint | |
 
 One thing the database does not check: that a job's machine and operator are held for the same hours. One function writes both, and a test covers it.
 
 **Why the drive-time rule needs a lock:** two people can save neighbouring jobs in the same instant, and neither sees the other. We tested without the lock and all 15 pairs were wrongly accepted.
+
+## Built so far
+
+Slice 1 added 16 of the tables, in `db/migrations/001` and `002`. Small differences from the first plan:
+- **requests** has no farmer_id. Two families can share a phone, so the farmer is looked up by number and staff pick the right one.
+- **requests** counts repeat calls (times_called) and says who dealt with it and when.
+- **bookings** keeps the reason when cancelled.
+- Columns that later slices need, such as minutes_per_acre, arrive with those slices.
 
 ## Conventions
 
