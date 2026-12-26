@@ -77,7 +77,7 @@ export function BookingsPage() {
       {cancelling && (
         <ReasonDialog
           title={`Cancel booking ${cancelling.token_no}?`}
-          note={`${cancelling.farmer} loses this place in the queue and gets a Hindi message.`}
+          note={`${cancelling.farmer} loses this place in the queue. No message is sent, so please tell them by phone.`}
           examples={['Farmer asked to cancel', 'Hired from someone else', 'Booked twice']}
           action="Cancel booking"
           save={(reason) => api.post(`/bookings/${cancelling.id}/cancel`, { reason })}

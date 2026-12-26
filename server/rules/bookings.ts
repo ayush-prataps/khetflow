@@ -1,12 +1,11 @@
 import { sql } from 'kysely';
 import type { z } from 'zod';
-import { fieldNameInHindi } from '@shared/field-names.ts';
 import type { Crop, Source } from '@shared/labels.ts';
 import type { bookingListQuery } from '@shared/schemas.ts';
 import { today } from '../clock.ts';
 import { db, type Db } from '../db.ts';
 import { AppError, invalid, notFound } from '../errors.ts';
-import { booked, cancelled, groupBooked } from '../messaging/hindi.ts';
+import { booked } from '../messaging/hindi.ts';
 import { logActivity } from './activity.ts';
 import type { CurrentUser } from './login.ts';
 import { saveMessages, sendWaitingMessages } from './messages.ts';
@@ -74,15 +73,15 @@ export async function createBookings(user: CurrentUser, order: BookingOrder) {
       const person = people[i]!;
       const turn = turns.get(row.id)!;
       const message = booked({
-        name: person.name_hi ?? person.name,
+        name: person.name,
         token: row.token_no,
-        rental: rental.name_hi,
+        rental,
         turn,
         wantedFrom: order.wantedFrom,
         wantedTo: order.wantedTo,
         field: person.field_id
           ? {
-              name: fieldNameInHindi(person.field!),
+              name: person.field!,
               acres: person.area_acres!,
               village: person.field_village!,
             }
@@ -98,26 +97,17 @@ export async function createBookings(user: CurrentUser, order: BookingOrder) {
         farmerId: row.farmer_id,
       };
     });
-    await saveMessages(tx, [
-      ...results.map((result) => ({
+    await saveMessages(
+      tx,
+      results.map((result) => ({
         toPhone: result.phone,
-        kind: 'BOOKED' as const,
+        kind: 'BOOKED',
         body: result.message,
         farmerId: result.farmerId,
         requestId: request.id,
         bookingId: result.id,
       })),
-      ...(order.callerPhone
-        ? [
-            {
-              toPhone: order.callerPhone,
-              kind: 'GROUP_BOOKED' as const,
-              body: groupBooked(results.length, rental.name_hi, order.wantedFrom, order.wantedTo),
-              requestId: request.id,
-            },
-          ]
-        : []),
-    ]);
+    );
     await logActivity(
       tx,
       user.id,
@@ -144,8 +134,8 @@ async function loadFamilies(tx: Db, families: BookingOrder['families'], needsFie
     .selectFrom('farmers as f')
     .leftJoin('fields as x', 'x.farmer_id', 'f.id')
     .leftJoin('villages as v', 'v.id', 'x.village_id')
-    .select(['f.id as farmer_id', 'f.name', 'f.name_hi', 'f.phone'])
-    .select(['x.id as field_id', 'x.name as field', 'x.area_acres', 'v.name_hi as field_village'])
+    .select(['f.id as farmer_id', 'f.name', 'f.phone'])
+    .select(['x.id as field_id', 'x.name as field', 'x.area_acres', 'v.name as field_village'])
     .where(
       'f.id',
       'in',
@@ -249,24 +239,9 @@ export async function cancelBooking(user: CurrentUser, id: number, reason: strin
       .set({ status: 'CANCELLED', cancelled_reason: reason })
       .where('id', '=', id)
       .where('status', '=', 'WAITING')
-      .returning(['token_no', 'farmer_id'])
+      .returning('id')
       .executeTakeFirst();
     if (!booking) throw new AppError(409, 'This booking is no longer waiting.');
-    const farmer = await tx
-      .selectFrom('farmers')
-      .select(['name', 'name_hi', 'phone'])
-      .where('id', '=', booking.farmer_id)
-      .executeTakeFirstOrThrow();
-    await saveMessages(tx, [
-      {
-        toPhone: farmer.phone,
-        kind: 'CANCELLED',
-        body: cancelled(farmer.name_hi ?? farmer.name, booking.token_no),
-        farmerId: booking.farmer_id,
-        bookingId: id,
-      },
-    ]);
     await logActivity(tx, user.id, 'Cancelled booking', 'booking', id, reason);
   });
-  await sendWaitingMessages();
 }

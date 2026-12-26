@@ -1,4 +1,4 @@
-const INDIA = 'Asia/Kolkata';
+export const INDIA = 'Asia/Kolkata';
 
 export const rupees = (paise: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -14,9 +14,6 @@ export const phoneNumber = (phone: string) => `${phone.slice(0, 5)} ${phone.slic
 /** Accepts 'YYYY-MM-DD' or a full timestamp. */
 export const day = (value: string | Date) =>
   new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: INDIA });
-
-export const dayInHindi = (value: string | Date) =>
-  new Date(value).toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', timeZone: INDIA });
 
 export const dayRange = (from: string, to: string) =>
   from === to ? day(from) : `${day(from)} to ${day(to)}`;

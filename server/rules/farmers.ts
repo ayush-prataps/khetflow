@@ -167,8 +167,6 @@ export async function updateFarmer(
       .updateTable('farmers')
       .set({
         name: input.name,
-        // Only messages use the Hindi name. A new name must not be greeted by the old one.
-        name_hi: sql<string | null>`CASE WHEN name = ${input.name} THEN name_hi END`,
         phone: input.phone,
         village_id: input.villageId,
         group_id: input.groupId ?? null,

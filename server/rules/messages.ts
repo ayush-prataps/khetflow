@@ -6,7 +6,7 @@ const PAGE = 30;
 
 interface NewMessage {
   toPhone: string;
-  kind: 'CALL_NOTED' | 'BOOKED' | 'GROUP_BOOKED' | 'CANCELLED';
+  kind: 'BOOKED';
   body: string;
   farmerId?: number;
   requestId?: number;

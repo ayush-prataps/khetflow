@@ -1,16 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { db } from '../server/db.ts';
-import {
-  addFarmer,
-  BAROTHA,
-  logInAs,
-  RENTAL,
-  SANWER,
-  seedDrill,
-  useApp,
-  type Person,
-} from './helpers.ts';
+import { addFarmer, BAROTHA, logInAs, SANWER, seedDrill, useApp, type Person } from './helpers.ts';
 
 useApp();
 let manager: Person;
@@ -64,22 +55,6 @@ describe('farmers', () => {
     expect((await manager('POST', '/farmers', { ...brother, sharedPhone: true })).status).toBe(201);
     expect((await manager('POST', '/farmers', { ...brother, sharedPhone: true })).status).toBe(409);
     expect((await manager('GET', '/farmers/by-phone/7000200001')).body).toHaveLength(2);
-  });
-  test('the Hindi name is used in messages only, and never after the name is changed', async () => {
-    const ramesh = await addFarmer(manager, 'Ramesh Patidar', '7000200001');
-    await db.updateTable('farmers').set({ name_hi: 'रमेश पाटीदार' }).execute();
-    const details = { name: 'Ramesh Patidar', phone: '7000200001', villageId: BAROTHA };
-    const greeting = async (rentalTypeId: number) =>
-      (await manager('POST', '/bookings', { ...seedDrill(ramesh), rentalTypeId })).body.message;
-
-    expect((await manager('PUT', `/farmers/${ramesh.farmerId}`, details)).status).toBe(200);
-    expect(await greeting(RENTAL.SEED_DRILL)).toContain('नमस्ते रमेश पाटीदार जी');
-    const { messages: _sent, ...shown } = (await manager('GET', `/farmers/${ramesh.farmerId}`))
-      .body;
-    expect(JSON.stringify(shown)).not.toMatch(/[\u0900-\u097F]/);
-
-    await manager('PUT', `/farmers/${ramesh.farmerId}`, { ...details, name: 'Suresh Patidar' });
-    expect(await greeting(RENTAL.HARVESTER)).toContain('नमस्ते Suresh Patidar जी');
   });
   test('search treats every letter as plain text', async () => {
     await addFarmer(manager, 'Ramesh Patidar', '7000200001');

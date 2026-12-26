@@ -1,16 +1,23 @@
-// Every message a farmer can receive, in simple Hindi.
-import { dayInHindi } from '@shared/format.ts';
+// The one message a farmer gets: a simple Hindi confirmation of the booking.
+// All Hindi in the app is in this file. Names are written the way staff typed them.
+import { INDIA } from '@shared/format.ts';
 
-const SIGNED = '- धरती एग्री रेंटल्स';
-const dates = (from: string, to: string) =>
-  from === to ? dayInHindi(from) : `${dayInHindi(from)} से ${dayInHindi(to)}`;
+const MACHINES: Record<string, string> = {
+  ROTAVATOR: 'ट्रैक्टर + रोटावेटर',
+  SEED_DRILL: 'सीड ड्रिल',
+  HARVESTER: 'कंबाइन हार्वेस्टर',
+  STRAW_REAPER: 'स्ट्रॉ रीपर',
+  SPRAYER: 'बैटरी स्प्रेयर',
+  WATER_PUMP: 'पानी का पंप',
+};
 
-export const callNoted = () => `नमस्ते। आपका कॉल हमें मिल गया है। हम जल्दी ही आपको फ़ोन करेंगे।\n${SIGNED}`;
+const day = (value: string) =>
+  new Date(value).toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', timeZone: INDIA });
 
 export interface BookedDetails {
   name: string;
   token: number;
-  rental: string;
+  rental: { code: string; name: string };
   turn: number;
   wantedFrom: string;
   wantedTo: string;
@@ -21,18 +28,12 @@ export const booked = (b: BookedDetails) =>
   [
     `नमस्ते ${b.name} जी। आपकी बुकिंग हो गई है।`,
     `बुकिंग नंबर: ${b.token}`,
-    `क्या चाहिए: ${b.rental}`,
+    `क्या चाहिए: ${MACHINES[b.rental.code] ?? b.rental.name}`,
     b.field && `खेत: ${b.field.name}, ${b.field.acres} एकड़, गाँव ${b.field.village}`,
-    `कब चाहिए: ${dates(b.wantedFrom, b.wantedTo)}`,
+    `कब चाहिए: ${b.wantedFrom === b.wantedTo ? day(b.wantedFrom) : `${day(b.wantedFrom)} से ${day(b.wantedTo)}`}`,
     `आपकी बारी: ${b.turn}`,
     `दिन और समय तय होते ही बताएँगे।`,
-    SIGNED,
+    `- धरती एग्री रेंटल्स`,
   ]
     .filter(Boolean)
     .join('\n');
-
-export const groupBooked = (families: number, rental: string, from: string, to: string) =>
-  `नमस्ते। ${families} परिवारों की बुकिंग हो गई है।\nक्या चाहिए: ${rental}\nकब चाहिए: ${dates(from, to)}\nहर परिवार को उसका बुकिंग नंबर अलग से भेजा है।\n${SIGNED}`;
-
-export const cancelled = (name: string, token: number) =>
-  `नमस्ते ${name} जी। आपकी बुकिंग नंबर ${token} रद्द कर दी गई है। दोबारा चाहिए तो हमें फ़ोन करें।\n${SIGNED}`;

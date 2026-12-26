@@ -169,7 +169,7 @@ Slice 1 added 16 of the tables, in `db/migrations/001` and `002`. Small differen
 - Money: whole paise in `bigint`, never decimals in JavaScript.
 - Area: acres with 2 decimals. Meter: hours with 1 decimal.
 - Balances, stock and turn in the queue are calculated from history, never stored.
-- Hindi names (`name_hi`) are used only inside messages to farmers. No screen, form or search shows them. A farmer without one is greeted by the name as typed.
+- The app is in English. `name_hi` columns are no longer read and are waiting to be removed.
 - Time: stored with time zone, shown in Indian time. Rules that need "now" ask one database function, so tests can set the clock.
 
 ## Status words

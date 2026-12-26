@@ -50,7 +50,7 @@ export function Shell({ user }: { user: User }) {
   const open = today.data?.openRequests ?? 0;
 
   return (
-    <div className="lg:grid lg:min-h-screen lg:grid-cols-[15rem_1fr]">
+    <div className="lg:grid lg:min-h-screen lg:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="bg-shade border-line sticky top-0 hidden h-screen flex-col border-r p-4 lg:flex">
         <Brand />
         <ButtonLink to="/bookings/new" className="mt-6">

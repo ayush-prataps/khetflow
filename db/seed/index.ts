@@ -191,8 +191,7 @@ async function addFarmers() {
     // Now and then a family shares the previous farmer's phone.
     const number = 7000200001 + (i % 60 === 59 ? i - 1 : i);
     return {
-      name: `${first[0]} ${last[0]}`,
-      name_hi: `${first[1]} ${last[1]}`,
+      name: `${first} ${last}`,
       phone: String(number),
       village_id: villages[i % villages.length]!.id,
     };
@@ -204,7 +203,6 @@ async function addFarmers() {
     .returning(['id', 'village_id'])
     .execute();
 
-  const names = Object.keys(FIELD_NAMES);
   const fields = farmers.flatMap((farmer, i) => {
     const bigha = villages.find((village) => village.id === farmer.village_id)!.acres_per_bigha;
     const total = i === 0 ? 1 : pick([1, 1, 2, 2, 3]);
@@ -214,7 +212,7 @@ async function addFarmers() {
       return {
         farmer_id: farmer.id,
         village_id: farmer.village_id,
-        name: names[(i + n) % names.length]!,
+        name: FIELD_NAMES[(i + n) % FIELD_NAMES.length]!,
         area_acres: toAcres(size, unit, bigha),
         said_value: size,
         said_unit: unit,

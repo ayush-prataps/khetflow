@@ -80,7 +80,7 @@ function MissedCallDialog({ onClose }: { onClose: () => void }) {
       <form onSubmit={submit} noValidate className="space-y-4">
         <p className="text-soft">
           Simulated: no real phone line is connected. This saves the call exactly as a phone line
-          would, and the caller gets a Hindi message.
+          would.
         </p>
         <PhoneBox
           label="Calling from"
