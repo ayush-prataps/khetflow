@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import { acres, phoneNumber, timeAgo } from '@shared/format.ts';
 import { SOURCES, type Source } from '@shared/labels.ts';
 import { bookingInput } from '@shared/schemas.ts';
+import { AfterBooking } from '../components/AfterBooking.tsx';
 import { FieldForm } from '../components/FarmerForm.tsx';
 import { FarmerPicker } from '../components/FarmerPicker.tsx';
 import { Dialog } from '../components/form.tsx';
@@ -91,7 +92,7 @@ function BookingSteps(props: {
         <div className="bg-shade rounded-lg px-4 py-3">
           <p>
             {SOURCES[request.source as Source]} from {phoneNumber(request.phone)},{' '}
-            {timeAgo(request.received_at)}. Their place in the queue counts from then.
+            {timeAgo(request.received_at)}. Their turn counts from then.
           </p>
           {request.note && <p className="mt-1 font-medium">{request.note}</p>}
           {request.audio_file_id && (
@@ -243,22 +244,21 @@ function SavedPanel({ saved, onAnother }: { saved: BookingSaved; onAnother: () =
     <div className="max-w-2xl">
       <PageHeader
         title={`Booked for ${saved.farmer}`}
-        note={`Booking ${saved.token}. Turn ${saved.turn} in the queue.`}
+        note={`Booking ${saved.token}, turn ${saved.turn} for ${saved.rental}.`}
       />
       <h2 className="mb-2">Message sent to {phoneNumber(saved.phone)}</h2>
       <PhoneMessage body={saved.message} />
       <p className="text-soft mt-1 text-sm">
         Simulated: the message is kept in Messages and does not reach a real phone.
       </p>
-      <div className="mt-6 flex flex-wrap gap-2">
-        <ButtonLink to="/requests">Next request</ButtonLink>
+      <AfterBooking who={saved.farmer} timeGivenFrom={saved.timeGivenFrom}>
         <Button look="plain" onClick={onAnother}>
           New booking
         </Button>
         <ButtonLink to={`/farmers/${saved.farmerId}`} look="quiet">
           Open {saved.farmer}
         </ButtonLink>
-      </div>
+      </AfterBooking>
     </div>
   );
 }

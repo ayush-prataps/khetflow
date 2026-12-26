@@ -43,6 +43,9 @@ function Preview({ change, search }: { change: Change; search: string }) {
     queryFn: () => api.get<PlanPreview>(`/plan/preview?${search}`),
     enabled: !save.data,
     gcTime: 0,
+    // Coming back to the window must not switch the save button off just as it is pressed.
+    // The server checks the plan again on saving, so an old one is never saved.
+    refetchOnWindowFocus: false,
   });
   if (save.data) return <Saved moves={save.data.moves} />;
   return (
@@ -56,7 +59,7 @@ function Preview({ change, search }: { change: Change; search: string }) {
           const nothingToDo = change.kind === 'QUEUE' && !moves.length;
           if (nothingToDo)
             return (
-              <Empty title={`Nobody needs a machine in the next ${PLAN_AHEAD_DAYS} days.`}>
+              <Empty title={`Every booking for the next ${PLAN_AHEAD_DAYS} days has a time.`}>
                 <ButtonLink to="/plan" look="quiet">
                   Back to the plan
                 </ButtonLink>
@@ -77,7 +80,7 @@ function Preview({ change, search }: { change: Change; search: string }) {
                       })
                     }
                   >
-                    Save this plan
+                    {change.kind === 'QUEUE' ? 'Save these times' : 'Save this plan'}
                   </Button>
                   <ButtonLink to="/plan" look="quiet">
                     Do not save
@@ -92,10 +95,10 @@ function Preview({ change, search }: { change: Change; search: string }) {
   );
 }
 
-const TITLES = { QUEUE: 'Plan waiting bookings', RAIN: 'Rain', LEAVE: 'Operator away' };
+const TITLES = { QUEUE: 'Give bookings a time', RAIN: 'Rain', LEAVE: 'Operator away' };
 
 function explain(change: Change) {
-  if (change.kind === 'QUEUE') return 'Whoever asked first picks first.';
+  if (change.kind === 'QUEUE') return 'Whoever asked first gets a time first.';
   if (change.kind === 'RAIN')
     return `No work from ${day(change.from)}. Work starts again on ${day(change.until)}.`;
   return `Away ${dayRange(change.from, change.to)}.`;
@@ -118,7 +121,9 @@ function summary(change: Change, moves: PlanMove[], sameTime: number) {
     );
   const without = moves.length - placed;
   if (without)
-    parts.push(`${count(without, 'booking')} ${without === 1 ? 'stays' : 'stay'} in the queue.`);
+    parts.push(
+      `${count(without, 'booking')} ${without === 1 ? 'still needs' : 'still need'} a time.`,
+    );
   return parts.join(' ');
 }
 
@@ -158,7 +163,7 @@ function Saved({ moves }: { moves: PlanMove[] }) {
   return (
     <>
       <PageHeader
-        title="Plan saved"
+        title="Saved"
         note={
           moves.length
             ? 'Please tell these farmers their time by phone. No message is sent.'

@@ -32,15 +32,15 @@ export function QuickRequest() {
     const { id } = await save.mutateAsync(input).catch(() => ({ id: 0 }));
     if (!id) return;
     if (bookNow) return navigate(`/bookings/new?request=${id}`);
-    setSaved(`Saved ${input.phone}. It is on the list below.`);
+    setSaved(`Saved ${input.phone}. It is on the list to call back.`);
     reset();
     upload.reset();
     phoneBox.current?.focus();
   }
 
   return (
-    <form onSubmit={submit} noValidate className="bg-shade rounded-xl p-4 sm:p-5">
-      <div className="grid gap-4 md:grid-cols-[14rem_1fr]">
+    <form onSubmit={submit} noValidate className="@container">
+      <div className="grid gap-4 @2xl:grid-cols-[14rem_1fr]">
         <PhoneBox
           ref={phoneBox}
           label="Who called?"
@@ -58,7 +58,7 @@ export function QuickRequest() {
           options={SOURCES}
           onChange={(source) => set('source', source)}
         />
-        <div className="md:col-span-2">
+        <div className="@2xl:col-span-2">
           <TextBox
             label="Note, if any"
             value={values.note}

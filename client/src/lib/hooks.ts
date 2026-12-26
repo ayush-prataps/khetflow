@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { z } from 'zod';
 import { ApiError, api } from './api.ts';
-import type { Lookups, User } from './types.ts';
+import type { Lookups, TodayView, User } from './types.ts';
 
 export const useUser = () =>
   useQuery({
@@ -17,6 +17,17 @@ export const useLookups = () =>
     queryFn: () => api.get<Lookups>('/lookups'),
     staleTime: Infinity,
   });
+
+/** What needs doing now, used by the Today page and the numbers in the menu. */
+export const useToday = () =>
+  useQuery({
+    queryKey: ['today'],
+    queryFn: () => api.get<TodayView>('/today'),
+    refetchInterval: 15_000,
+  });
+
+/** The page that gives every booking a time, in the order people asked. */
+export const GIVE_TIMES = '/plan/change?kind=QUEUE';
 
 /** Saves something, then refreshes every list on screen. */
 export function useSave<Input, Output>(

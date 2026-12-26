@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { acres, dayAndTime, dayRange, phoneNumber } from '@shared/format.ts';
-import { AREA_UNITS, BOOKING_STATUS, type BookingStatus } from '@shared/labels.ts';
+import { AREA_UNITS, bookingStatus, type BookingStatus } from '@shared/labels.ts';
 import { FarmerForm, FieldForm } from '../components/FarmerForm.tsx';
 import { Dialog } from '../components/form.tsx';
 import {
@@ -93,12 +93,12 @@ export function FarmerPage() {
                           <p className="text-soft">
                             {booking.field && `${booking.field}, ${acres(booking.acres!)}. `}
                             {booking.planned_start
-                              ? `Planned for ${dayAndTime(booking.planned_start)}`
+                              ? dayAndTime(booking.planned_start)
                               : `Needed ${dayRange(booking.wanted_from, booking.wanted_to)}`}
                           </p>
                         </div>
                         <Tag tone={BOOKING_TONES[booking.status as BookingStatus]}>
-                          {BOOKING_STATUS[booking.status as BookingStatus]}
+                          {bookingStatus(booking.status as BookingStatus, booking.unit)}
                         </Tag>
                       </li>
                     ))}

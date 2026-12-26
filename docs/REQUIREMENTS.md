@@ -32,7 +32,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R20 | Staff see at a glance which machine and operator is free, and when | One day view shows both, with free times in words | 2 | D |
+| R20 | Staff see at a glance which machine and operator is free, and when | One day view shows each tractor and harvester with its operator, and says what is free. The hours of every drill, reaper and operator open on the same page | 2 | D |
 | R21 | Drive time between villages is counted | A slot that leaves too little drive time is refused | 2 | D |
 | R22 | A machine is never promised to two farmers at the same time | 30 simultaneous saves of one slot: exactly 1 succeeds | 2 | D |
 | R23 | Bookings are served in a fair order that everyone can see | A page without login shows the order and the rule | 2 | D |

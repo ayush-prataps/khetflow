@@ -180,12 +180,23 @@ describe('planning the queue', () => {
       expect(job.planned_start >= atHour(TOMORROW, 6)).toBe(true);
     }
     expect(await brokenPromises()).toBe(0);
-    const [waiting, planned] = await Promise.all(
-      ['WAITING', 'SCHEDULED'].map(
-        async (one) => (await manager('GET', `/bookings?status=${one}`)).body.total,
-      ),
-    );
-    expect([waiting, planned]).toEqual([0, 20]);
+    const { totals } = (await manager('GET', '/bookings')).body;
+    expect(totals).toEqual({ NEEDS_TIME: 0, LATER: 0, HAS_TIME: 20 });
+  });
+
+  test('an operator stays with the same tractor all day', async () => {
+    await operators(['Bhagwan', 'Chetan', 'Deepak']);
+    for (let i = 1; i <= 24; i++) await book(i, {}, i % 3 ? SANWER : BAROTHA);
+    await apply({ kind: 'QUEUE' });
+    const { rows } = await sql<{ jobs: number; operators: number }>`
+      SELECT count(*)::int AS jobs, count(DISTINCT o.operator_id)::int AS operators
+      FROM calendar_blocks t
+        JOIN machines m ON m.id = t.machine_id AND m.type = 'TRACTOR'
+        JOIN calendar_blocks o ON o.job_id = t.job_id AND o.operator_id IS NOT NULL
+      GROUP BY t.machine_id, (t.starts_at AT TIME ZONE 'Asia/Kolkata')::date`.execute(db);
+    expect(rows.some((day) => day.jobs > 1)).toBe(true);
+    expect(rows.every((day) => day.operators === 1)).toBe(true);
+    expect(await brokenPromises()).toBe(0);
   });
 
   test('planning later calls never moves a time already promised', async () => {
@@ -238,6 +249,61 @@ describe('planning the queue', () => {
       status: 'CALLED_OFF',
       called_off_reason: 'Booking cancelled: Not needed',
     });
+  });
+});
+
+describe('what to do next', () => {
+  const today = async () => (await manager('GET', '/today')).body;
+
+  test('counts bookings that need a time now, and leaves out later ones and tools', async () => {
+    await book(1);
+    await book(2, { wantedFrom: inDays(7), wantedTo: inDays(8) });
+    await book(3, { wantedFrom: inDays(8), wantedTo: inDays(9) });
+    const tool = await addFarmer(manager, 'Sprayer', '7000200099');
+    const sprayer = { farmerId: tool.farmerId, rentalTypeId: RENTAL.SPRAYER };
+    const dates = { wantedFrom: inDays(1), wantedTo: inDays(1) };
+    const booked = await manager('POST', '/bookings', { ...sprayer, ...dates });
+    expect([booked.status, booked.body.timeGivenFrom]).toEqual([201, null]);
+
+    expect((await today()).needTime).toEqual({ now: 2, later: 1 });
+    expect((await manager('GET', '/bookings')).body.totals).toEqual({
+      NEEDS_TIME: 2,
+      LATER: 1,
+      HAS_TIME: 0,
+    });
+    // The later booking keeps the turn its message gave, though it is alone on its list.
+    expect((await manager('GET', '/bookings?list=LATER')).body.rows[0].turn).toBe(3);
+    await apply({ kind: 'QUEUE' });
+    expect((await today()).needTime).toEqual({ now: 0, later: 1 });
+    expect((await manager('GET', '/bookings')).body.totals).toEqual({
+      NEEDS_TIME: 0,
+      LATER: 1,
+      HAS_TIME: 2,
+    });
+    const tools = await manager('GET', `/bookings?rentalTypeId=${RENTAL.SPRAYER}`);
+    expect(tools.body.total).toBe(1);
+  });
+
+  test('shows seven days with their jobs and rain', async () => {
+    await book(1);
+    await apply({ kind: 'QUEUE' });
+    await apply({ kind: 'RAIN', from: TOMORROW, until: inDays(3) });
+    const { days } = await today();
+    expect(days.map((day: { jobs: number }) => day.jobs)).toEqual([0, 0, 0, 1, 0, 0, 0]);
+    expect(days.map((day: { rain: boolean }) => day.rain)).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    // Choosing another day of the same week does not shift the days on screen.
+    const shown = async (day: string) => (await manager('GET', `/plan?day=${day}`)).body.days;
+    expect(await shown(inDays(6))).toEqual(days);
+    expect((await shown(inDays(8)))[0].day).toBe(inDays(7));
+    expect((await shown(inDays(-1)))[0].day).toBe(inDays(-7));
   });
 });
 

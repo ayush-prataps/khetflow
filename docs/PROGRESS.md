@@ -1,9 +1,9 @@
 # Progress
 
-_Last updated: 26 December 2026, end of slice 2._
+_Last updated: 26 December 2026, after the flow and screens of slices 1 and 2 were reworked._
 
 ## Now
-Slices 1 and 2 work end to end and are merged. Ayush is testing slice 2 in parallel.
+Slices 1 and 2 work end to end and are merged. Ayush found the flow hard to follow, so the screens now lead from one step to the next (D23). **Stopped here at Ayush's request: start slice 3 only when Ayush says so.**
 
 ## Next
 Slice 3, job to payment ("Stuck in the black soil" and the billing part of "The owner"): operator's job sheet on the phone, signature, bill, part payments, khata, reminders. Build only what those sections ask.
@@ -22,20 +22,21 @@ Slice 3, job to payment ("Stuck in the black soil" and the billing part of "The 
 ## What works
 - **Login** for owner, manager, operator and mechanic. Operators and mechanics see a simple home page until slices 3 and 4 give them screens.
 - **Requests:** any call saved with just a number. Voice notes can be attached and played. Repeat missed calls stay one line, at the first time. Leaves the list only by booking or by closing with a reason.
-- **Bookings:** farmer found by phone with fields filled in, or added on the spot. Fair queue per machine. Cancelling needs a reason; staff tell the farmer by phone.
+- **Bookings:** farmer found by phone with fields filled in, or added on the spot. The page after saving leads to "Give a time". The list opens on every machine, split into needs a time, for later and has a time. Cancelling needs a reason; staff tell the farmer by phone.
 - **Many families:** a whole group or village booked in one form, all or none.
 - **Hindi confirmation:** one simple message per booking, saved with it, shown under Messages, marked as simulated.
-- **Plan:** one day of every machine and operator, side by side: free, on a job, driving there, away or rained off, with free times in words.
-- **Plan waiting bookings:** everyone who needs a machine within 7 days gets a time, in the order they asked, in one action. Shown first, then saved.
-- **Rain:** one action moves every job from the first wet day. **Operator away:** another operator takes over where possible.
+- **Plan:** seven days on top with their jobs and rain. Below, one row per tractor or harvester with its operator, the drill it pulls, and the drives. What is free is said in one line; the hours of each drill, reaper and operator open underneath.
+- **Give times:** everyone who needs a machine within 7 days gets a time, in the order they asked, in one action. Shown first, then saved.
+- **Rain:** one action moves every job from the first wet day. **Operator away:** another operator takes over where possible. An operator keeps the same tractor all day whenever both are free.
 - **Booking order:** `/queue` opens without a login. Names, villages and turns, no phone numbers. Nobody can be moved up.
 - **Agreed rates:** a group member's booking uses the group's rate by itself. The owner changes rates under Machines.
-- **Today:** who is waiting for an answer, what is waiting for a machine, what was booked today.
+- **Today:** the day's work as three steps, each with one button: people to call back, bookings that need a time, jobs today. "New call" is on the same page.
 
 ## Facts worth knowing
 - Machine: macOS, Node 22, PostgreSQL 17 on port 5432 with `btree_gist` available. The same server holds other projects' databases: only touch `khetflow` and `khetflow_test`.
 - Ayush's choice: the app is in English. The only Hindi is one confirmation message per booking, as the statement asks, and all of it is in `server/messaging/hindi.ts`. Farmer, field and village names appear in it as staff typed them. Do not add other languages or extra messages beyond what the statement asks.
 - The Hindi message gives the turn. Staff phone the farmer with the day and time; the saved plan lists the numbers. There is no second message, by Ayush's choice.
+- Words on screen: a booking "needs a time" or "has a time", and a farmer's place is their "turn". Do not bring back "waiting", "planned" or "queue" on screen; they confused people.
 - Each slice builds only what its section of the statement asks. Moved for that reason: breakdowns to slice 4, running late to slice 3.
 - Anything that changes the calendar must call `lockPlan` first (`server/rules/plan.ts`). The database guards hold even without it, but then staff would see a refusal and not a new plan.
 - `npm run db:reset` plans the first 18 calls and sends one operator (Lokesh Panwar) home for three days, so the Plan page is never empty.

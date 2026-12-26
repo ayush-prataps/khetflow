@@ -28,7 +28,7 @@ export function QueuePage() {
       <main className="mx-auto max-w-4xl px-4 py-6 sm:px-8">
         <PageHeader
           title="Booking order"
-          note="Whoever asked first picks first. A missed call counts from the time it rang. Nobody can be moved up."
+          note="Whoever asked first gets a time first. A missed call counts from the time it rang. Nobody can be moved up."
         />
         <Loaded query={queue}>
           {({ types, type, rows }) => (
@@ -40,15 +40,12 @@ export function QueuePage() {
               />
               {rows.length ? (
                 <>
-                  <p className="text-soft py-2">
-                    {count(rows.filter((row) => !row.planned_start).length, 'farmer')} waiting,{' '}
-                    {count(rows.filter((row) => row.planned_start).length, 'farmer')} with a time
-                  </p>
+                  <p className="text-soft py-2">{summary(type.unit, rows)}</p>
                   <ol className="border-line divide-line divide-y border-t">
                     {rows.map((row) => (
                       <li
                         key={row.token_no}
-                        className="grid grid-cols-[2.5rem_1fr] items-center gap-x-3 py-3 sm:grid-cols-[2.5rem_1.2fr_1fr_auto]"
+                        className="grid grid-cols-[2.5rem_1fr] items-center gap-x-3 py-3 sm:grid-cols-[2.5rem_1.2fr_1fr_12rem]"
                       >
                         <span className="text-leaf text-xl font-semibold tabular-nums">
                           {row.planned_start ? '' : row.turn}
@@ -75,7 +72,7 @@ export function QueuePage() {
                 </>
               ) : (
                 <div className="mt-4">
-                  <Empty title="Nobody is waiting for this." />
+                  <Empty title="No bookings for this." />
                 </div>
               )}
             </>
@@ -84,4 +81,11 @@ export function QueuePage() {
       </main>
     </>
   );
+}
+
+/** Tools are collected for whole days, so only machines are counted by who has a time. */
+function summary(unit: string, rows: PublicQueue['rows']) {
+  if (unit === 'DAY') return `${count(rows.length, 'farmer')} booked`;
+  const withTime = rows.filter((row) => row.planned_start).length;
+  return `${count(withTime, 'farmer')} with a time, ${rows.length - withTime} without one yet`;
 }

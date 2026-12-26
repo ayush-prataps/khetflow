@@ -1,5 +1,5 @@
 // Finds a time for each piece of work. No database here: calendar in, plan out.
-import type { MachineType } from '@shared/labels.ts';
+import { DRIVEN, type MachineType } from '@shared/labels.ts';
 import { addDays, atHour, DAY_ENDS, DAY_STARTS, dayOf } from '@shared/plan.ts';
 
 const MINUTE = 60_000;
@@ -23,6 +23,8 @@ export interface Block {
   to: number;
   /** Where the job is. Rain and leave have no place, so no drive time. */
   village: number | null;
+  /** The booking this block is for, shared by its machines and its operator. */
+  bookingId: number | null;
 }
 export interface Machine {
   id: number;
@@ -48,7 +50,8 @@ export interface Place {
 /**
  * Takes the work in the order given, which is the queue: whoever asked first picks first.
  * Each piece gets the earliest time when every machine it needs and an operator are free,
- * with time to drive there and on to the next job.
+ * with time to drive there and on to the next job. Operators stay with their tractor for the day
+ * when they can.
  */
 export function planWork(queue: Work[], calendar: Calendar): Map<number, Place | null> {
   const plan = new Map<number, Place | null>();
@@ -56,7 +59,12 @@ export function planWork(queue: Work[], calendar: Calendar): Map<number, Place |
     const place = findPlace(work, calendar);
     plan.set(work.bookingId, place);
     if (!place) continue;
-    const block = { from: +place.start, to: +place.end, village: work.village };
+    const block = {
+      from: +place.start,
+      to: +place.end,
+      village: work.village,
+      bookingId: work.bookingId,
+    };
     for (const machine of calendar.machines)
       if (place.machineIds.includes(machine.id)) machine.blocks.push(block);
     calendar.operators.find((operator) => operator.id === place.operatorId)!.blocks.push(block);
@@ -107,16 +115,48 @@ function placeAt(start: number, work: Work, calendar: Calendar): Place | null {
         }),
       )
       .sort((a, b) => driveTo(a, start, work, calendar) - driveTo(b, start, work, calendar));
-  const machineIds: number[] = [];
-  for (const type of work.needs) {
+  const isKept = ({ id }: Machine) => !!work.keepMachines?.includes(id);
+  const pulledIds: number[] = [];
+  for (const type of work.needs.filter((one) => !DRIVEN.includes(one))) {
     const choices = free(calendar.machines.filter((machine) => machine.type === type));
-    const machine = choices.find(({ id }) => work.keepMachines?.includes(id)) ?? choices[0];
+    const machine = choices.find(isKept) ?? choices[0];
     if (!machine) return null;
-    machineIds.push(machine.id);
+    pulledIds.push(machine.id);
   }
-  const [operator] = free(calendar.operators);
-  if (!operator) return null;
-  return { start: new Date(start), end: new Date(end), machineIds, operatorId: operator.id };
+  // The tractor or harvester and its operator are chosen together, so nobody swaps without need.
+  const operators = free(calendar.operators);
+  const [pair] = free(
+    calendar.machines.filter(({ type }) => DRIVEN.includes(type) && work.needs.includes(type)),
+  )
+    .flatMap((machine) =>
+      operators.map((operator) => ({
+        machine,
+        operator,
+        swaps: !sameJobsThatDay(machine, operator, start),
+      })),
+    )
+    .sort(
+      (a, b) =>
+        Number(a.swaps) - Number(b.swaps) || Number(isKept(b.machine)) - Number(isKept(a.machine)),
+    );
+  if (!pair) return null;
+  return {
+    start: new Date(start),
+    end: new Date(end),
+    machineIds: [pair.machine.id, ...pulledIds],
+    operatorId: pair.operator.id,
+  };
+}
+
+/** True if the two have done nothing apart that day, so working together makes neither swap. */
+function sameJobsThatDay(machine: Machine, operator: Operator, at: number) {
+  const day = dayOf(new Date(at));
+  const jobs = (one: Machine | Operator) =>
+    one.blocks
+      .filter((block) => block.from >= +atHour(day, 0) && block.from < +atHour(day, 24))
+      .flatMap((block) => block.bookingId ?? []);
+  const [mine, theirs] = [jobs(machine), jobs(operator)];
+  return mine.length === theirs.length && mine.every((job) => theirs.includes(job));
 }
 
 const drive = (block: Block, work: Work, calendar: Calendar) =>

@@ -110,6 +110,7 @@ export async function getFarmer(id: number) {
         'b.wanted_to',
         'b.acres',
         'b.asked_at',
+        'b.unit',
       ])
       .leftJoin('jobs as j', (join) =>
         join.onRef('j.booking_id', '=', 'b.id').on('j.status', '=', 'PLANNED'),

@@ -15,6 +15,9 @@ export const phoneNumber = (phone: string) => `${phone.slice(0, 5)} ${phone.slic
 export const day = (value: string | Date) =>
   new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: INDIA });
 
+export const weekday = (value: string | Date) =>
+  new Date(value).toLocaleDateString('en-IN', { weekday: 'short', timeZone: INDIA });
+
 export const dayRange = (from: string, to: string) =>
   from === to ? day(from) : `${day(from)} to ${day(to)}`;
 

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { z } from 'zod';
 import type { MachineType } from '@shared/labels.ts';
-import { addDays, atHour, DAY_STARTS, dayOf, PLAN_AHEAD_DAYS } from '@shared/plan.ts';
+import { addDays, atHour, DAY_STARTS, dayOf, DAYS_SHOWN, PLAN_AHEAD_DAYS } from '@shared/plan.ts';
 import type { planChange } from '@shared/schemas.ts';
 import { now, today } from '../clock.ts';
 import { db, type Db } from '../db.ts';
@@ -57,19 +57,32 @@ const outOfDate = () =>
     code: 'PLAN_CHANGED',
   });
 
-const waitingWork = (tx: Db) =>
+const withoutTime = (tx: Db) =>
   tx
     .selectFrom('bookings as b')
     .innerJoin('rental_types as r', 'r.id', 'b.rental_type_id')
     .where('b.status', '=', 'WAITING')
-    .where('r.minutes_per_acre', 'is not', null)
-    .where('b.wanted_from', '<=', addDays(today(), PLAN_AHEAD_DAYS));
+    .where('r.minutes_per_acre', 'is not', null);
+/** Bookings wanted after this day are too far away to be given a time yet. */
+export const lastDayToPlan = () => addDays(today(), PLAN_AHEAD_DAYS);
+
+/** How many bookings need a time now, and how many get theirs on a later day. */
+export async function countWithoutTime() {
+  const due = sql<boolean>`b.wanted_from <= ${lastDayToPlan()}`;
+  return withoutTime(db)
+    .select((eb) => [
+      eb.fn.countAll<number>().filterWhere(due).as('now'),
+      eb.fn.countAll<number>().filterWhere(eb.not(due)).as('later'),
+    ])
+    .executeTakeFirstOrThrow();
+}
 
 /** Jobs that must find a new time because of this change, or the whole waiting list. */
 async function workToPlan(tx: Db, change: PlanChange, asOf: Date) {
   let ids: number[];
   if (change.kind === 'QUEUE') {
-    ids = (await waitingWork(tx).select('b.id').execute()).map((row) => row.id);
+    const due = withoutTime(tx).where('b.wanted_from', '<=', lastDayToPlan());
+    ids = (await due.select('b.id').execute()).map((row) => row.id);
   } else {
     // Jobs already under way are left alone.
     const from = new Date(Math.max(+atHour(change.from, 0), +asOf));
@@ -140,7 +153,7 @@ async function workOut(tx: Db, change: PlanChange, asOf: Date) {
       .leftJoin('bookings as b', 'b.id', 'j.booking_id')
       .leftJoin('fields as x', 'x.id', 'b.field_id')
       .select(['c.machine_id', 'c.operator_id', 'c.reason', 'c.job_id', 'c.starts_at', 'c.ends_at'])
-      .select('x.village_id')
+      .select(['x.village_id', 'j.booking_id'])
       .where('c.ends_at', '>', atHour(dayOf(asOf), 0))
       .orderBy('c.id')
       .execute(),
@@ -167,6 +180,7 @@ async function workOut(tx: Db, change: PlanChange, asOf: Date) {
         from: +block.starts_at,
         to: +block.ends_at,
         village: block.village_id,
+        bookingId: block.booking_id,
       }));
   const calendar: Calendar = {
     machines: machines.map(({ id, type }) => ({
@@ -195,7 +209,7 @@ async function workOut(tx: Db, change: PlanChange, asOf: Date) {
         throw invalid({ from: `${operator?.name} is already away on one of these days` });
       const from = Math.max(starts, ...one.blocks.filter((b) => b.from < starts).map((b) => b.to));
       if (from >= ends) continue;
-      one.blocks.push({ from, to: ends, village: null });
+      one.blocks.push({ from, to: ends, village: null, bookingId: null });
       const who = change.kind === 'RAIN' ? { machineId: one.id } : { operatorId: one.id };
       closed.push({ ...who, from: new Date(from), to: new Date(ends) });
     }
@@ -383,9 +397,48 @@ async function driveTimes(tx: Db) {
   return new Map(rows.map((row) => [`${row.from}-${row.to}`, row.minutes]));
 }
 
+/** How many jobs each day has, and whether rain stops work, for the days shown side by side. */
+export async function daysFrom(first: string) {
+  const from = atHour(first, 0);
+  const to = atHour(addDays(first, DAYS_SHOWN), 0);
+  const [jobs, rain] = await Promise.all([
+    db
+      .selectFrom('jobs')
+      .select('planned_start')
+      .where('status', '=', 'PLANNED')
+      .where('planned_start', '>=', from)
+      .where('planned_start', '<', to)
+      .execute(),
+    db
+      .selectFrom('calendar_blocks')
+      .select(['starts_at', 'ends_at'])
+      .distinct()
+      .where('reason', '=', 'RAIN')
+      .where('starts_at', '<', to)
+      .where('ends_at', '>', from)
+      .execute(),
+  ]);
+  return Array.from({ length: DAYS_SHOWN }, (_, i) => {
+    const day = addDays(first, i);
+    return {
+      day,
+      jobs: jobs.filter((job) => dayOf(job.planned_start) === day).length,
+      rain: rain.some(
+        (block) => block.starts_at < atHour(day, 24) && block.ends_at > atHour(day, 0),
+      ),
+    };
+  });
+}
+
+/** Weeks are counted from today, so the days on screen stay put when another one is chosen. */
+const weekWith = (day: string) => {
+  const daysAway = (Date.parse(day) - Date.parse(today())) / 86_400_000;
+  return addDays(today(), Math.floor(daysAway / DAYS_SHOWN) * DAYS_SHOWN);
+};
+
 /** One day of every machine and operator, side by side. */
 export async function planDay(day: string) {
-  const [machines, operators, blocks, waiting] = await Promise.all([
+  const [machines, operators, blocks, days, needTime] = await Promise.all([
     db
       .selectFrom('machines')
       .select(['id', 'code', 'name', 'type'])
@@ -423,9 +476,8 @@ export async function planDay(day: string) {
       .where('c.ends_at', '>', atHour(day, 0))
       .orderBy('c.starts_at')
       .execute(),
-    waitingWork(db)
-      .select((eb) => eb.fn.countAll<number>().as('total'))
-      .executeTakeFirstOrThrow(),
+    daysFrom(weekWith(day)),
+    countWithoutTime(),
   ]);
   const jobs = blocks.map(({ machine_id, operator_id, ...block }) => ({
     ...block,
@@ -445,8 +497,8 @@ export async function planDay(day: string) {
   }));
   return {
     day,
-    waiting: waiting.total,
-    rain: blocks.some((block) => block.reason === 'RAIN'),
+    days,
+    needTime: needTime.now,
     machines: machines.map((one) => ({
       ...one,
       blocks: jobs.filter((block) => block.machineId === one.id),

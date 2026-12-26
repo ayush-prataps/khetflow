@@ -134,3 +134,11 @@ For breakdowns (slice 4):
 - **Why:** everything works on the laptop and then fails on the phone if this is ignored. We tested both addresses side by side.
 - **Instead of:** HTTPS from the start, which costs setup on every phone before anything can be shown. Or a tunnel, which needs internet.
 - **Q: Is plain HTTP safe?** Not for real use, because others on the Wi-Fi could read it. For the demo we use our own hotspot. Real use needs HTTPS, and the app has a setting ready for it.
+
+## D23. The screens follow the manager's morning
+- **What:** Today is three steps in order: call people back, give bookings a time, see today's jobs. Saving a booking leads to "Give a time". The plan has one row per tractor or harvester, with the operator and drill on it.
+- **Why:** the rules worked, but nothing on screen said what to do next, and one seed drill job showed in three places.
+- **Instead of:** a page of figures and charts, which says how things are but not what to do. Or one row for every machine and operator, which is complete but has to be pieced together.
+- **Q: Where do I see whether a drill or an operator is free?** One line above the plan says what is free. "When each drill, reaper and operator is free" opens the exact hours.
+- **Q: Why does an operator stay with one tractor?** Changing tractors at midday means someone has to bring them together. Each farmer still gets the earliest time free when their turn comes; the pair only decides between machines free at that same time.
+- **Q: Why does a farmer needing a harvester in March have no time yet?** Times are given 7 days ahead, because rain moves plans. Those bookings are under "For later" and keep their turn.

@@ -3,20 +3,20 @@ import { useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight, CloudRain, UserMinus } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { z } from 'zod';
-import { acres, day as dayText, phoneNumber, time } from '@shared/format.ts';
-import { MACHINE_TYPES, type MachineType } from '@shared/labels.ts';
-import { addDays, dayOf } from '@shared/plan.ts';
+import { acres, count, day as dayText, phoneNumber, time, weekday } from '@shared/format.ts';
+import { DRIVEN, MACHINE_TYPES, type MachineType } from '@shared/labels.ts';
+import { addDays, atHour, DAY_STARTS, dayOf, DAYS_SHOWN } from '@shared/plan.ts';
 import { planChange } from '@shared/schemas.ts';
-import { DayTrack, HourMarks, TrackLegend, whenFree } from '../components/DayTrack.tsx';
+import { DayTrack, HourMarks, TrackLegend, whenFree, workLeft } from '../components/DayTrack.tsx';
 import { Dialog, SelectBox, TextBox } from '../components/form.tsx';
-import { Button, ButtonLink, ErrorNote, Loaded, PageHeader } from '../components/ui.tsx';
+import { Button, ButtonLink, Empty, ErrorNote, Loaded, PageHeader } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
-import { dayFromToday, useForm, useSave } from '../lib/hooks.ts';
+import { dayFromToday, GIVE_TIMES, useForm, useSave } from '../lib/hooks.ts';
 import type { PlanBlock, PlanDay, PlanRow } from '../lib/types.ts';
 
 type Operators = PlanDay['operators'];
 
-/** Every machine and operator for one day: who is free, who is busy and where. */
+/** One day's work: a row for each tractor and harvester, with its operator, jobs and drives. */
 export function PlanPage() {
   const [address, setAddress] = useSearchParams();
   const today = dayFromToday();
@@ -30,66 +30,23 @@ export function PlanPage() {
   });
   const show = (next: string) => next && setAddress({ day: next }, { replace: true });
   const close = () => setOpen(null);
-  const waiting = plan.data?.waiting ?? 0;
+  const needTime = plan.data?.needTime ?? 0;
   return (
     <>
-      <PageHeader title="Plan" note="Who is free, who is busy and where, with drive time included.">
+      <PageHeader title="Plan" note="Who goes where and when, with drive time included.">
         <Button look="plain" onClick={() => setOpen('rain')}>
           <CloudRain className="size-5" aria-hidden /> Rain
         </Button>
         <Button look="plain" onClick={() => setOpen('away')}>
           <UserMinus className="size-5" aria-hidden /> Operator away
         </Button>
-        {waiting > 0 && (
-          <ButtonLink to="/plan/change?kind=QUEUE">Plan {waiting} waiting</ButtonLink>
-        )}
+        {needTime > 0 && <ButtonLink to={GIVE_TIMES}>Give {needTime} a time</ButtonLink>}
       </PageHeader>
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Button look="plain" aria-label="Day before" onClick={() => show(addDays(day, -1))}>
-          <ChevronLeft className="size-5" aria-hidden />
-        </Button>
-        <input
-          type="date"
-          aria-label="Day"
-          value={day}
-          onChange={(event) => show(event.target.value)}
-          className="border-line min-h-11 rounded-lg border bg-white px-3 sm:min-h-10"
-        />
-        <Button look="plain" aria-label="Day after" onClick={() => show(addDays(day, 1))}>
-          <ChevronRight className="size-5" aria-hidden />
-        </Button>
-        {day !== today && (
-          <Button look="quiet" onClick={() => show(today)}>
-            Today
-          </Button>
-        )}
-        <span className="ml-auto">
-          <TrackLegend />
-        </span>
-      </div>
       <Loaded query={plan} rows={10}>
         {(shown) => (
           <>
-            {shown.rain && <RainNote day={shown.day} />}
-            <div className="space-y-7">
-              {(Object.entries(MACHINE_TYPES) as [MachineType, string][]).map(([type, title]) => (
-                <Rows
-                  key={type}
-                  title={title}
-                  day={shown.day}
-                  now={plan.dataUpdatedAt}
-                  rows={shown.machines.filter((machine) => machine.type === type)}
-                  onOpen={setOpen}
-                />
-              ))}
-              <Rows
-                title="Operators"
-                day={shown.day}
-                now={plan.dataUpdatedAt}
-                rows={shown.operators}
-                onOpen={setOpen}
-              />
-            </div>
+            <DayStrip days={shown.days} chosen={day} onChoose={show} />
+            <DayView shown={shown} now={plan.dataUpdatedAt} onOpen={setOpen} />
           </>
         )}
       </Loaded>
@@ -113,6 +70,202 @@ export function PlanPage() {
   );
 }
 
+/** Seven days side by side, so rain and busy days show before a day is opened. */
+function DayStrip(props: {
+  days: PlanDay['days'];
+  chosen: string;
+  onChoose: (day: string) => void;
+}) {
+  const { days, chosen, onChoose } = props;
+  const today = dayFromToday();
+  return (
+    <div className="mb-6">
+      <ul className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+        {days.map(({ day, jobs, rain }) => (
+          <li key={day}>
+            <button
+              type="button"
+              aria-pressed={day === chosen}
+              onClick={() => onChoose(day)}
+              className={`border-line aria-pressed:border-leaf aria-pressed:ring-leaf h-full w-full rounded-lg border px-1 py-2 leading-snug aria-pressed:ring-1 ${rain ? 'bg-shade' : 'hover:bg-shade'}`}
+            >
+              <span className="block font-medium">
+                {day === today ? 'Today' : `${weekday(day)} ${dayText(day)}`}
+              </span>
+              <span className="text-soft flex items-center justify-center gap-1 text-sm">
+                {rain && <CloudRain className="size-4" aria-hidden />}
+                {[rain && 'Rain', (jobs > 0 || !rain) && (jobs ? count(jobs, 'job') : 'No jobs')]
+                  .filter(Boolean)
+                  .join(', ')}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button look="quiet" onClick={() => onChoose(addDays(chosen, -DAYS_SHOWN))}>
+          <ChevronLeft className="size-4" aria-hidden /> Earlier
+        </Button>
+        <Button look="quiet" onClick={() => onChoose(addDays(chosen, DAYS_SHOWN))}>
+          Later <ChevronRight className="size-4" aria-hidden />
+        </Button>
+        <label className="text-soft flex items-center gap-2 sm:ml-auto">
+          Another day
+          <input
+            type="date"
+            value={chosen}
+            onChange={(event) => onChoose(event.target.value)}
+            className="border-line text-ink min-h-11 rounded-lg border bg-white px-3 sm:min-h-10"
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function DayView(props: { shown: PlanDay; now: number; onOpen: (block: PlanBlock) => void }) {
+  const { shown, now, onOpen } = props;
+  const { day, machines, operators } = shown;
+  const rain = shown.days.find((one) => one.day === day)?.rain;
+  const driven = machines.filter((machine) => DRIVEN.includes(machine.type as MachineType));
+  const hasJobs = driven.some((one) => one.blocks.some((block) => block.reason === 'JOB'));
+  const groups = [
+    ...(Object.entries(MACHINE_TYPES) as [MachineType, string][]).map(([type, title]) => ({
+      title,
+      isDriven: DRIVEN.includes(type),
+      rows: machines.filter((machine) => machine.type === type) as PlanRow[],
+    })),
+    { title: 'Operators', isDriven: false, rows: operators as PlanRow[] },
+  ];
+  return (
+    <>
+      {rain && <RainNote day={day} />}
+      <WhoIsFree {...{ day, now, rain, groups, operators, onOpen }} />
+      {hasJobs ? (
+        <section>
+          <div className="mb-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+            <h2>Tractors and harvesters</h2>
+            <TrackLegend />
+          </div>
+          <div className="hidden grid-cols-[10rem_1fr] gap-x-4 md:grid">
+            <div className="col-start-2">
+              <HourMarks />
+            </div>
+          </div>
+          <ul className="border-line divide-line divide-y border-y">
+            {driven.map((machine) => (
+              <DrivenRow key={machine.id} {...{ machine, day, now, onOpen }} />
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <Empty title={`No jobs on ${dayText(day)}.`} />
+      )}
+      <details className="group mt-6">
+        <summary className="text-leaf hover:bg-leaf-light -mx-3 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 font-medium [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-5 group-open:rotate-90" aria-hidden />
+          When each drill, reaper and operator is free
+        </summary>
+        <div className="mt-4 space-y-7">
+          {groups
+            .filter((group) => !group.isDriven)
+            .map(({ title, rows }) => (
+              <Rows key={title} {...{ title, rows, day, now, onOpen }} />
+            ))}
+        </div>
+      </details>
+    </>
+  );
+}
+
+/** Says in one line which kinds of machine, and how many operators, are free all day. */
+function WhoIsFree(props: {
+  day: string;
+  now: number;
+  rain?: boolean;
+  groups: { title: string; rows: PlanRow[] }[];
+  operators: Operators;
+  onOpen: (block: PlanBlock) => void;
+}) {
+  const { day, now } = props;
+  const { from, over } = workLeft(day, now);
+  if (over) return null;
+  const when = +from > +atHour(day, DAY_STARTS) ? 'free now' : 'free all day';
+  const kinds = props.groups.map(({ title, rows }) => ({
+    many: title.toLowerCase(),
+    one: title.toLowerCase().slice(0, -1),
+    free: rows.filter((row) => whenFree(day, now, row.blocks).whole).length,
+  }));
+  // No machine goes out in the rain, so only who is away still matters.
+  const free = kinds.filter((kind) => kind.free && !props.rain);
+  const none = kinds.filter((kind) => !kind.free && !props.rain);
+  const away = props.operators.flatMap(({ id, name, blocks }) =>
+    blocks.filter((block) => block.reason === 'LEAVE').map((block) => ({ id, name, block })),
+  );
+  return (
+    <div className="mb-6 space-y-1">
+      {free.length > 0 && (
+        <p>
+          <span className="font-medium">{when === 'free now' ? 'Free now' : 'Free all day'}:</span>{' '}
+          {free.map((kind) => count(kind.free, kind.one, kind.many)).join(', ')}.
+        </p>
+      )}
+      {none.length > 0 && (
+        <p className="text-soft">
+          No {OR.format(none.map((kind) => kind.one))} is {when}.
+        </p>
+      )}
+      {away.length > 0 && (
+        <p>
+          <span className="font-medium">Away:</span>{' '}
+          {away.map(({ id, name, block }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => props.onOpen(block)}
+              className="text-leaf mr-3 min-h-8 font-medium underline-offset-2 hover:underline"
+            >
+              {name}
+            </button>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+const OR = new Intl.ListFormat('en-GB', { type: 'disjunction' });
+
+/** A tractor or harvester with whoever drives it that day. Each job names what is pulled. */
+function DrivenRow(props: {
+  machine: PlanDay['machines'][number];
+  day: string;
+  now: number;
+  onOpen: (block: PlanBlock) => void;
+}) {
+  const { machine, day, now, onOpen } = props;
+  const drivers = new Set(machine.blocks.flatMap((block) => block.operator ?? []));
+  return (
+    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-1.5 md:grid-cols-[10rem_1fr]">
+      <div className="leading-snug">
+        <p className="font-medium">{machine.code}</p>
+        <p className="text-soft text-sm">{[...drivers].join(', ')}</p>
+      </div>
+      <p className="text-leaf-dark text-sm md:sr-only">{whenFree(day, now, machine.blocks).text}</p>
+      <div className="col-span-2 md:col-span-1 md:col-start-2 md:row-start-1">
+        <DayTrack
+          {...{ day, now, onOpen }}
+          blocks={machine.blocks}
+          detail={(block) =>
+            block.machines.filter((code) => code !== machine.code).join(', ') ||
+            // The row is the tractor already, so "Tractor + Rotavator" needs only its last part.
+            (block.rental ?? '').split(' + ').at(-1)!
+          }
+        />
+      </div>
+    </li>
+  );
+}
+
 function Rows(props: {
   title: string;
   day: string;
@@ -120,8 +273,6 @@ function Rows(props: {
   rows: PlanRow[];
   onOpen: (block: PlanBlock) => void;
 }) {
-  const rows = props.rows.map((row) => ({ row, free: whenFree(props.day, props.now, row.blocks) }));
-  const whole = rows.filter(({ free }) => free.whole);
   return (
     <section>
       <div className="grid items-end gap-x-4 md:grid-cols-[10rem_1fr_13rem]">
@@ -129,25 +280,28 @@ function Rows(props: {
         <div className="hidden md:block">
           <HourMarks />
         </div>
-        <p className="text-soft text-sm">
-          {whole.length} of {rows.length} {whole[0]?.free.text.toLowerCase() ?? 'free all day'}
-        </p>
       </div>
       <ul className="border-line mt-1 border-t pt-1">
-        {rows.map(({ row, free }) => (
-          <li
-            key={row.id}
-            className="grid grid-cols-[1fr_auto] items-center gap-x-4 py-1 md:grid-cols-[10rem_1fr_13rem]"
-          >
-            <p className="truncate font-medium">{'code' in row ? row.code : row.name}</p>
-            <div className="order-last col-span-2 md:order-none md:col-span-1">
-              <DayTrack day={props.day} now={props.now} blocks={row.blocks} onOpen={props.onOpen} />
-            </div>
-            <p className={free.text.startsWith('Free') ? 'text-leaf-dark' : 'text-soft'}>
-              {free.text}
-            </p>
-          </li>
-        ))}
+        {props.rows.map((row) => {
+          const { text } = whenFree(props.day, props.now, row.blocks);
+          return (
+            <li
+              key={row.id}
+              className="grid grid-cols-[1fr_auto] items-center gap-x-4 py-1 md:grid-cols-[10rem_1fr_13rem]"
+            >
+              <p className="truncate font-medium">{'code' in row ? row.code : row.name}</p>
+              <div className="order-last col-span-2 md:order-none md:col-span-1">
+                <DayTrack
+                  day={props.day}
+                  now={props.now}
+                  blocks={row.blocks}
+                  onOpen={props.onOpen}
+                />
+              </div>
+              <p className={text.startsWith('Free') ? 'text-leaf-dark' : 'text-soft'}>{text}</p>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

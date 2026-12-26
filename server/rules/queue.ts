@@ -14,7 +14,7 @@ export const turnInQueue = sql<number>`
 export async function publicQueue(rentalTypeId?: number) {
   const types = await db
     .selectFrom('rental_types')
-    .select(['id', 'name'])
+    .select(['id', 'name', 'unit'])
     .orderBy('sort_order')
     .execute();
   const type = rentalTypeId ? types.find((one) => one.id === rentalTypeId) : types[0];
