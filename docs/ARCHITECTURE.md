@@ -70,13 +70,20 @@ While building, one command starts both the React app and Express. For the demo,
 | Owner | Every manager screen, plus: changing the rates agreed with farmer groups, Overview, Money owed, Operator pay, Loans and subsidy |
 | Anyone, no login | Queue page (name, village, turn; no phone numbers), own bill by private link |
 
+**How the manager's screens lead on:** Today shows three steps, each with one button. Each step ends on the button for the next.
+
+```mermaid
+flowchart LR
+  A[Call back] --> B[Book] --> C[Give a time] --> D[Phone the farmers] --> E[See the plan]
+```
+
 ## Planning
 
 **The rule for farmers:** whoever asked first picks first.
 
-The planner takes waiting bookings in the order they were asked. Each gets the earliest time, on or after the day the farmer wants, when every needed machine and an operator are free, drive time included. Among free machines, the shortest drive wins. A time already promised is never given to someone else.
+The planner takes waiting bookings in the order they were asked. Each gets the earliest time, on or after the day the farmer wants, when every needed machine and an operator are free, drive time included. The earliest time always comes first. Among machines free at that time, a tractor and the operator already on it that day are kept together, then the shortest drive wins. A time already promised is never given to someone else.
 
-**One flow for every change** ("Plan waiting bookings", rain, operator away):
+**One flow for every change** ("Give bookings a time", rain, operator away):
 
 ```mermaid
 flowchart LR
