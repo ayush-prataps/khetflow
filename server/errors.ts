@@ -36,6 +36,8 @@ const DATABASE_RULES: Record<string, string> = {
     'There is not enough time to drive there from the job before or to the next one.',
   one_promise_per_booking: 'This booking already has a time.',
   field_belongs_to_farmer: 'That field belongs to a different farmer.',
+  users_phone_key:
+    'This number already belongs to someone on the staff. Look under removed staff too.',
   farmer_groups_name_key: 'Another group already has this name.',
   farmers_phone_name_key: 'This farmer is already saved with the same phone number.',
   fields_farmer_id_name_key: 'This farmer already has a field with that name.',

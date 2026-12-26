@@ -36,6 +36,22 @@ export const loginInput = z.object({
   password: z.string().min(1, 'Enter your password').max(200),
 });
 
+const PASSWORD_RULE = 'Use at least 8 letters or numbers';
+export const newStaffInput = z.object({
+  name: text('their name', 80),
+  phone,
+  role: z.enum(['MANAGER', 'OPERATOR', 'MECHANIC'], 'Choose what they do'),
+  password: z.string({ error: PASSWORD_RULE }).min(8, PASSWORD_RULE).max(200),
+});
+/** An empty password keeps the old one. */
+export const changeStaffInput = newStaffInput.extend({
+  password: z
+    .string()
+    .max(200)
+    .refine((value) => !value || value.length >= 8, PASSWORD_RULE)
+    .default(''),
+});
+
 export const newRequestInput = z.object({
   source,
   phone,

@@ -199,14 +199,16 @@ describe('planning the queue', () => {
     expect(await brokenPromises()).toBe(0);
   });
 
-  test('planning later calls never moves a time already promised', async () => {
+  test('a missed call answered late goes before all who still wait, but takes no promised time', async () => {
     const promised = await book(5);
     await apply({ kind: 'QUEUE' });
     const [before] = await plannedJobs();
-    await book(1);
+    const stillWaiting = await book(9);
+    const rangFirst = await book(1);
     await apply({ kind: 'QUEUE' });
-    const after = (await plannedJobs()).find((job) => job.booking_id === promised);
-    expect(after).toEqual(before);
+    const jobs = await plannedJobs();
+    expect(jobs.map((job) => job.booking_id)).toEqual([promised, rangFirst, stillWaiting]);
+    expect(jobs[0]).toEqual(before);
   });
 
   test('two managers save the same plan, and only one is accepted', async () => {

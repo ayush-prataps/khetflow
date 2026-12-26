@@ -31,6 +31,7 @@
 - **Instead of:** a points system (small farmers, distance, crop), which may be cleverer but nobody can check it. Or grouping by village to save diesel, which makes early callers wait.
 - **Q: What about the sarpanch's cousin?** He gets the turn of his own call. Staff have no button to move anyone up, and the order is on a page anyone can open without a login.
 - **Q: Why did you drop "out of turn with a reason"?** The statement asks for a fair order everyone can see. An exception, even with a reason, is what the cousin wants.
+- **Q: A rang first and we missed it. B then called and got a time. Who goes first?** B keeps that time, because we already promised it. A goes ahead of everyone who has no time yet and gets the earliest free one.
 
 ## D6. Twenty families are twenty places in the queue
 - **Why:** each family gets its own field, job and bill. All twenty carry the time of the sarpanch's call.
@@ -93,7 +94,9 @@ For breakdowns (slice 4):
 ## D15. Our own login
 - **Why:** few staff, no internet. Node has strong password hashing built in.
 - **Instead of:** a login library or an outside login service.
-- **Q: How are passwords stored?** Hashed with a separate random salt each. Sessions can be ended from the database.
+- **Q: How are passwords stored?** Hashed with scrypt and a separate random salt each. Sessions can be ended from the database.
+- **Q: Why not bcrypt or Argon2?** scrypt does the same job: it is slow and needs a lot of memory, so guessing is expensive. It is built into Node, so there is no extra package. OWASP names Argon2id first, scrypt when that is not available, and bcrypt for older systems.
+- **Before real use:** raise the scrypt cost. Ours is N=2^15, and OWASP's minimum is N=2^17. Changing it means setting every password again.
 
 ## D16. Messages go to an outbox, saved with the booking
 - **Why:** both are saved in one step, so a booking without its confirmation cannot exist.
@@ -150,3 +153,11 @@ For breakdowns (slice 4):
 - **Q: What happens to the families of a deleted group?** They stay saved and pay the normal rate from then on. Bookings already made keep the agreed rate.
 - **Q: Can a farmer be in two groups?** No. Two agreed rates for one farmer would mean arguing over which applies. Choosing them for a new group moves them, and the list shows which group they are in now.
 - **Q: What if the head leaves?** The app asks for another head first, because the head's phone number is used when booking for the whole group.
+
+## D25. The owner manages staff accounts
+- **What:** an owner-only Staff page. A removed person cannot log in or be given jobs, but stays saved and can be brought back.
+- **Why:** people join and leave, and accounts that exist only in demo data cannot follow that. Past jobs name the operator, so deleting the row would break history.
+- **Instead of:** letting people sign up themselves, which would let strangers in.
+- **Q: What if a removed operator has jobs?** The app refuses, says how many and until when, and points to "Operator away", which gives the work to someone else first.
+- **Q: What if someone forgets their password?** The owner sets a new one. It logs them out everywhere and clears the lock from wrong tries.
+- **Q: Who manages the owner's account?** Nobody, on screen. The page never shows or changes it, so the business cannot lock itself out by mistake.

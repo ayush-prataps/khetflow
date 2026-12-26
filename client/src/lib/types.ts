@@ -12,6 +12,7 @@ import type { fleet, lookups, todayView } from '../../../server/rules/overview.t
 import type { planDay, previewPlan } from '../../../server/rules/plan.ts';
 import type { publicQueue } from '../../../server/rules/queue.ts';
 import type { getRequest, listRequests } from '../../../server/rules/requests.ts';
+import type { listStaff } from '../../../server/rules/staff.ts';
 
 // Dates travel as text.
 type Json<T> = T extends Date
@@ -24,6 +25,7 @@ type Json<T> = T extends Date
 type Result<F extends (...args: never[]) => Promise<unknown>> = Json<Awaited<ReturnType<F>>>;
 
 export type User = CurrentUser;
+export type StaffMember = Result<typeof listStaff>[number];
 export type TodayView = Result<typeof todayView>;
 export type Lookups = Result<typeof lookups>;
 export type Fleet = Result<typeof fleet>;

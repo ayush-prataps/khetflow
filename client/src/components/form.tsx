@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 const BOX =
@@ -66,6 +66,31 @@ export const PhoneBox = (props: ComponentProps<'input'> & Partial<Shared>) => (
     {...props}
   />
 );
+
+/** A password with a tick box to see what was typed. */
+export function PasswordBox(props: ComponentProps<'input'> & Shared) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div>
+      <TextBox
+        type={visible ? 'text' : 'password'}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        {...props}
+      />
+      <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2">
+        <input
+          type="checkbox"
+          className="accent-leaf size-5"
+          checked={visible}
+          onChange={(event) => setVisible(event.target.checked)}
+        />
+        Show password
+      </label>
+    </div>
+  );
+}
 
 export function SelectBox({
   label,

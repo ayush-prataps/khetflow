@@ -15,6 +15,7 @@ import { PlanPage } from './pages/PlanPage.tsx';
 import { QueuePage } from './pages/QueuePage.tsx';
 import { RequestsPage } from './pages/RequestsPage.tsx';
 import { StaffHomePage } from './pages/StaffHomePage.tsx';
+import { StaffPage } from './pages/StaffPage.tsx';
 import { TodayPage } from './pages/TodayPage.tsx';
 
 /** The booking order is open to everyone. Everything else needs a login. */
@@ -46,6 +47,7 @@ function StaffApp() {
               <Route path="farmers/:id" element={<FarmerPage />} />
               <Route path="machines" element={<MachinesPage />} />
               <Route path="messages" element={<MessagesPage />} />
+              {me.role === 'OWNER' && <Route path="staff" element={<StaffPage />} />}
               <Route
                 path="*"
                 element={

@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 26 December 2026, after farmer groups were added to the Farmers page._
+_Last updated: 26 December 2026, after the owner's Staff page was added._
 
 ## Now
 Slices 1 and 2 work end to end and are merged. Ayush found the flow hard to follow, so the screens now lead from one step to the next (D23). **Stopped here at Ayush's request: start slice 3 only when Ayush says so.**
@@ -21,6 +21,7 @@ Slice 3, job to payment ("Stuck in the black soil" and the billing part of "The 
 
 ## What works
 - **Login** for owner, manager, operator and mechanic. Operators and mechanics see a simple home page until slices 3 and 4 give them screens.
+- **Staff:** the owner adds managers, operators and mechanics, changes their details or password, removes them and brings them back. An operator with jobs left cannot be removed until "Operator away" has given the work to someone else.
 - **Requests:** any call saved with just a number. Voice notes can be attached and played. Repeat missed calls stay one line, at the first time. Leaves the list only by booking or by closing with a reason.
 - **Bookings:** farmer found by phone with fields filled in, or added on the spot. The page after saving leads to "Give a time". The list opens on every machine, split into needs a time, for later and has a time. Cancelling needs a reason; staff tell the farmer by phone.
 - **Many families:** a whole group or village booked in one form, all or none.
