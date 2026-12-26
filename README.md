@@ -17,11 +17,11 @@ npm run demo
 
 Open http://localhost:4000. To use a phone, join the same Wi-Fi and open the second address the command prints.
 
-`db:setup` creates the `khetflow` database with 1,200 invented farmers in 40 villages. `npm run db:reset` puts the demo data back.
+`db:setup` creates the `khetflow` database with 500 invented farmers in 15 villages. `npm run db:reset` puts the demo data back.
 
 ## Demo logins
 
-Everyone has the same password. Open `.env`, find the line that starts with `SEED_PASSWORD=`, and type only what comes after the `=` sign.
+There is one login page for everyone. Staff share one password, and farmers use a 4-digit PIN. Open `.env` and type only what comes after the `=` sign: `SEED_PASSWORD=` for staff, `SEED_PIN=` for farmers.
 
 | Role | Phone |
 |---|---|
@@ -29,6 +29,9 @@ Everyone has the same password. Open `.env`, find the line that starts with `SEE
 | Manager | 70001 00002 |
 | Operator | 70001 00011 |
 | Mechanic | 70001 00031 |
+| Farmer (PIN) | 70002 00001 |
+
+What is free is open to everyone, without a login: http://localhost:4000/free
 
 ## Work on it
 

@@ -34,6 +34,12 @@ const DATABASE_RULES: Record<string, string> = {
   operator_promised_once: 'That operator is already busy or away at that time.',
   enough_drive_time:
     'There is not enough time to drive there from the job before or to the next one.',
+  one_open_tool_booking: 'This farmer is already in line for the same tool.',
+  tool_with_one_farmer: 'This tool is already with a farmer.',
+  tool_charged_once: 'This tool is already on the bill.',
+  one_open_breakdown: "This machine is already on the mechanic's list.",
+  enough_stock: 'There are not enough of these in the store. Enter what was bought first.',
+  spare_parts_name_key: 'A part with this name is already saved.',
   one_promise_per_booking: 'This booking already has a time.',
   job_charged_once: 'This job is already on the bill.',
   field_belongs_to_farmer: 'That field belongs to a different farmer.',

@@ -1,9 +1,12 @@
 import express, { Router } from 'express';
 import {
+  awayInput,
   backInput,
   bighaInput,
   bookingInput,
-  bookingListQuery,
+  boughtInput,
+  breakdownInput,
+  changeMachineInput,
   changeStaffInput,
   dayQuery,
   dieselInput,
@@ -12,46 +15,60 @@ import {
   farmerListQuery,
   fieldInput,
   finishInput,
+  freeQuery,
+  giveToolInput,
   groupBookingInput,
   groupInput,
   groupRateInput,
   idParam,
   loginInput,
   newFarmerInput,
+  newMachineInput,
   newRequestInput,
   newStaffInput,
+  ownBookingInput,
   pageQuery,
+  partInput,
   phoneParam,
-  planChange,
   priceInput,
-  queueQuery,
+  rainInput,
+  readyInput,
   reasonInput,
+  repairInput,
   requestListQuery,
-  savePlanInput,
+  serviceInput,
   settleInput,
   startInput,
+  takeBackInput,
+  timesQuery,
 } from '@shared/schemas.ts';
 import { allow, clearSession, currentUser, sessionToken, setSession } from '../access.ts';
 import { parse } from '../errors.ts';
 import * as bills from '../rules/bills.ts';
 import * as bookings from '../rules/bookings.ts';
+import * as calendar from '../rules/calendar.ts';
 import { dieselWeek } from '../rules/diesel.ts';
+import * as own from '../rules/farmer-page.ts';
 import * as farmers from '../rules/farmers.ts';
 import * as files from '../rules/files.ts';
+import { publicPage } from '../rules/free.ts';
 import * as groups from '../rules/groups.ts';
 import * as jobs from '../rules/jobs.ts';
-import { logIn, logOut } from '../rules/login.ts';
+import { logIn, logOut, newPin } from '../rules/login.ts';
 import { listMessages } from '../rules/messages.ts';
 import * as overview from '../rules/overview.ts';
-import * as plan from '../rules/plan.ts';
-import { publicQueue } from '../rules/queue.ts';
 import { setGroupRate, setPrice } from '../rules/rates.ts';
 import * as requests from '../rules/requests.ts';
 import * as staff from '../rules/staff.ts';
+import * as tools from '../rules/tools.ts';
+import * as upkeep from '../rules/upkeep.ts';
 
 const office = allow('OWNER', 'MANAGER');
 const owner = allow('OWNER');
 const operator = allow('OPERATOR');
+const farmer = allow('FARMER');
+/** The mechanic does the work, the office can do it too when the mechanic is away. */
+const workshop = allow('OWNER', 'MANAGER', 'MECHANIC');
 const upload = express.raw({ type: () => true, limit: files.MAX_UPLOAD });
 const id = (params: unknown) => parse(idParam, params).id;
 
@@ -73,9 +90,24 @@ api.get('/me', async (req, res) => {
   res.json((await currentUser(req)) ?? null);
 });
 
-// The queue, open to everyone
-api.get('/queue', async (req, res) => {
-  res.json(await publicQueue(parse(queueQuery, req.query).rentalTypeId));
+// What is free and who comes when, open to everyone
+api.get('/free', async (req, res) => {
+  res.json(await publicPage(parse(freeQuery, req.query).rentalTypeId));
+});
+
+// The farmer's own page. Each farmer reaches only their own data
+api.get('/farmer-page', farmer, async (req, res) => {
+  res.json(await own.farmerPage(req.user!));
+});
+api.get('/farmer-page/times', farmer, async (req, res) => {
+  res.json(await own.ownTimes(req.user!, parse(timesQuery, req.query)));
+});
+api.post('/farmer-page/bookings', farmer, async (req, res) => {
+  res.status(201).json(await own.bookOwn(req.user!, parse(ownBookingInput, req.body)));
+});
+api.post('/farmer-page/bookings/:id/cancel', farmer, async (req, res) => {
+  await bookings.cancelBooking(req.user!, id(req.params), parse(reasonInput, req.body).reason);
+  res.json({ ok: true });
 });
 
 // Overview
@@ -85,8 +117,8 @@ api.get('/today', office, async (_req, res) => {
 api.get('/lookups', office, async (_req, res) => {
   res.json(await overview.lookups());
 });
-api.get('/fleet', office, async (_req, res) => {
-  res.json(await overview.fleet());
+api.get('/operators', office, async (_req, res) => {
+  res.json(await overview.operators());
 });
 
 // Requests: calls, missed calls, voice notes, visits
@@ -108,7 +140,7 @@ api.post('/voice-notes', office, upload, async (req, res) => {
 });
 api.get('/files/:id', office, async (req, res) => {
   const file = await files.findFile(id(req.params));
-  res.type(file.mime).sendFile(file.path);
+  res.type(file.mime).sendFile(file.name, { root: file.folder });
 });
 
 // Farmers and fields
@@ -127,6 +159,9 @@ api.get('/farmers/:id', office, async (req, res) => {
 api.put('/farmers/:id', office, async (req, res) => {
   await farmers.updateFarmer(req.user!, id(req.params), parse(farmerInput, req.body));
   res.json({ ok: true });
+});
+api.post('/farmers/:id/pin', office, async (req, res) => {
+  res.json(await newPin(req.user!, id(req.params)));
 });
 api.post('/farmers/:id/fields', office, async (req, res) => {
   res
@@ -167,9 +202,9 @@ api.put('/districts/:id/bigha', owner, async (req, res) => {
   res.json({ ok: true });
 });
 
-// Bookings
-api.get('/bookings', office, async (req, res) => {
-  res.json(await bookings.listBookings(parse(bookingListQuery, req.query)));
+// Bookings. Each one gets its day and time when it is made
+api.get('/times', office, async (req, res) => {
+  res.json(await bookings.timesForField(parse(timesQuery, req.query)));
 });
 api.post('/bookings', office, async (req, res) => {
   const { farmerId, fieldId, ...order } = parse(bookingInput, req.body);
@@ -189,24 +224,25 @@ api.post('/bookings/:id/cancel', office, async (req, res) => {
   res.json({ ok: true });
 });
 
-// The plan: who goes where, and when
-api.get('/plan', office, async (req, res) => {
-  res.json(await plan.planDay(parse(dayQuery, req.query).day));
+// The calendar: who goes where, and when. One press moves the jobs that lost their time
+api.get('/calendar', office, async (req, res) => {
+  res.json(await calendar.calendarDay(parse(dayQuery, req.query).day));
 });
-api.get('/plan/preview', office, async (req, res) => {
-  res.json(await plan.previewPlan(parse(planChange, req.query)));
+api.post('/calendar/rain', office, async (req, res) => {
+  const closure = { kind: 'RAIN' as const, ...parse(rainInput, req.body) };
+  res.json(await calendar.closeAndMove(req.user!, closure));
 });
-api.post('/plan', office, async (req, res) => {
-  const { change, version } = parse(savePlanInput, req.body);
-  res.json(await plan.savePlan(req.user!, change, version));
-});
-api.post('/plan/rain-over', office, async (req, res) => {
-  await plan.endRain(parse(dayQuery, req.body).day);
+api.post('/calendar/rain-over', office, async (req, res) => {
+  await calendar.endRain(parse(dayQuery, req.body).day);
   res.json({ ok: true });
 });
-api.post('/plan/operator-back', office, async (req, res) => {
+api.post('/calendar/operator-away', office, async (req, res) => {
+  const closure = { kind: 'LEAVE' as const, ...parse(awayInput, req.body) };
+  res.json(await calendar.closeAndMove(req.user!, closure));
+});
+api.post('/calendar/operator-back', office, async (req, res) => {
   const { operatorId, day } = parse(backInput, req.body);
-  await plan.endLeave(req.user!, operatorId, day);
+  await calendar.endLeave(req.user!, operatorId, day);
   res.json({ ok: true });
 });
 
@@ -233,6 +269,11 @@ api.post('/my/jobs/:id/finish', operator, async (req, res) => {
   res.json({ ok: true });
 });
 
+api.post('/my/jobs/:id/breakdown', operator, async (req, res) => {
+  await upkeep.reportBreakdown(req.user!, parse(breakdownInput, req.body), id(req.params));
+  res.json({ ok: true });
+});
+
 // What the operators recorded, the bills that follow, and the diesel
 api.get('/jobs/held', office, async (_req, res) => {
   res.json(await jobs.heldJobs());
@@ -252,6 +293,73 @@ api.get('/bills/:id', office, async (req, res) => {
 });
 api.get('/diesel', office, async (_req, res) => {
   res.json(await dieselWeek());
+});
+
+// Sprayers and pumps: out, back, and who is late
+api.get('/tools', office, async (_req, res) => {
+  res.json(await tools.toolsView());
+});
+api.post('/tools/give', office, async (req, res) => {
+  res.status(201).json(await tools.giveTool(req.user!, parse(giveToolInput, req.body)));
+});
+api.post('/tool-photos', office, upload, async (req, res) => {
+  res.status(201).json(await files.saveFile(req.user!, 'TOOL_PHOTO', req.body));
+});
+api.post('/tool-rentals/:id/take-back', office, async (req, res) => {
+  res.json(await tools.takeBack(req.user!, id(req.params), parse(takeBackInput, req.body)));
+});
+api.post('/tool-rentals/:id/remind', office, async (req, res) => {
+  await tools.remindLate(req.user!, id(req.params));
+  res.json({ ok: true });
+});
+api.post('/tools/:id/repaired', office, async (req, res) => {
+  await tools.toolRepaired(req.user!, id(req.params));
+  res.json({ ok: true });
+});
+
+// Machines, breakdowns, services and spare parts
+api.get('/upkeep/machines', workshop, async (_req, res) => {
+  res.json(await upkeep.machinesView());
+});
+api.get('/upkeep/parts', workshop, async (_req, res) => {
+  res.json(await upkeep.partsView());
+});
+api.post('/upkeep/parts', workshop, async (req, res) => {
+  res.status(201).json(await upkeep.addPart(req.user!, parse(partInput, req.body)));
+});
+api.post('/upkeep/parts/:id/bought', workshop, async (req, res) => {
+  await upkeep.partBought(req.user!, id(req.params), parse(boughtInput, req.body));
+  res.json({ ok: true });
+});
+api.post('/upkeep/breakdowns', workshop, async (req, res) => {
+  res.status(201).json(await upkeep.reportBreakdown(req.user!, parse(breakdownInput, req.body)));
+});
+api.post('/upkeep/breakdowns/:id/ready-on', workshop, async (req, res) => {
+  const { readyOn } = parse(readyInput, req.body);
+  res.json(await upkeep.setReadyOn(req.user!, id(req.params), readyOn));
+});
+api.post('/upkeep/breakdowns/:id/repaired', workshop, async (req, res) => {
+  await upkeep.repaired(req.user!, id(req.params), parse(repairInput, req.body));
+  res.json({ ok: true });
+});
+api.post('/upkeep/machines/:id/service', workshop, async (req, res) => {
+  await upkeep.serviced(req.user!, id(req.params), parse(serviceInput, req.body));
+  res.json({ ok: true });
+});
+api.post('/machines', owner, async (req, res) => {
+  res.status(201).json(await upkeep.addMachine(req.user!, parse(newMachineInput, req.body)));
+});
+api.put('/machines/:id', owner, async (req, res) => {
+  await upkeep.renameMachine(req.user!, id(req.params), parse(changeMachineInput, req.body));
+  res.json({ ok: true });
+});
+api.delete('/machines/:id', owner, async (req, res) => {
+  await upkeep.setMachineActive(req.user!, id(req.params), false);
+  res.json({ ok: true });
+});
+api.post('/machines/:id/bring-back', owner, async (req, res) => {
+  await upkeep.setMachineActive(req.user!, id(req.params), true);
+  res.json({ ok: true });
 });
 
 // Staff accounts, for the owner only

@@ -1,6 +1,6 @@
 # Requirements
 
-Every sentence of [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) is either a numbered requirement here or listed under "Background only".
+Every sentence of [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) is either a numbered requirement here or listed under "Background only". Since the mentor's feedback on 26 December our own ideas are welcome too; they are in section 9.
 Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers match [ARCHITECTURE.md](ARCHITECTURE.md#slice-plan).
 
 ## 1. The business
@@ -8,12 +8,12 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
 | R1 | One system covers request, booking, job, bill and payment | One farmer's page shows the whole chain | 1-3 | P |
-| R2 | Holds about 1,200 farmers in 40 villages growing soybean and wheat | Seeded data; farmer search answers in under 1 second | 1 | D |
-| R3 | Knows the fleet: 8 tractors, 5 seed drills, 2 harvesters, 2 straw reapers, small tools, 10 operators | Fleet list comes from the database | 1 | P |
-| R4 | Tractor + rotavator costs ₹1,000 per hour, operator and diesel included | Bill has one hourly line and no diesel line | 3 | - |
-| R5 | Seed drill costs ₹900 per acre and needs a drill, a tractor and an operator | Booking one reserves all three together | 2, 3 | P |
-| R6 | Combine harvester costs ₹2,000 per acre with an operator | Booking one reserves both | 2, 3 | P |
-| R7 | Small tools cost ₹300 per day against a ₹1,000 deposit | Rental shows both amounts | 4 | - |
+| R2 | Holds the farmers and villages of the business, growing soybean and wheat | Demo data has 500 farmers in 15 villages, by Ayush's choice: easier to show. The number is one constant in `db/seed/index.ts` | 1 | D |
+| R3 | Knows the fleet: 8 tractors, 5 seed drills, 2 harvesters, 2 straw reapers, small tools, 10 operators | Fleet list comes from the database; the owner can change it | 1, 4 | D |
+| R4 | Tractor + rotavator costs ₹1,000 per hour, operator and diesel included | Bill has one hourly line and no diesel line | 3 | D |
+| R5 | Seed drill costs ₹900 per acre and needs a drill, a tractor and an operator | Booking one reserves all three together | 2, 3 | D |
+| R6 | Combine harvester costs ₹2,000 per acre with an operator | Booking one reserves both | 2, 3 | D |
+| R7 | Small tools cost ₹300 per day against a ₹1,000 deposit | The Tools page and the bill show both amounts | 4 | D |
 
 ## 2. Calls before the monsoon
 
@@ -24,7 +24,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | R12 | A voice note can be attached and played back | Upload, reopen, play | 1 | D |
 | R13 | A machine booking records farmer, village, field, size, crop and when it is needed | Saving with any of them missing is refused by the server | 1 | D |
 | R14 | A sarpanch can book for twenty families at once | One form makes 20 bookings, or none if any is invalid | 1 | D |
-| R15 | Every booking is confirmed in a simple Hindi message | Booking and message are saved together; outbox shows it | 1 | D |
+| R15 | Every booking is confirmed in a simple Hindi message | Booking, time and message are saved together; Messages shows it | 1 | D |
 | R16 | Field size is entered in bigha or acres and stored in acres | The same bigha gives different acres in two districts | 1 | D |
 | R17 | A returning farmer repeats nothing | Typing the phone number brings up village, fields and sizes | 1 | D |
 
@@ -32,15 +32,15 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R20 | Staff see at a glance which machine and operator is free, and when | One day view shows each tractor and harvester with its operator, and says what is free. The hours of every drill, reaper and operator open on the same page | 2 | D |
+| R20 | Staff see at a glance which machine and operator is free, and when | Booking shows the first free time on each of seven days. The Calendar shows each tractor and harvester with its operator | 2 | D |
 | R21 | Drive time between villages is counted | A slot that leaves too little drive time is refused | 2 | D |
 | R22 | A machine is never promised to two farmers at the same time | 30 simultaneous saves of one slot: exactly 1 succeeds | 2 | D |
-| R23 | Bookings are served in a fair order that everyone can see | A page without login shows the order and the rule | 2 | D |
-| R24 | Nobody jumps the queue | Times are given only in the order people asked. There is no button to move someone up | 2 | D |
-| R25 | Operators can be away | Leave blocks new jobs. Another operator takes over at the same time where possible; the rest move, shown before saving | 2 | D |
+| R23 | Bookings are served in a fair order that everyone can see | `/free` shows who comes when and the rule, without a login | 2 | D |
+| R24 | Nobody jumps the queue | A new booking gets a free time and never someone else's. There is no button to move anyone | 2 | D |
+| R25 | Operators can be away | Leave blocks new jobs. Another operator takes over at the same time where possible; the rest move within 7 days and get a message | 2 | D |
 | R26 | Farmer groups get their agreed rate | Member's booking picks the group rate without typing. Groups and their families are managed on the Farmers page | 2 | D |
-| R27 | Rain moves plans every day | One action moves every job from the first wet day, in the same order. The new plan is shown first, then saved together | 2 | D |
-| R28 | Twenty bookings waiting for machines can be planned together | One action plans the list in queue order | 2 | D |
+| R27 | Rain moves plans every day | One press moves the jobs of the wet days into free time within 7 days, or cancels them with a message. Nobody else's time changes | 2 | D |
+| R28 | Twenty families can be booked together | One form gives each its own time, machine and operator in the calendar, or saves nothing | 2 | D |
 
 ## 4. Stuck in the black soil
 
@@ -62,28 +62,28 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R40 | Every tool is checked out and back in with its condition | Neither step saves without a condition | 4 | - |
-| R41 | Late days are charged automatically, on their own line | 3 days late adds a line of 3 x ₹300 | 4 | - |
-| R42 | Damage comes out of the deposit, the rest is returned | ₹600 damage returns ₹400; ₹1,400 returns ₹0 and adds ₹400 to the khata | 4 | - |
-| R43 | Staff know which tool is with whom, and who is late | One list, latest first | 4 | - |
-| R44 | Forty farmers can be served in one morning | Hand-over takes under 20 seconds; the rest join a waiting list | 4 | - |
-| R45 | A tool is never with two farmers | The database refuses a second open rental | 4 | - |
-| R46 | A farmer who stops answering is not forgotten | Late farmer gets reminders and stays listed until settled | 4 | - |
-| R47 | A deposit is never counted as income | Deposits held are shown apart; each returned tool's deposit adds up to zero | 4 | - |
+| R40 | Every tool is checked out and back in with its condition | Neither step saves without a condition | 4 | D |
+| R41 | Late days are charged automatically, on their own line | 3 days late adds a line of 3 x ₹300 | 4 | D |
+| R42 | Damage comes out of the deposit, the rest is returned | ₹600 damage returns ₹400; ₹1,300 returns ₹0 and adds ₹300 to the bill | 4 | D |
+| R43 | Staff know which tool is with whom, and who is late | One list, the latest ones on top | 4 | D |
+| R44 | Forty farmers can be served in one morning | Hand-over is one short form; whoever finds none left stands in line and is served in order | 4 | D |
+| R45 | A tool is never with two farmers | The database refuses a second open rental | 4 | D |
+| R46 | A farmer who stops answering is not forgotten | "Remind" sends a Hindi message, once a day at most. The farmer stays on top of the list and gets no second tool | 4 | D |
+| R47 | A deposit is never counted as income | Deposits held are shown apart and are on no bill | 4 | D |
 
 ## 6. The wheat harvest in March
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R50 | Machines are serviced by engine hours | Machine shows "80 hours over" | 4 | - |
-| R51 | Spare parts are stocked before the season | "Buy before season" list of parts below minimum | 4 | - |
-| R52 | A breakdown reaches the mechanic at once | Operator reports it; mechanic's screen and phone message show it | 4 | - |
-| R53 | Waiting farmers are told | Affected farmers get a Hindi message the moment it is reported, and a second one with the new time | 4 | - |
-| R54 | Every harvest is followed by a straw reaper booking | Finishing a harvest creates one; farmer may decline with a reason | 4 | - |
-| R55 | The farmer knows what stubble burning costs | The follow-up message says so | 4 | - |
-| R56 | A half-finished field is billed for what was done | The rest of the acres go back in the queue in the same place | 3, 4 | - |
-| R57 | A used spare part counts in the machine's cost | Fit an ₹850 belt; that machine's running cost rises by ₹850. Machines plus shelf equal what was paid, to the paisa | 4 | - |
-| R58 | A breakdown disturbs as few farmers as possible | Only jobs inside the repair time are called off; the other harvester is offered first | 4 | - |
+| R50 | Machines are serviced by engine hours | Machine shows "80 hours over" | 4 | D |
+| R51 | Spare parts are stocked before the season | Parts below what we should keep are on top, with how many to buy | 4 | D |
+| R52 | A breakdown reaches the mechanic at once | Operator reports it in three taps; the mechanic's page and a message show it | 4 | D |
+| R53 | Waiting farmers are told | Each affected farmer gets one Hindi message with the new time, the moment it is reported. A farmer whose machine is swapped at the same time gets none, because nothing changed | 4 | D |
+| R54 | Every harvest is followed by a straw reaper booking | Finishing a harvest books it by itself; it can be cancelled like any booking | 4 | D |
+| R55 | The farmer knows what stubble burning costs | The straw reaper message says so | 4 | D |
+| R56 | A half-finished field is billed for what was done | The operator enters the acres left. They are booked by themselves, with the first turn | 3, 4 | D |
+| R57 | A used spare part counts in the machine's cost | Fit an ₹850 belt; that machine's upkeep rises by ₹850, the last price paid | 4 | D |
+| R58 | A breakdown disturbs as few farmers as possible | Only jobs inside the repair time move; another free machine takes over at the same time where possible | 4 | D |
 
 ## 7. The owner, after the wheat is sold
 
@@ -124,6 +124,19 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | N14 | Branch per slice, small commits, main always runs | Git history |
 | N15 | Operator screens work on a phone over plain HTTP | Full job done at the laptop's Wi-Fi address; login checked on a real phone |
 
+## 9. Our own ideas
+
+| ID | Idea | Why it helps | Slice | Status |
+|---|---|---|---|---|
+| I1 | A page for the farmer, with phone number and PIN, in Hindi or English (mentor's suggestion) | Fewer calls, and the farmer can look up the time | 4 | D |
+| I2 | What is free, open to everyone | A farmer checks before calling | 4 | D |
+| I3 | Messages read aloud | For farmers who do not read. Not yet tried on the iPhone | 4 | P |
+| I4 | No second tool while one is late | The next farmer gets the tool in time | 4 | D |
+| I5 | The day a service will be due, from the booked jobs | The mechanic is warned before the machine is late | 4 | D |
+| I6 | A photo of the damage | Settles an argument about the deposit | 4 | D |
+| I7 | The owner adds and removes machines | No programmer needed when the fleet changes | 4 | D |
+| I8 | A real missed call through Exotel | Shows the real world. Only if time is left; needs Ayush's own account | - | - |
+
 ## Background only (no requirement)
 
 - "Most farm a few acres and cannot afford a tractor": explains the customers.
@@ -137,9 +150,9 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | What is unclear | Our assumption | Status |
 |---|---|---|---|
-| A1 | What is a fair order? | Whoever asked first picks first. A missed call counts from the time it rang | Agreed |
-| A2 | Does a group of twenty count as one place or twenty? | Twenty places, all at the time the sarpanch called | Agreed |
-| A3 | Can an earlier request take a time already promised to someone else? | No. Promised times move only for rain or an operator away (later also a breakdown) | |
+| A1 | What is a fair order? | Whoever books first chooses first. Missed calls are called back in the order they rang | Agreed |
+| A2 | Does a group of twenty count as one place or twenty? | Twenty bookings, each with its own time, one after the other | Agreed |
+| A3 | Can an earlier request take a time already promised to someone else? | No. Promised times move only for rain, an operator away or a breakdown | Agreed |
 | A4 | Who pays for the stuck hour? | The farmer does not. The operator is still paid. The owner sees it as lost time | Agreed |
 | A5 | Straw reaper price is not given | ₹1,200 per acre. The owner can change it, like every normal price, on the Machines page | Agreed |
 | A6 | A drill job uses two machines. Which one earned the money? | Split 50/50 between tractor and drill (same for straw reaper) | Agreed |
@@ -155,15 +168,16 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | A16 | When is a reminder sent? | On the promised date (or 15 days after the first charge), then weekly until paid | |
 | A17 | Season dates | Kharif 1 June to 31 October, Rabi 1 November to 31 May | |
 | A18 | Drive time | Straight-line distance x 1.3 at 20 km/h, rounded up to 5 minutes, at least 10. No map service needed | |
-| A19 | Working day | 6 AM to 7 PM, set in one place (`shared/plan.ts`). The first drive of the day happens before 6 | |
+| A19 | Working day | 6 AM to 7 PM, set in one place (`shared/days.ts`). The first drive of the day happens before 6 | |
 | A20 | Running cost of a machine | Diesel, operator pay, servicing, repairs. EMIs are shown beside it, not inside it | |
 | A21 | Families sharing one phone | Allowed. The same number can belong to several farmers, and staff pick from the list | |
 | A22 | Hours an operator is paid for | Hour meter hours on the job, stuck time included | |
 | A23 | Operator pay on a job with two machines | Split like the income, 50/50 | |
-| A24 | What does a used spare part cost? | The average cost of the stock at that moment, to the nearest paisa; the last part takes what is left | |
+| A24 | What does a used spare part cost? | The last price paid | Agreed |
 | A25 | The farmer is not at the field to sign | Charge is held until the manager confirms by phone | |
-| A26 | A job runs late | Later jobs that day slide automatically if they still fit. An overdue machine takes no new jobs that day | |
-| A27 | How long is a repair before the mechanic has looked? | The rest of today | |
+| A26 | A job runs late | The next jobs keep their time and the manager phones the farmer. An overdue machine takes no new jobs that day | |
+| A27 | How long is a repair before the mechanic has looked? | Until the next morning | |
 | A28 | How long does an acre take? | Rotavator 60 minutes, seed drill 40, harvester and straw reaper 30. Used only to plan; the bill uses what was measured | |
-| A29 | How far ahead is the queue planned? | Everyone who needs a machine within 7 days. Rain changes plans too often to promise further | |
-| A30 | How do farmers hear their time, or a change? | Staff phone them; the saved plan lists the numbers. The statement asks for one Hindi message, the booking confirmation | |
+| A29 | How far does a job move when a day is lost? | Up to 7 days. After that the booking is cancelled and the farmer is told | Agreed |
+| A30 | How do farmers hear their time, or a change? | On the phone while booking, in the Hindi message, and on their own page | Agreed |
+| A31 | How often is a machine serviced? | Every 250 engine hours. Set per machine in the database | |

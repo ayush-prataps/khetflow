@@ -2,7 +2,8 @@ import { sql } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { today } from '../clock.ts';
 import { db } from '../db.ts';
-import { countWithoutTime, daysFrom } from './plan.ts';
+import { daysFrom } from './calendar.ts';
+import { toolsView } from './tools.ts';
 
 /** Choices used by the forms. */
 export async function lookups() {
@@ -42,10 +43,10 @@ export async function lookups() {
   return { villages, districts, rentalTypes, groups };
 }
 
-/** The day's work in the order it is done: call people back, give bookings a time, do the jobs. */
+/** What needs someone at the office today, in the order it is done. */
 export async function todayView() {
   const startOfToday = sql<Date>`date_trunc('day', app_now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'`;
-  const [requests, needTime, days, held, booked] = await Promise.all([
+  const [requests, broken, days, held, tools, booked] = await Promise.all([
     db
       .selectFrom('requests')
       .select((eb) => [
@@ -54,13 +55,20 @@ export async function todayView() {
       ])
       .where('status', '=', 'NEW')
       .executeTakeFirstOrThrow(),
-    countWithoutTime(),
+    db
+      .selectFrom('breakdowns as d')
+      .innerJoin('machines as m', 'm.id', 'd.machine_id')
+      .select(['m.code', 'd.problem', 'd.ready_on'])
+      .where('d.fixed_at', 'is', null)
+      .orderBy('d.reported_at')
+      .execute(),
     daysFrom(today()),
     db
       .selectFrom('jobs')
       .select((eb) => eb.fn.countAll<number>().as('jobs'))
       .where('status', '=', 'HELD')
       .executeTakeFirstOrThrow(),
+    toolsView(),
     db
       .selectFrom('bookings')
       .select((eb) => [
@@ -72,24 +80,25 @@ export async function todayView() {
       .where('status', '!=', 'CANCELLED')
       .executeTakeFirstOrThrow(),
   ]);
-  return { requests, needTime, days, held: held.jobs, booked };
+  return {
+    requests,
+    broken,
+    days,
+    held: held.jobs,
+    tools: {
+      toCollect: tools.waiting.filter((one) => one.canCollect).length,
+      late: tools.out.filter((one) => one.late_days > 0).length,
+    },
+    booked,
+  };
 }
 
-export async function fleet() {
-  const [machines, operators] = await Promise.all([
-    db
-      .selectFrom('machines')
-      .select(['id', 'code', 'type', 'name'])
-      .where('active', '=', true)
-      .orderBy('code')
-      .execute(),
-    db
-      .selectFrom('users')
-      .select(['id', 'name', 'phone'])
-      .where('role', '=', 'OPERATOR')
-      .where('active', '=', true)
-      .orderBy('name')
-      .execute(),
-  ]);
-  return { machines, operators };
-}
+/** For choosing who is away, and whom to call. */
+export const operators = () =>
+  db
+    .selectFrom('users')
+    .select(['id', 'name', 'phone'])
+    .where('role', '=', 'OPERATOR')
+    .where('active', '=', true)
+    .orderBy('name')
+    .execute();

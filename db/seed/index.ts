@@ -2,23 +2,22 @@ import { readFileSync } from 'node:fs';
 import { sql } from 'kysely';
 import { toAcres, type AreaUnit } from '@shared/area.ts';
 import { FIELD_NAMES } from '@shared/field-names.ts';
-import type { Crop, MachineType, Source } from '@shared/labels.ts';
-import { atHour } from '@shared/plan.ts';
+import { DRIVEN, type Crop, type MachineType, type Source } from '@shared/labels.ts';
+import { atHour } from '@shared/days.ts';
 import { now } from '../../server/clock.ts';
 import { config } from '../../server/config.ts';
 import { db } from '../../server/db.ts';
 import { createBookings } from '../../server/rules/bookings.ts';
-import { planAsOf } from '../../server/rules/plan.ts';
+import { closeAndMove } from '../../server/rules/calendar.ts';
 import { saveFile } from '../../server/rules/files.ts';
 import type { CurrentUser } from '../../server/rules/login.ts';
 import { hashPassword } from '../../server/rules/passwords.ts';
-import { bookLastDays, finishPastJobs } from './finished.ts';
+import { asIfAt, bookLastDays, finishPastJobs } from './finished.ts';
 import { FIRST_NAMES, LAST_NAMES, STAFF } from './people.ts';
 import { DISTRICTS, VILLAGES } from './places.ts';
+import { addToolRentals, addUpkeep } from './store.ts';
 
-const FARMERS = 1200;
-/** The first callers already have a time. The rest wait, so there is something to plan. */
-const PLANNED_ALREADY = 18;
+const FARMERS = 500;
 
 // The same numbers every time, so the demo is repeatable.
 let state = 20261226;
@@ -46,6 +45,8 @@ const dayFromNow = (days: number) =>
 export async function seed() {
   if (!config.seedPassword)
     throw new Error('Set SEED_PASSWORD in .env first. Copy .env.example to start.');
+  if (!/^\d{4}$/.test(config.seedPin))
+    throw new Error('Set SEED_PIN in .env first: 4 digits. See .env.example.');
   const manager = await addStaff();
   await addFleetAndRentals();
   await addVillages();
@@ -56,6 +57,8 @@ export async function seed() {
   await addOpenRequests(manager);
   await sendOperatorHome(manager);
   await finishPastJobs();
+  await addToolRentals(manager);
+  await addUpkeep(manager);
   console.log(`Demo data is ready: ${FARMERS} farmers in ${VILLAGES.length} villages.`);
 }
 
@@ -104,6 +107,7 @@ export async function addFleetAndRentals() {
           type,
           code: `${prefix}-${i + 1}`,
           name: names[i % names.length]!,
+          service_every_hours: DRIVEN.includes(type as MachineType) ? 250 : null,
         })),
       ),
     )
@@ -166,6 +170,21 @@ export async function addFleetAndRentals() {
     STRAW_REAPER: ['STRAW_REAPER', 'TRACTOR'],
   };
   const types = await db.selectFrom('rental_types').select(['id', 'code']).execute();
+  const small = [
+    { code: 'SPRAYER', prefix: 'BS', total: 25 },
+    { code: 'WATER_PUMP', prefix: 'WP', total: 10 },
+  ];
+  await db
+    .insertInto('tools')
+    .values(
+      small.flatMap(({ code, prefix, total }) =>
+        Array.from({ length: total }, (_, i) => ({
+          tag: `${prefix}-${String(i + 1).padStart(2, '0')}`,
+          rental_type_id: types.find((type) => type.code === code)!.id,
+        })),
+      ),
+    )
+    .execute();
   await db
     .insertInto('rental_type_machines')
     .values(
@@ -202,15 +221,18 @@ async function addFarmers() {
     .select(['v.id', 'd.acres_per_bigha'])
     .orderBy('v.id')
     .execute();
+  const pin_hash = await hashPassword(config.seedPin);
   const people = Array.from({ length: FARMERS }, (_, i) => {
     // The first farmer is Ramesh Patidar of Sanwer, whom the demo follows.
     const [first, last] =
       i === 0 ? [FIRST_NAMES[0]!, LAST_NAMES[0]!] : [pick(FIRST_NAMES), pick(LAST_NAMES)];
     // Now and then a family shares the previous farmer's phone.
-    const number = 7000200001 + (i % 60 === 59 ? i - 1 : i);
+    const shared = i % 60 === 59;
     return {
       name: `${first} ${last}`,
-      phone: String(number),
+      phone: String(7000200001 + (shared ? i - 1 : i)),
+      // Two people on one phone cannot have the same PIN.
+      pin_hash: shared ? null : pin_hash,
       village_id: villages[i % villages.length]!.id,
     };
   });
@@ -297,57 +319,57 @@ async function addGroups() {
   }
 }
 
-/** Bookings of the last five days, made through the same rules the app uses. */
+/** Bookings of the last five days, made through the same rules the app uses, at the time of the call. */
 async function addBookings(manager: CurrentUser) {
-  const rentals = await db.selectFrom('rental_types').select(['id', 'code', 'unit']).execute();
+  const rentals = await db.selectFrom('rental_types').select(['id', 'code']).execute();
   const farmers = await db
     .selectFrom('farmers as f')
     .innerJoin('fields as x', 'x.farmer_id', 'f.id')
     .select(['f.id', 'f.phone', 'x.id as field_id'])
     .where('f.group_id', 'is', null)
     .where('f.id', '>', 1)
+    .where('f.id', '<=', 250)
     .orderBy('x.id')
     .execute();
-  const plan: {
-    code: string;
-    total: number;
-    crop: Crop | null;
-    from: [number, number];
-    days: number;
-  }[] = [
-    { code: 'SEED_DRILL', total: 18, crop: 'WHEAT', from: [0, 3], days: 3 },
-    { code: 'ROTAVATOR', total: 14, crop: 'WHEAT', from: [0, 4], days: 3 },
-    { code: 'HARVESTER', total: 9, crop: 'WHEAT', from: [76, 90], days: 5 },
-    { code: 'SPRAYER', total: 4, crop: null, from: [1, 3], days: 1 },
-    { code: 'WATER_PUMP', total: 3, crop: null, from: [0, 2], days: 4 },
+  const lines: { code: string; total: number; crop: Crop; from: [number, number] }[] = [
+    { code: 'SEED_DRILL', total: 18, crop: 'WHEAT', from: [0, 3] },
+    { code: 'ROTAVATOR', total: 14, crop: 'WHEAT', from: [0, 4] },
+    // Maize is cut in December, wheat only in March.
+    { code: 'HARVESTER', total: 9, crop: 'OTHER', from: [0, 2] },
+    { code: 'HARVESTER', total: 5, crop: 'WHEAT', from: [76, 90] },
   ];
-  const orders = plan
+  const orders = lines
     .flatMap((line) => Array.from({ length: line.total }, () => ({ ...line, askedAt: callTime() })))
     .sort((a, b) => a.askedAt.getTime() - b.askedAt.getTime());
-  const earlyToday = atHour(dayFromNow(0), 4);
   for (const [i, order] of orders.entries()) {
-    if (i === PLANNED_ALREADY) await planAsOf(manager, { kind: 'QUEUE' }, earlyToday);
-    const rental = rentals.find((type) => type.code === order.code)!;
-    const farmer = farmers[(i * 37) % farmers.length]!;
-    const from = between(...order.from);
+    const farmer = farmers[i * 4]!;
+    const day = dayFromNow(between(...order.from));
     const request = await db
       .insertInto('requests')
       .values({
-        source: pick<Source>(['CALL', 'CALL', 'MISSED_CALL', 'VOICE_NOTE', 'WALK_IN']),
+        source: pick<Source>([
+          'CALL',
+          'CALL',
+          'MISSED_CALL',
+          'VOICE_NOTE',
+          'WALK_IN',
+          'FARMER_PAGE',
+        ]),
         phone: farmer.phone,
         received_at: order.askedAt,
       })
       .returning('id')
       .executeTakeFirstOrThrow();
-    await createBookings(manager, {
-      requestId: request.id,
-      source: 'CALL',
-      rentalTypeId: rental.id,
-      crop: order.crop,
-      wantedFrom: dayFromNow(from),
-      wantedTo: dayFromNow(from + order.days),
-      families: [{ farmerId: farmer.id, fieldId: rental.unit === 'DAY' ? null : farmer.field_id }],
-    });
+    await asIfAt(order.askedAt, () =>
+      createBookings(manager, {
+        requestId: request.id,
+        source: 'CALL',
+        rentalTypeId: rentals.find((type) => type.code === order.code)!.id,
+        crop: order.crop,
+        day,
+        families: [{ farmerId: farmer.id, fieldId: farmer.field_id }],
+      }),
+    );
   }
   // Show these as handled shortly after each call, not all at this moment.
   await sql`UPDATE requests SET handled_at = received_at + interval '20 minutes' WHERE status = 'BOOKED'`.execute(
@@ -358,14 +380,14 @@ async function addBookings(manager: CurrentUser) {
     FROM bookings b WHERE b.id = m.booking_id`.execute(db);
 }
 
-/** One operator has gone home to sow his own field. */
+/** One operator has gone home to sow his own field, so his jobs moved this morning. */
 async function sendOperatorHome(manager: CurrentUser) {
   const operator = await db
     .selectFrom('users')
     .select('id')
     .where('name', '=', 'Lokesh Panwar')
     .executeTakeFirstOrThrow();
-  await planAsOf(
+  await closeAndMove(
     manager,
     { kind: 'LEAVE', operatorId: operator.id, from: dayFromNow(0), to: dayFromNow(2) },
     atHour(dayFromNow(0), 4),
@@ -385,7 +407,6 @@ async function addOpenRequests(manager: CurrentUser) {
     .where('group_id', 'is', null)
     .where('id', '>', 1)
     .orderBy('id')
-    .limit(900)
     .execute();
   const known = (i: number) => farmers[(i * 71) % farmers.length]!.phone;
   await db

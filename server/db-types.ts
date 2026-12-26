@@ -39,6 +39,7 @@ export interface Bookings {
   crop: string | null;
   farmer_id: number;
   field_id: number | null;
+  follow_up_of: number | null;
   id: Generated<number>;
   rate_paise: number;
   rental_type_id: number;
@@ -48,6 +49,19 @@ export interface Bookings {
   unit: string;
   wanted_from: string;
   wanted_to: string;
+}
+
+export interface Breakdowns {
+  fixed_at: Timestamp | null;
+  fixed_by: number | null;
+  id: Generated<number>;
+  job_id: number | null;
+  machine_id: number;
+  problem: string;
+  ready_on: string;
+  repair_shop_paise: Generated<number>;
+  reported_at: Generated<Timestamp>;
+  reported_by: number;
 }
 
 export interface CalendarBlocks {
@@ -89,6 +103,7 @@ export interface Farmers {
   id: Generated<number>;
   name: string;
   phone: string;
+  pin_hash: string | null;
   village_id: number;
 }
 
@@ -155,9 +170,11 @@ export interface KhataEntries {
   bill_id: number;
   created_at: Generated<Timestamp>;
   id: Generated<number>;
-  job_id: number;
+  job_id: number | null;
+  kind: string;
   quantity: Numeric;
   rate_paise: number;
+  tool_rental_id: number | null;
   unit: string;
 }
 
@@ -174,6 +191,7 @@ export interface Machines {
   code: string;
   id: Generated<number>;
   name: string;
+  service_every_hours: number | null;
   type: string;
 }
 
@@ -225,10 +243,69 @@ export interface Requests {
   times_called: Generated<number>;
 }
 
+export interface ServiceRecords {
+  done_at: Generated<Timestamp>;
+  done_by: number | null;
+  id: Generated<number>;
+  labour_paise: Generated<number>;
+  machine_id: number;
+  meter_reading: Numeric;
+  note: string | null;
+}
+
 export interface Sessions {
   expires_at: Timestamp;
+  farmer_id: number | null;
   token_hash: string;
-  user_id: number;
+  user_id: number | null;
+}
+
+export interface SpareParts {
+  id: Generated<number>;
+  machine_type: string;
+  min_stock: number;
+  name: string;
+  price_paise: number;
+}
+
+export interface StockMoves {
+  at: Generated<Timestamp>;
+  breakdown_id: number | null;
+  id: Generated<number>;
+  moved_by: number | null;
+  part_id: number;
+  price_paise: number;
+  quantity: number;
+  reason: string;
+  service_record_id: number | null;
+}
+
+export interface ToolRentals {
+  booking_id: number;
+  damage_note: string | null;
+  damage_paise: Generated<number>;
+  damage_photo_id: number | null;
+  deposit_paise: number;
+  deposit_used_paise: Generated<number | null>;
+  due_on: string;
+  farmer_id: number;
+  given_by: number | null;
+  id: Generated<number>;
+  in_condition: string | null;
+  out_at: Generated<Timestamp>;
+  out_condition: string;
+  refund_paise: Generated<number | null>;
+  reminded_at: Timestamp | null;
+  returned_at: Timestamp | null;
+  taken_by: number | null;
+  tool_id: number;
+}
+
+export interface Tools {
+  condition: Generated<string>;
+  id: Generated<number>;
+  rental_type_id: number;
+  tag: string;
 }
 
 export interface Users {
@@ -253,6 +330,7 @@ export interface DB {
   activity_log: ActivityLog;
   bills: Bills;
   bookings: Bookings;
+  breakdowns: Breakdowns;
   calendar_blocks: CalendarBlocks;
   diesel_fills: DieselFills;
   districts: Districts;
@@ -271,7 +349,12 @@ export interface DB {
   rental_type_machines: RentalTypeMachines;
   rental_types: RentalTypes;
   requests: Requests;
+  service_records: ServiceRecords;
   sessions: Sessions;
+  spare_parts: SpareParts;
+  stock_moves: StockMoves;
+  tool_rentals: ToolRentals;
+  tools: Tools;
   users: Users;
   villages: Villages;
 }

@@ -6,7 +6,8 @@ const PAGE = 30;
 
 interface NewMessage {
   toPhone: string;
-  kind: 'BOOKED';
+  kind:
+    'BOOKED' | 'MOVED' | 'CALLED_OFF' | 'REST_BOOKED' | 'STRAW_BOOKED' | 'TOOL_LATE' | 'BREAKDOWN';
   body: string;
   farmerId?: number;
   requestId?: number;
@@ -14,8 +15,9 @@ interface NewMessage {
 }
 
 /** Saves messages inside the caller's transaction, so nothing is booked without its message. */
-export const saveMessages = (tx: Db, messages: NewMessage[]) =>
-  tx
+export async function saveMessages(tx: Db, messages: NewMessage[]) {
+  if (!messages.length) return;
+  await tx
     .insertInto('messages')
     .values(
       messages.map((message) => ({
@@ -28,6 +30,7 @@ export const saveMessages = (tx: Db, messages: NewMessage[]) =>
       })),
     )
     .execute();
+}
 
 /** Sends everything still waiting. Safe to call twice at once: each message is picked up once. */
 export async function sendWaitingMessages() {

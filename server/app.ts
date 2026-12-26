@@ -23,7 +23,7 @@ export function createApp() {
   app.use('/api', sameSiteOnly, express.json({ limit: '200kb' }), api);
   if (existsSync(screens)) {
     app.use(express.static(screens));
-    app.get('/{*page}', (_req, res) => res.sendFile(path.join(screens, 'index.html')));
+    app.get('/{*page}', (_req, res) => res.sendFile('index.html', { root: screens }));
   }
   app.use(errorHandler);
   return app;

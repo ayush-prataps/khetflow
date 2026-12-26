@@ -45,7 +45,7 @@ describe('fields', () => {
       .where('action', '=', 'Changed field')
       .executeTakeFirst();
     expect(log).toMatchObject({ user_id: 2, note: '3.31 acres to 3 acres' });
-    expect((await manager('GET', '/bookings')).body.rows[0].acres).toBe(3.31);
+    expect((await manager('GET', `/farmers/${ramesh.farmerId}`)).body.bookings[0].acres).toBe(3.31);
   });
   test('the owner sets the bigha of a district. Saved fields keep their acres', async () => {
     const owner = await logInAs('OWNER');
@@ -153,7 +153,9 @@ describe('farmer groups', () => {
     expect((await owner('DELETE', `/groups/${id}`)).status).toBe(200);
     expect(await groups()).toEqual([]);
     expect((await manager('GET', `/farmers/${family.farmerId}`)).body.group).toBeNull();
-    expect((await manager('GET', '/bookings')).body.rows[0].rate_paise).toBe(85_000);
+    expect(await db.selectFrom('bookings').select('rate_paise').execute()).toEqual([
+      { rate_paise: 85_000 },
+    ]);
     expect((await owner('DELETE', `/groups/${id}`)).status).toBe(404);
   });
 });

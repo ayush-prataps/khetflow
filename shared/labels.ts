@@ -4,7 +4,9 @@ export const ROLES = {
   MANAGER: 'Manager',
   OPERATOR: 'Operator',
   MECHANIC: 'Mechanic',
+  FARMER: 'Farmer',
 };
+/** The five kinds of people who log in. Each one lands on their own screen. */
 export type Role = keyof typeof ROLES;
 
 export const SOURCES = {
@@ -12,6 +14,7 @@ export const SOURCES = {
   MISSED_CALL: 'Missed call',
   VOICE_NOTE: 'Voice note',
   WALK_IN: 'Came to office',
+  FARMER_PAGE: 'Farmer page',
 };
 export type Source = keyof typeof SOURCES;
 
@@ -23,23 +26,15 @@ export const RENTAL_UNITS = { HOUR: 'hour', ACRE: 'acre', DAY: 'day' };
 export type RentalUnit = keyof typeof RENTAL_UNITS;
 
 export const BOOKING_STATUS = {
-  WAITING: 'Needs a time',
-  SCHEDULED: 'Has a time',
+  WAITING: 'To collect',
+  SCHEDULED: 'Booked',
   DONE: 'Done',
   CANCELLED: 'Cancelled',
 };
 export type BookingStatus = keyof typeof BOOKING_STATUS;
-/** Bookings split by what they need next. The first list is the one with work to do. */
-export const BOOKING_LISTS = {
-  NEEDS_TIME: 'Needs a time',
-  LATER: 'For later',
-  HAS_TIME: 'Has a time',
-  DONE: 'Done',
-};
-export type BookingListName = keyof typeof BOOKING_LISTS;
-/** Tools are collected from the office for whole days, so they never need a time. */
+/** A machine comes to the field at a time. A tool waits at the office, then goes home with the farmer. */
 export const bookingStatus = (status: BookingStatus, unit: string) =>
-  status === 'WAITING' && unit === 'DAY' ? 'Booked' : BOOKING_STATUS[status];
+  status === 'SCHEDULED' && unit === 'DAY' ? 'With the farmer' : BOOKING_STATUS[status];
 
 export const JOB_STATUS = {
   PLANNED: 'Not started',
@@ -65,3 +60,33 @@ export const MACHINE_TYPES = {
 export type MachineType = keyof typeof MACHINE_TYPES;
 /** An operator drives these. A tractor pulls the others. */
 export const DRIVEN: MachineType[] = ['TRACTOR', 'HARVESTER'];
+/** One of a kind, for a form. */
+export const MACHINE_KINDS: Record<MachineType, string> = {
+  TRACTOR: 'Tractor',
+  SEED_DRILL: 'Seed drill',
+  HARVESTER: 'Harvester',
+  STRAW_REAPER: 'Straw reaper',
+};
+
+export const CONDITIONS = { GOOD: 'Good', WORN: 'Worn', DAMAGED: 'Damaged' };
+export type Condition = keyof typeof CONDITIONS;
+
+/** What the operator taps when a machine stops. */
+export const PROBLEMS = {
+  ENGINE: 'Engine',
+  BELT: 'Belt',
+  TYRE: 'Tyre',
+  HYDRAULICS: 'Hydraulics',
+  OTHER: 'Something else',
+};
+export type Problem = keyof typeof PROBLEMS;
+
+/** Hindi names of what we hire out, for messages and the farmer's page. */
+export const MACHINES_HI: Record<string, string> = {
+  ROTAVATOR: 'ट्रैक्टर + रोटावेटर',
+  SEED_DRILL: 'सीड ड्रिल',
+  HARVESTER: 'कंबाइन हार्वेस्टर',
+  STRAW_REAPER: 'स्ट्रॉ रीपर',
+  SPRAYER: 'बैटरी स्प्रेयर',
+  WATER_PUMP: 'पानी का पंप',
+};

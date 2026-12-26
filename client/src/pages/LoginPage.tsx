@@ -37,19 +37,20 @@ export function LoginPage() {
           error={errors.phone}
         />
         <PasswordBox
-          label="Password"
+          label="Password or PIN"
           autoComplete="current-password"
           value={values.password}
           onChange={(event) => set('password', event.target.value)}
           error={errors.password}
+          hint="Farmers use their 4-digit PIN"
         />
         <ErrorNote error={logIn.error} />
         <Button type="submit" busy={logIn.isPending} className="w-full">
           Log in
         </Button>
         <p className="text-center">
-          <Link to="/queue" className="text-leaf font-medium">
-            See the booking order
+          <Link to="/free" className="text-leaf font-medium">
+            See what is free
           </Link>
         </p>
       </form>

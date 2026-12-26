@@ -1,12 +1,13 @@
 import { time } from '@shared/format.ts';
-import { atHour, DAY_ENDS, DAY_STARTS, freeTimes } from '@shared/plan.ts';
-import type { PlanBlock } from '../lib/types.ts';
+import { atHour, DAY_ENDS, DAY_STARTS } from '@shared/days.ts';
+import type { CalendarBlock } from '../lib/types.ts';
 
 const HOURS = DAY_ENDS - DAY_STARTS;
 const MARKS = [6, 9, 12, 15, 18];
 const DRIVE =
   'bg-[repeating-linear-gradient(135deg,var(--color-mustard)_0_2px,var(--color-mustard-light)_2px_6px)]';
-const AWAY = { LEAVE: 'Away', RAIN: 'Rain' } as Record<string, string>;
+const NEW = 'bg-mustard-light text-ink ring-2 ring-mustard ring-inset';
+export const LOST: Record<string, string> = { LEAVE: 'Away', RAIN: 'Rain', REPAIR: 'In repair' };
 
 /** Where a moment sits on the bar, from 0 at the start of work to 100 at the end. */
 const place = (day: string, at: string | number | Date) =>
@@ -21,8 +22,9 @@ export const TrackLegend = () => (
     {[
       ['bg-leaf-light', 'Free'],
       ['bg-leaf', 'Job'],
+      [NEW, 'Just booked'],
       [DRIVE, 'Driving there'],
-      ['bg-line', 'Away or rain'],
+      ['bg-line', 'Rain or repair'],
     ].map(([look, label]) => (
       <li key={label} className="flex items-center gap-2">
         <span className={`h-3 w-5 rounded-sm ${look}`} aria-hidden /> {label}
@@ -45,25 +47,33 @@ export const HourMarks = () => (
   </div>
 );
 
-/** One working day of a machine or operator as a bar: free, driving, on a job or away. */
+/** One working day of a machine as a bar: free, driving, on a job, or standing still. */
 export function DayTrack(props: {
   day: string;
   now: number;
-  blocks: PlanBlock[];
-  onOpen: (block: PlanBlock) => void;
-  /** A second line for each job, which makes the bar taller. */
-  detail?: (block: PlanBlock) => string;
+  blocks: CalendarBlock[];
+  onOpen: (block: CalendarBlock) => void;
+  isNew: (block: CalendarBlock) => boolean;
+  /** The second line of each job. */
+  detail: (block: CalendarBlock) => string;
 }) {
-  const { day, blocks, onOpen, detail } = props;
+  const { day, blocks, onOpen, isNew, detail } = props;
   const now = place(day, props.now);
   return (
-    <div className={`bg-leaf-light relative overflow-hidden rounded ${detail ? 'h-12' : 'h-9'}`}>
+    <div className="bg-leaf-light relative h-12 overflow-hidden rounded">
       {blocks.map((block) => {
         const from = place(day, block.from);
         const to = place(day, block.to);
         const leaves = place(day, +new Date(block.from) - block.driveMinutes * 60_000);
-        const label = AWAY[block.reason] ?? block.village ?? '';
-        const more = block.reason === 'JOB' && detail?.(block);
+        const isJob = block.reason === 'JOB';
+        const look = `absolute inset-y-0 border-r border-white px-1.5 py-1 text-left text-sm leading-tight ${!isJob ? 'bg-line' : isNew(block) ? `${NEW} -outline-offset-2` : 'bg-leaf hover:bg-leaf-dark text-white -outline-offset-2'}`;
+        if (!isJob)
+          return (
+            <div key={block.id} className={look} style={span(from, to)}>
+              {LOST[block.reason]}
+            </div>
+          );
+        const more = detail(block);
         return (
           <div key={block.id}>
             {leaves < from && (
@@ -72,14 +82,12 @@ export function DayTrack(props: {
             <button
               type="button"
               onClick={() => onOpen(block)}
-              title={`${label}, ${more ? `${more}, ` : ''}${time(block.from)} to ${time(block.to)}`}
-              className={`absolute inset-y-0 border-r border-white px-1.5 text-left text-sm leading-tight -outline-offset-2 ${
-                block.reason === 'JOB' ? 'bg-leaf hover:bg-leaf-dark text-white' : 'bg-line'
-              }`}
+              title={`${block.village}, ${more}, ${time(block.from)} to ${time(block.to)}`}
+              className={look}
               style={span(from, to)}
             >
-              <span className="block truncate">{label}</span>
-              {more && <span className="block truncate">{more}</span>}
+              <span className="block truncate">{block.village}</span>
+              <span className="block truncate">{more}</span>
             </button>
           </div>
         );
@@ -93,29 +101,4 @@ export function DayTrack(props: {
       )}
     </div>
   );
-}
-
-/** The part of the working day still ahead: all of it, or what is left if it is today. */
-export function workLeft(day: string, now: number) {
-  const from = new Date(Math.max(+atHour(day, DAY_STARTS), now));
-  const to = atHour(day, DAY_ENDS);
-  return { from, to, over: from >= to };
-}
-
-/** Says in words when a machine or operator is free, for the rest of the day if it is today. */
-export function whenFree(day: string, now: number, blocks: PlanBlock[]) {
-  const opens = atHour(day, DAY_STARTS);
-  const { from, to: closes, over } = workLeft(day, now);
-  if (over) return { text: 'Day is over', whole: false };
-  const free = freeTimes(blocks, from, closes);
-  if (!free.length) {
-    const away = blocks.find((block) => block.reason in AWAY);
-    return { text: away ? AWAY[away.reason]! : 'Busy', whole: false };
-  }
-  if (+free[0]!.from === +from && +free[0]!.to === +closes)
-    return { text: from > opens ? 'Free now' : 'Free all day', whole: true };
-  const text = free.map((gap) =>
-    +gap.to === +closes ? `from ${time(gap.from)}` : `${time(gap.from)} to ${time(gap.to)}`,
-  );
-  return { text: `Free ${text.join(', ')}`, whole: false };
 }

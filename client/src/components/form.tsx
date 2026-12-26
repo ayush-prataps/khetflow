@@ -86,7 +86,7 @@ export function PasswordBox(props: ComponentProps<'input'> & Shared) {
           checked={visible}
           onChange={(event) => setVisible(event.target.checked)}
         />
-        Show password
+        Show what I type
       </label>
     </div>
   );

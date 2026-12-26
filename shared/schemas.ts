@@ -34,7 +34,7 @@ const source = z.enum(
 
 export const loginInput = z.object({
   phone,
-  password: z.string().min(1, 'Enter your password').max(200),
+  password: z.string().min(1, 'Enter your password or PIN').max(200),
 });
 
 const PASSWORD_RULE = 'Use at least 8 letters or numbers';
@@ -91,75 +91,76 @@ export const newFarmerInput = farmerInput.extend({
   sharedPhone: z.boolean().default(false),
 });
 
-const bookingBasics = z.object({
+const crop = z.enum(['WHEAT', 'SOYBEAN', 'OTHER'], 'Choose the crop').nullish();
+/** The time on screen, sent back exactly as it was shown. */
+const chosenStart = z.iso.datetime({ error: 'Choose a day' }).nullish();
+/** A machine needs a field and a time. A tool needs the day it is collected and the day it comes back. */
+const wish = z.object({
+  rentalTypeId: id('Choose what they need'),
+  fieldId: z.coerce.number().int().positive().nullish(),
+  crop,
+  day: date('Choose the day'),
+  until: z.iso.date('Choose the day it comes back').nullish(),
+  start: chosenStart,
+});
+const backAfter = (value: { day: string; until?: string | null }) =>
+  !value.until || value.until > value.day;
+const backError = { path: ['until'], message: 'It comes back at least one day later' };
+
+export const bookingInput = wish
+  .extend({
+    requestId: z.coerce.number().int().positive().nullish(),
+    source: source.default('CALL'),
+    farmerId: id('Choose the farmer'),
+  })
+  .refine(backAfter, backError);
+/** The farmer books alone. Who they are comes from their login, never from the form. */
+export const ownBookingInput = wish.refine(backAfter, backError);
+
+export const groupBookingInput = z.object({
   requestId: z.coerce.number().int().positive().nullish(),
   source: source.default('CALL'),
   rentalTypeId: id('Choose what they need'),
-  crop: z.enum(['WHEAT', 'SOYBEAN', 'OTHER'], 'Choose the crop').nullish(),
-  wantedFrom: date('Choose the first day'),
-  wantedTo: date('Choose the last day'),
+  crop,
+  day: date('Choose the first day'),
+  callerPhone: phone,
+  families: z
+    .array(z.object({ farmerId: id('Choose the farmer'), fieldId: id('Choose the field') }))
+    .min(1, 'Choose at least one family')
+    .max(60, 'Book at most 60 families at a time'),
 });
-const datesInOrder = <T extends { wantedFrom: string; wantedTo: string }>(value: T) =>
-  value.wantedTo >= value.wantedFrom;
-const datesError = { path: ['wantedTo'], message: 'The last day cannot be before the first' };
 
-export const bookingInput = bookingBasics
-  .extend({
-    farmerId: id('Choose the farmer'),
-    fieldId: z.coerce.number().int().positive().nullish(),
+export const timesQuery = z.object({
+  rentalTypeId: id('Choose what they need'),
+  fieldId: id('Choose the field'),
+  from: date('Choose a day'),
+});
+
+export const rainInput = z
+  .object({
+    from: date('Choose the first wet day'),
+    until: date('Choose the day work can start again'),
   })
-  .refine(datesInOrder, datesError);
-
-export const groupBookingInput = bookingBasics
-  .extend({
-    callerPhone: phone,
-    families: z
-      .array(z.object({ farmerId: id('Choose the farmer'), fieldId: id('Choose the field') }))
-      .min(1, 'Choose at least one family')
-      .max(60, 'Book at most 60 families at a time'),
-  })
-  .refine(datesInOrder, datesError);
-
-/** What the manager wants to do to the plan. Shown first, then saved with the version they saw. */
-export const planChange = z
-  .discriminatedUnion('kind', [
-    z.object({ kind: z.literal('QUEUE') }),
-    z.object({
-      kind: z.literal('RAIN'),
-      from: date('Choose the first wet day'),
-      until: date('Choose the day work can start again'),
-    }),
-    z.object({
-      kind: z.literal('LEAVE'),
-      operatorId: id('Choose the operator'),
-      from: date('Choose the first day away'),
-      to: date('Choose the last day away'),
-    }),
-  ])
-  .superRefine((value, context) => {
-    if (value.kind === 'RAIN' && value.until <= value.from)
-      context.addIssue({
-        code: 'custom',
-        path: ['until'],
-        message: 'Choose a day after the first wet day',
-      });
-    if (value.kind === 'LEAVE' && value.to < value.from)
-      context.addIssue({
-        code: 'custom',
-        path: ['to'],
-        message: 'The last day cannot be before the first',
-      });
+  .refine((value) => value.until > value.from, {
+    path: ['until'],
+    message: 'Choose a day after the first wet day',
   });
-export const savePlanInput = z.object({
-  change: planChange,
-  version: z.string().regex(/^\d+-[0-9a-f]{64}$/),
-});
+export const awayInput = z
+  .object({
+    operatorId: id('Choose the operator'),
+    from: date('Choose the first day away'),
+    to: date('Choose the last day away'),
+  })
+  .refine((value) => value.to >= value.from, {
+    path: ['to'],
+    message: 'The last day cannot be before the first',
+  });
 export const dayQuery = z.object({ day: date('Choose a day') });
 export const backInput = z.object({
   operatorId: id('Choose the operator'),
   day: date('Choose a day'),
 });
-export const queueQuery = z.object({ rentalTypeId: z.coerce.number().int().positive().optional() });
+export const freeQuery = z.object({ rentalTypeId: z.coerce.number().int().positive().optional() });
 
 export const groupInput = z
   .object({
@@ -205,6 +206,17 @@ export const bighaInput = z.object({
     ),
 });
 
+/** Money that may be nothing, such as labour done by our own mechanic. */
+const money = z.coerce
+  .number({ error: 'Enter the amount in rupees' })
+  .min(0, 'Enter the amount in rupees')
+  .max(1_000_000, 'Check the amount')
+  .refine(
+    (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
+    'Use at most 2 decimals',
+  )
+  .default(0);
+
 /** A number typed into a box. An empty box is an error, not a zero. */
 const typed = (message: string) =>
   z.preprocess(
@@ -237,7 +249,18 @@ export const dieselInput = z.object({
 });
 
 const MOST_HOURS = 24;
-const work = z.object({ meterStart: reading, meterEnd: reading, acres: size, stuckHours });
+const work = z.object({
+  meterStart: reading,
+  meterEnd: reading,
+  acres: size,
+  stuckHours,
+  /** Acres still to do, when the work had to stop half way. They are booked again by themselves. */
+  leftAcres: z.coerce
+    .number({ error: 'Enter the acres left' })
+    .min(0, 'Enter the acres left')
+    .max(500, 'That is too large for one field')
+    .default(0),
+});
 function checkWork(value: z.output<typeof work>, context: z.RefinementCtx) {
   const wrong = (path: string, message: string) =>
     context.addIssue({ code: 'custom', path: [path], message });
@@ -276,6 +299,79 @@ export const settleInput = z.object({
   note: text('what was agreed', 200),
 });
 
+/** A machine that stopped. The operator picks it and what is wrong, nothing more. */
+export const breakdownInput = z.object({
+  machineId: id('Choose the machine'),
+  problem: z.enum(['ENGINE', 'BELT', 'TYRE', 'HYDRAULICS', 'OTHER'], 'Choose what is wrong'),
+  note: optionalText(200),
+  /** The job it stopped on, if none of that field is done. It moves to another machine. */
+  nothingDone: z.boolean().default(false),
+});
+export const readyInput = z.object({ readyOn: date('Choose the day it is ready') });
+const parts = z
+  .array(
+    z.object({ partId: id('Choose the part'), quantity: z.coerce.number().int().min(1).max(99) }),
+  )
+  .max(20)
+  .default([]);
+export const repairInput = z.object({ parts, shopRupees: money });
+export const serviceInput = z.object({
+  meterReading: reading,
+  parts,
+  labourRupees: money,
+  note: optionalText(200),
+});
+export const partInput = z.object({
+  name: text('the name of the part', 60),
+  machineType: z.enum(['TRACTOR', 'SEED_DRILL', 'HARVESTER', 'STRAW_REAPER'], 'Choose the machine'),
+  minStock: z.coerce.number({ error: 'Enter how many to keep' }).int().min(0).max(999),
+  rupees: rate,
+});
+export const boughtInput = z.object({
+  quantity: typed('Enter how many').refine(
+    (value) => Number.isInteger(value) && value > 0 && value < 1000,
+    'Enter how many',
+  ),
+  rupees: rate,
+});
+export const newMachineInput = z.object({
+  type: z.enum(['TRACTOR', 'SEED_DRILL', 'HARVESTER', 'STRAW_REAPER'], 'Choose the kind'),
+  name: text('the make and model', 60),
+});
+export const changeMachineInput = z.object({ name: text('the make and model', 60) });
+
+/** With a booking, or for someone who simply walked in. */
+export const giveToolInput = z
+  .object({
+    bookingId: z.coerce.number().int().positive().nullish(),
+    farmerId: z.coerce.number().int().positive().nullish(),
+    toolId: id('Choose the tool'),
+    condition: z.enum(['GOOD', 'WORN'], 'Choose its condition'),
+    dueOn: date('Choose the day it comes back'),
+  })
+  .refine((value) => value.bookingId || value.farmerId, {
+    path: ['farmerId'],
+    message: 'Choose the farmer',
+  });
+export const takeBackInput = z
+  .object({
+    condition: z.enum(['GOOD', 'WORN', 'DAMAGED'], 'Choose its condition'),
+    damageRupees: money,
+    damageNote: optionalText(200),
+    damagePhotoId: z.coerce.number().int().positive().nullish(),
+    /** What the farmer was told, so the bill can never say something else. */
+    shownPaise: z.coerce.number().int().min(0),
+  })
+  .superRefine((value, context) => {
+    const need = (path: string, message: string) =>
+      context.addIssue({ code: 'custom', path: [path], message });
+    if (value.condition !== 'DAMAGED') {
+      if (value.damageRupees) need('damageRupees', 'Only a damaged tool has a repair cost');
+      return;
+    }
+    if (!value.damageNote) need('damageNote', 'Enter what is damaged');
+  });
+
 const page = z.coerce.number().int().positive().default(1);
 export const farmerListQuery = z.object({
   search: z.string().trim().max(80).default(''),
@@ -284,11 +380,6 @@ export const farmerListQuery = z.object({
 });
 export const requestListQuery = z.object({
   status: z.enum(['NEW', 'BOOKED', 'CLOSED']).default('NEW'),
-  page,
-});
-export const bookingListQuery = z.object({
-  list: z.enum(['NEEDS_TIME', 'LATER', 'HAS_TIME', 'DONE']).default('NEEDS_TIME'),
-  rentalTypeId: z.coerce.number().int().positive().optional(),
   page,
 });
 export const familiesQuery = z

@@ -1,14 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Check, CirclePause, Fuel, Phone } from 'lucide-react';
+import { Check, CirclePause, Fuel, Phone, Wrench } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { acres, day, hours, litres, phoneNumber, rupees, time, weekday } from '@shared/format.ts';
 import { chargeFor, meterProblem } from '@shared/job.ts';
-import { dayOf } from '@shared/plan.ts';
+import { dayOf } from '@shared/days.ts';
+import { PROBLEMS, type Problem } from '@shared/labels.ts';
 import { dieselInput, startInput } from '@shared/schemas.ts';
 import { FarmerCheck } from '../components/FarmerCheck.tsx';
 import { FinishWork, type Work } from '../components/FinishWork.tsx';
-import { Dialog, TextBox } from '../components/form.tsx';
+import { Choices, Dialog, TextBox } from '../components/form.tsx';
 import { BackLink, BIG, Button, ButtonLink, ErrorNote, Facts } from '../components/ui.tsx';
 import type { ApiError } from '../lib/api.ts';
 import { dayFromToday, useForm } from '../lib/hooks.ts';
@@ -29,6 +30,10 @@ export function JobSheetPage({ job, user }: Props) {
   const [work, setWork] = useState<Work | null>(null);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const step = job.status === 'STARTED' ? address.get('step') : null;
+  // The farmer must see the page from its top, not where the operator had scrolled to.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
   if (step === 'farmer' && work && photo)
     return (
       <FarmerCheck
@@ -51,7 +56,8 @@ export function JobSheetPage({ job, user }: Props) {
 }
 
 function Sheet({ job, user }: Props) {
-  const [diesel, setDiesel] = useState(false);
+  const [open, setOpen] = useState<'diesel' | 'broken' | null>(null);
+  const working = job.status === 'PLANNED' || job.status === 'STARTED';
   const problem = job.steps.find((step) => step.problem)?.problem;
   const waitingDiesel = job.steps.filter(
     (step) => step.kind === 'DIESEL' && !job.diesel.some((fill) => fill.entry_id === step.key),
@@ -93,6 +99,12 @@ function Sheet({ job, user }: Props) {
           ['Started', job.started_at && `${time(job.started_at)}, hour meter ${job.meter_start}`],
         ]}
       />
+      {working && job.broken && (
+        <p className="bg-mustard-light text-mustard mt-4 rounded-lg px-4 py-3 font-medium">
+          {job.broken}. The mechanic knows.
+          {job.status === 'STARTED' && ' Finish the work to bill what is done.'}
+        </p>
+      )}
       <div className="mt-6 space-y-3">
         {problem ? (
           <Refused job={job} problem={problem} />
@@ -105,9 +117,14 @@ function Sheet({ job, user }: Props) {
         ) : (
           <Finished job={job} />
         )}
-        <Button look="plain" className={BIG} onClick={() => setDiesel(true)}>
+        <Button look="plain" className={BIG} onClick={() => setOpen('diesel')}>
           <Fuel className="size-5" aria-hidden /> Add diesel
         </Button>
+        {working && !job.broken && !problem && (
+          <Button look="plain" className={BIG} onClick={() => setOpen('broken')}>
+            <Wrench className="size-5" aria-hidden /> Machine broke down
+          </Button>
+        )}
       </div>
       {fills.length > 0 && (
         <section className="mt-6">
@@ -122,7 +139,8 @@ function Sheet({ job, user }: Props) {
           </ul>
         </section>
       )}
-      {diesel && <DieselDialog job={job} user={user} onClose={() => setDiesel(false)} />}
+      {open === 'diesel' && <DieselDialog job={job} user={user} onClose={() => setOpen(null)} />}
+      {open === 'broken' && <BrokenDialog job={job} user={user} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -240,6 +258,64 @@ function DieselDialog({ job, user, onClose }: Props & { onClose: () => void }) {
           Save diesel
         </Button>
       </form>
+    </Dialog>
+  );
+}
+
+/** Three taps: which machine, what is wrong, and whether any of the field is done. */
+function BrokenDialog({ job, user, onClose }: Props & { onClose: () => void }) {
+  const navigate = useNavigate();
+  const started = job.status === 'STARTED';
+  const [machine, setMachine] = useState(String(job.machines[0]?.id));
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [done, setDone] = useState<'SOME' | 'NOTHING' | null>(started ? null : 'NOTHING');
+  const save = useMutation<void, ApiError>({
+    mutationFn: () =>
+      saveStep(user.id, job.id, {
+        kind: 'BREAKDOWN',
+        machineId: Number(machine),
+        wrong: problem!,
+        nothingDone: done === 'NOTHING',
+      }),
+    onSuccess: () => {
+      onClose();
+      void navigate(done === 'SOME' ? '?step=finish' : '/');
+    },
+  });
+  return (
+    <Dialog title="Machine broke down" onClose={onClose}>
+      <div className="space-y-5">
+        {job.machines.length > 1 && (
+          <Choices
+            label="Which one?"
+            value={machine}
+            options={Object.fromEntries(job.machines.map((one) => [one.id, one.code]))}
+            onChange={setMachine}
+          />
+        )}
+        <Choices label="What is wrong?" value={problem} options={PROBLEMS} onChange={setProblem} />
+        {started && (
+          <Choices
+            label="Is any of this field done?"
+            value={done}
+            options={{ SOME: 'Yes, some', NOTHING: 'No, nothing' }}
+            onChange={setDone}
+          />
+        )}
+        <p className="text-soft">
+          The mechanic and the office see it at once. The farmers after this one get a message with
+          their new time.
+        </p>
+        <ErrorNote error={save.error} />
+        <Button
+          className={BIG}
+          busy={save.isPending}
+          disabled={!problem || !done}
+          onClick={() => save.mutate()}
+        >
+          Tell the mechanic
+        </Button>
+      </div>
     </Dialog>
   );
 }

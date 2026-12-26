@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import { DRIVEN, type MachineType } from '@shared/labels.ts';
-import { addDays, atHour } from '@shared/plan.ts';
+import { addDays, atHour } from '@shared/days.ts';
 import { today } from '../clock.ts';
 import { db } from '../db.ts';
 

@@ -56,3 +56,22 @@ export function timeAgo(value: string | Date, now = new Date()) {
 
 export const count = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
+
+/** "मंगलवार, 29 दिसंबर" */
+export const dayHi = (value: string | Date) =>
+  new Date(value).toLocaleDateString('hi-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: INDIA,
+  });
+/** "सुबह 8:30 बजे", the way people say it. */
+export function timeHi(value: string | Date) {
+  const [hour, minute] = new Date(value)
+    .toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: INDIA })
+    .split(':')
+    .map(Number) as [number, number];
+  const part = hour < 12 ? 'सुबह' : hour < 16 ? 'दोपहर' : 'शाम';
+  const clock = `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''}`;
+  return `${part} ${clock} बजे`;
+}

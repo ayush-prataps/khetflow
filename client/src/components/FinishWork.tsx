@@ -11,6 +11,10 @@ import { shrinkPhoto } from '../lib/photo.ts';
 import { Choices, TextBox } from './form.tsx';
 import { BackLink, BIG, Button, ErrorNote } from './ui.tsx';
 
+const WHOLE = { YES: 'Yes, all of it', NO: 'No, some is left' };
+/** Farmers say sizes roughly, so a small difference is not worth a question. */
+const WORTH_ASKING = 0.25;
+
 export type Work = z.output<typeof workInput>;
 
 /** What the operator reads off the meter and the field when the work is over. */
@@ -27,9 +31,15 @@ export function FinishWork(props: {
     meterEnd: '',
     acres: '',
     stuck: '0' as StuckMinutes,
+    /** Whether the whole field is finished. After a breakdown it usually is not. */
+    whole: (job.broken ? 'NO' : null) as keyof typeof WHOLE | null,
+    leftAcres: '',
     ...readDraft(draft),
   }));
   const { values, set, errors, setErrors, check } = useForm(initial);
+  const missing = Math.round((job.booked_acres! - Number(values.acres)) * 100) / 100;
+  const askLeft = !!job.broken || (Number(values.acres) > 0 && missing >= WORTH_ASKING);
+  const someLeft = askLeft && values.whole === 'NO';
   // An iPhone may reload the page while its camera is open, so what was typed is kept.
   useEffect(() => localStorage.setItem(draft, JSON.stringify(values)), [draft, values]);
   const [noPhoto, setNoPhoto] = useState(false);
@@ -42,14 +52,19 @@ export function FinishWork(props: {
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const work = check(workInput, { ...values, stuckHours: Number(values.stuck) / 60 });
+    const work = check(workInput, {
+      ...values,
+      stuckHours: Number(values.stuck) / 60,
+      leftAcres: someLeft ? values.leftAcres || Math.max(0, missing) : 0,
+    });
     setNoPhoto(!photo);
     if (!work) return;
+    if (askLeft && !values.whole) return setErrors({ whole: 'Choose one' });
     const problem = meterProblem(work.meterStart, job.last_reading);
     if (problem) setErrors({ meterStart: problem });
     else if (photo) props.onReady(work);
   };
-  const box = (key: 'meterStart' | 'meterEnd' | 'acres') => ({
+  const box = (key: 'meterStart' | 'meterEnd' | 'acres' | 'leftAcres') => ({
     inputMode: 'decimal' as const,
     autoComplete: 'off',
     value: values[key],
@@ -71,6 +86,23 @@ export function FinishWork(props: {
           error={errors.acres}
           hint={`Farmer said ${job.said ? `${job.said}, which is ` : ''}${acres(job.booked_acres!)}`}
         />
+        {askLeft && (
+          <Choices
+            label="Is the whole field finished?"
+            value={values.whole}
+            options={WHOLE}
+            onChange={(whole) => set('whole', whole)}
+            error={errors.whole}
+          />
+        )}
+        {someLeft && (
+          <TextBox
+            label="Acres left to do"
+            placeholder={missing > 0 ? String(missing) : ''}
+            {...box('leftAcres')}
+            hint="Booked again by itself. The farmer does not need to call"
+          />
+        )}
         <Choices
           label="Was the machine stuck?"
           hint="Count only the time the engine was running"

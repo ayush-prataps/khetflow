@@ -1,58 +1,45 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
-import { acres, phoneNumber, timeAgo } from '@shared/format.ts';
-import { SOURCES, type Source } from '@shared/labels.ts';
+import { acres, day, phoneNumber, time, timeAgo, weekday } from '@shared/format.ts';
+import { usualCrop } from '@shared/job.ts';
+import { CROPS, SOURCES, type Source } from '@shared/labels.ts';
 import { bookingInput } from '@shared/schemas.ts';
-import { AfterBooking } from '../components/AfterBooking.tsx';
 import { FieldForm } from '../components/FarmerForm.tsx';
 import { FarmerPicker } from '../components/FarmerPicker.tsx';
-import { Dialog } from '../components/form.tsx';
+import { Choices, Dialog } from '../components/form.tsx';
+import { useShowBooked } from '../components/JustBooked.tsx';
+import { TimePicker, useTimes } from '../components/TimePicker.tsx';
+import { Button, ButtonLink, ErrorNote, Loaded, PageHeader } from '../components/ui.tsx';
 import {
-  Button,
-  ButtonLink,
-  ErrorNote,
-  Loaded,
-  PageHeader,
-  PhoneMessage,
-} from '../components/ui.tsx';
-import {
-  CropAndDates,
   needsField,
   price,
   RentalPicker,
-  startingValues,
+  ToolDays,
   useRental,
 } from '../components/WhatAndWhen.tsx';
 import { api } from '../lib/api.ts';
-import { useForm, useLookups, useSave } from '../lib/hooks.ts';
-import type { BookingSaved, FarmerDetail, RequestRow } from '../lib/types.ts';
+import { dayFromToday, useForm, useLookups, useSave } from '../lib/hooks.ts';
+import type { BookingSaved, FarmerDetail, FreeDay, RequestRow } from '../lib/types.ts';
+
+const dayTime = (start: string) => `${weekday(start)} ${day(start)}, ${time(start)}`;
 
 export function NewBookingPage() {
-  const [address, setAddress] = useSearchParams();
+  const [address] = useSearchParams();
   const requestId = address.get('request');
-  const [saved, setSaved] = useState<BookingSaved | null>(null);
   const request = useQuery({
     queryKey: ['requests', 'one', requestId],
     queryFn: () => api.get<RequestRow>(`/requests/${requestId}`),
     enabled: !!requestId,
   });
 
-  if (saved) {
-    return (
-      <SavedPanel
-        saved={saved}
-        onAnother={() => {
-          setSaved(null);
-          setAddress({});
-        }}
-      />
-    );
-  }
   return (
     <div className="max-w-2xl">
-      <PageHeader title="New booking">
-        <ButtonLink to={`/bookings/group${requestId ? `?request=${requestId}` : ''}`} look="plain">
+      <PageHeader
+        title="New booking"
+        note="As soon as you book, the job is in the calendar with its machine and operator."
+      >
+        <ButtonLink to={`/book/group${requestId ? `?request=${requestId}` : ''}`} look="plain">
           Book for many families
         </ButtonLink>
       </PageHeader>
@@ -63,22 +50,17 @@ export function NewBookingPage() {
               key={from.id}
               request={from}
               startFarmer={from.farmers.length === 1 ? from.farmers[0]!.id : null}
-              onSaved={setSaved}
             />
           )}
         </Loaded>
       ) : (
-        <BookingSteps startFarmer={Number(address.get('farmer')) || null} onSaved={setSaved} />
+        <BookingSteps startFarmer={Number(address.get('farmer')) || null} />
       )}
     </div>
   );
 }
 
-function BookingSteps(props: {
-  request?: RequestRow;
-  startFarmer: number | null;
-  onSaved: (saved: BookingSaved) => void;
-}) {
+function BookingSteps(props: { request?: RequestRow; startFarmer: number | null }) {
   const { request } = props;
   const [farmerId, setFarmerId] = useState(props.startFarmer);
   const farmer = useQuery({
@@ -92,7 +74,7 @@ function BookingSteps(props: {
         <div className="bg-shade rounded-lg px-4 py-3">
           <p>
             {SOURCES[request.source as Source]} from {phoneNumber(request.phone)},{' '}
-            {timeAgo(request.received_at)}. Their turn counts from then.
+            {timeAgo(request.received_at)}
           </p>
           {request.note && <p className="mt-1 font-medium">{request.note}</p>}
           {request.audio_file_id && (
@@ -113,7 +95,6 @@ function BookingSteps(props: {
               farmer={person}
               request={request}
               onChangeFarmer={() => setFarmerId(null)}
-              onSaved={props.onSaved}
             />
           )}
         </Loaded>
@@ -128,35 +109,49 @@ function BookingForm(props: {
   farmer: FarmerDetail;
   request?: RequestRow;
   onChangeFarmer: () => void;
-  onSaved: (saved: BookingSaved) => void;
 }) {
   const { farmer, request } = props;
   const [addingField, setAddingField] = useState(false);
   const { values, set, change, errors, setErrors, check } = useForm({
-    ...startingValues(),
-    fieldId: farmer.fields.length === 1 ? farmer.fields[0]!.id : (null as number | null),
+    rentalTypeId: null as number | null,
+    fieldId: farmer.fields.length === 1 ? farmer.fields[0]!.id : null,
+    crop: usualCrop(dayFromToday()),
+    day: dayFromToday(),
+    until: dayFromToday(1),
   });
   const rental = useRental(values.rentalTypeId);
   const agreed = useLookups().data?.groups.find((group) => group.id === farmer.group_id)?.rates;
   const onField = needsField(rental);
+  const times = useTimes<FreeDay>('/times', {
+    rentalTypeId: onField ? values.rentalTypeId : null,
+    fieldId: values.fieldId,
+  });
+  const free = onField ? times.picked?.free : undefined;
+  const showBooked = useShowBooked();
   const save = useSave(
     (input: object) => api.post<BookingSaved>('/bookings', input),
-    props.onSaved,
+    (saved) => showBooked([saved]),
   );
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (onField && !values.fieldId) return setErrors({ fieldId: 'Choose the field' });
     const input = check(bookingInput, {
       ...values,
       farmerId: farmer.id,
       requestId: request?.id,
-      fieldId: onField ? values.fieldId : null,
-      crop: onField ? values.crop : null,
+      ...(onField
+        ? { day: times.picked?.day, start: free?.start, until: null }
+        : { fieldId: null, crop: null }),
     });
-    if (!input) return;
-    if (onField && !input.fieldId) return setErrors({ fieldId: 'Choose the field' });
-    if (onField && !input.crop) return setErrors({ crop: 'Choose the crop' });
-    save.mutate(input, { onError: (error) => setErrors(error.fields) });
+    if (input)
+      save.mutate(input, {
+        onError: (error) => {
+          setErrors(error.fields);
+          // Someone was faster. Show what is free now.
+          void times.query.refetch();
+        },
+      });
   };
 
   return (
@@ -207,22 +202,34 @@ function BookingForm(props: {
           {errors.fieldId && <p className="text-brick mt-1 text-sm">{errors.fieldId}</p>}
         </fieldset>
       )}
-      {rental && (
+      {rental && onField && values.fieldId && (
         <>
-          <CropAndDates values={values} showCrop={onField} errors={errors} onChange={change} />
+          <Choices
+            label="Which crop?"
+            value={values.crop}
+            options={CROPS}
+            onChange={(crop) => set('crop', crop)}
+          />
+          <TimePicker times={times} />
+        </>
+      )}
+      {rental && !onField && (
+        <ToolDays day={values.day} until={values.until} errors={errors} onChange={change} />
+      )}
+      {rental && (!onField || values.fieldId) && (
+        <div className="space-y-3">
           <ErrorNote error={save.error} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button type="submit" busy={save.isPending}>
-              Book {rental.name}
+            <Button type="submit" busy={save.isPending} disabled={onField && !free}>
+              {free ? `Book ${dayTime(free.start)}` : `Book ${rental.name}`}
             </Button>
             <p className="text-soft">
-              {price(rental, agreed)}.{' '}
-              {onField
-                ? 'The bill follows what is measured on the day.'
-                : 'A deposit of ₹1,000 is taken when they collect it.'}
+              {free && `${free.machines.join(' and ')} with ${free.operator}. `}
+              {price(rental, agreed)}
+              {!onField && ', and ₹1,000 deposit that comes back'}
             </p>
           </div>
-        </>
+        </div>
       )}
       {addingField && (
         <Dialog title="Add field" onClose={() => setAddingField(false)}>
@@ -236,29 +243,5 @@ function BookingForm(props: {
         </Dialog>
       )}
     </form>
-  );
-}
-
-function SavedPanel({ saved, onAnother }: { saved: BookingSaved; onAnother: () => void }) {
-  return (
-    <div className="max-w-2xl">
-      <PageHeader
-        title={`Booked for ${saved.farmer}`}
-        note={`Booking ${saved.token}, turn ${saved.turn} for ${saved.rental}.`}
-      />
-      <h2 className="mb-2">Message sent to {phoneNumber(saved.phone)}</h2>
-      <PhoneMessage body={saved.message} />
-      <p className="text-soft mt-1 text-sm">
-        Simulated: the message is kept in Messages and does not reach a real phone.
-      </p>
-      <AfterBooking who={saved.farmer} timeGivenFrom={saved.timeGivenFrom}>
-        <Button look="plain" onClick={onAnother}>
-          New booking
-        </Button>
-        <ButtonLink to={`/farmers/${saved.farmerId}`} look="quiet">
-          Open {saved.farmer}
-        </ButtonLink>
-      </AfterBooking>
-    </div>
   );
 }
