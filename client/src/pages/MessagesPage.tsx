@@ -24,7 +24,7 @@ export function MessagesPage() {
     <>
       <PageHeader
         title="Messages"
-        note="Every Hindi message to farmers. Sending is simulated, so nothing reaches a real phone."
+        note="The Hindi confirmation sent for each booking. Sending is simulated, so nothing reaches a real phone."
       />
       <Loaded query={messages}>
         {({ rows, total, pageSize }) =>

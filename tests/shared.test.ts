@@ -51,7 +51,6 @@ test('whatever the browser check produces, the server check accepts unchanged', 
   const field = { name: 'Big field', size: '12', unit: 'BIGHA' };
   const farmer = {
     name: 'Ramesh',
-    nameHi: '',
     phone: '+91 70002 00001',
     villageId: '1',
     groupId: null,

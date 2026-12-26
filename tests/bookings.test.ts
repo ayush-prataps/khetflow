@@ -37,7 +37,14 @@ describe('one booking', () => {
 
     const [message] = (await manager('GET', '/messages')).body.rows;
     expect(message).toMatchObject({ to_phone: '7000200001', status: 'SENT', body: body.message });
-    for (const part of [String(body.token), 'सीड ड्रिल', 'सड़क वाला खेत', '3.31 एकड़', 'सांवेर']) {
+    for (const part of [
+      'Ramesh Patidar',
+      String(body.token),
+      'सीड ड्रिल',
+      'Roadside field',
+      '3.31 एकड़',
+      'Sanwer',
+    ]) {
       expect(message.body).toContain(part);
     }
   });
@@ -149,9 +156,6 @@ describe('the queue', () => {
     expect(queue.map((b: { turn: number; farmer: string }) => [b.turn, b.farmer])).toEqual([
       [1, 'Two'],
     ]);
-    expect((await manager('GET', `/farmers/${one.farmerId}`)).body.messages[0].body).toContain(
-      'रद्द',
-    );
   });
 });
 
@@ -171,7 +175,7 @@ describe('a sarpanch booking for twenty families', () => {
     families: list,
   });
 
-  test('gives twenty places behind everyone who asked earlier, and twenty-one messages', async () => {
+  test('gives twenty places behind everyone who asked earlier, and one message each', async () => {
     const earlier = await addFarmer(manager, 'Asked Earlier', '7000200001');
     await manager('POST', '/bookings', seedDrill(earlier, { rentalTypeId: RENTAL.HARVESTER }));
     const { status, body } = await manager('POST', '/bookings/group', order(await families(20)));
@@ -180,7 +184,7 @@ describe('a sarpanch booking for twenty families', () => {
       Array.from({ length: 20 }, (_, i) => i + 2),
     );
     expect(new Set(body.map((b: { token: number }) => b.token)).size).toBe(20);
-    expect(await rows('messages')).toBe(1 + 21);
+    expect(await rows('messages')).toBe(1 + 20);
   });
   test('books all of them or none of them', async () => {
     const list = await families(4);
@@ -202,12 +206,11 @@ describe('a sarpanch booking for twenty families', () => {
 describe('requests', () => {
   const missedCall = { source: 'MISSED_CALL', phone: '7000200009' };
 
-  test('ringing ten times at once is one request, one message and the first time kept', async () => {
+  test('ringing ten times at once is one request with the first time kept', async () => {
     await Promise.all(Array.from({ length: 10 }, () => manager('POST', '/requests', missedCall)));
     const before = (await manager('GET', '/requests')).body;
     expect(before.total).toBe(1);
     expect(before.rows[0].times_called).toBe(10);
-    expect(await rows('messages')).toBe(1);
 
     await manager('POST', '/requests', missedCall);
     const after = (await manager('GET', '/requests')).body.rows[0];

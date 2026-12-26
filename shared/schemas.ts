@@ -60,7 +60,6 @@ export const fieldInput = z.object({
 
 export const farmerInput = z.object({
   name: text("the farmer's name", 80),
-  nameHi: optionalText(80),
   phone,
   villageId: id('Choose the village'),
   groupId: z.coerce.number().int().positive().nullish(),

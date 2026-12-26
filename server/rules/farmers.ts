@@ -19,7 +19,6 @@ const farmers = () =>
     .select([
       'f.id',
       'f.name',
-      'f.name_hi',
       'f.phone',
       'f.village_id',
       'v.name as village',
@@ -58,7 +57,7 @@ export async function listFarmers({ search, villageId, page }: z.output<typeof f
   if (search) {
     const words = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
     const digits = search.replace(/\D/g, '');
-    const matches = sql<boolean>`(f.name ILIKE ${words} OR f.name_hi ILIKE ${words} OR v.name ILIKE ${words}
+    const matches = sql<boolean>`(f.name ILIKE ${words} OR v.name ILIKE ${words}
       OR (${digits} <> '' AND f.phone LIKE ${`%${digits}%`}))`;
     query = query.where(matches);
     total = total.where(matches);
@@ -145,7 +144,6 @@ export async function addFarmer(user: CurrentUser, input: z.output<typeof newFar
       .insertInto('farmers')
       .values({
         name: input.name,
-        name_hi: input.nameHi,
         phone: input.phone,
         village_id: input.villageId,
         group_id: input.groupId ?? null,
@@ -169,7 +167,6 @@ export async function updateFarmer(
       .updateTable('farmers')
       .set({
         name: input.name,
-        name_hi: input.nameHi,
         phone: input.phone,
         village_id: input.villageId,
         group_id: input.groupId ?? null,

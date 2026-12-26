@@ -106,7 +106,6 @@ export async function addFleetAndRentals() {
       {
         code: 'ROTAVATOR',
         name: 'Tractor + Rotavator',
-        name_hi: 'ट्रैक्टर + रोटावेटर',
         unit: 'HOUR',
         rate_paise: 100000,
         sort_order: 1,
@@ -114,7 +113,6 @@ export async function addFleetAndRentals() {
       {
         code: 'SEED_DRILL',
         name: 'Seed Drill',
-        name_hi: 'सीड ड्रिल',
         unit: 'ACRE',
         rate_paise: 90000,
         sort_order: 2,
@@ -122,7 +120,6 @@ export async function addFleetAndRentals() {
       {
         code: 'HARVESTER',
         name: 'Combine Harvester',
-        name_hi: 'कंबाइन हार्वेस्टर',
         unit: 'ACRE',
         rate_paise: 200000,
         sort_order: 3,
@@ -130,7 +127,6 @@ export async function addFleetAndRentals() {
       {
         code: 'STRAW_REAPER',
         name: 'Straw Reaper',
-        name_hi: 'स्ट्रॉ रीपर',
         unit: 'ACRE',
         rate_paise: 120000,
         sort_order: 4,
@@ -138,7 +134,6 @@ export async function addFleetAndRentals() {
       {
         code: 'SPRAYER',
         name: 'Battery Sprayer',
-        name_hi: 'बैटरी स्प्रेयर',
         unit: 'DAY',
         rate_paise: 30000,
         sort_order: 5,
@@ -146,7 +141,6 @@ export async function addFleetAndRentals() {
       {
         code: 'WATER_PUMP',
         name: 'Water Pump',
-        name_hi: 'पानी का पंप',
         unit: 'DAY',
         rate_paise: 30000,
         sort_order: 6,
@@ -158,18 +152,15 @@ export async function addFleetAndRentals() {
 async function addVillages() {
   const districts = await db
     .insertInto('districts')
-    .values(
-      DISTRICTS.map((d) => ({ name: d.name, name_hi: d.nameHi, acres_per_bigha: d.acresPerBigha })),
-    )
+    .values(DISTRICTS.map((d) => ({ name: d.name, acres_per_bigha: d.acresPerBigha })))
     .returning(['id', 'name'])
     .execute();
   await db
     .insertInto('villages')
     .values(
-      VILLAGES.map(([district, name, name_hi, lat, lng]) => ({
+      VILLAGES.map(([district, name, lat, lng]) => ({
         district_id: districts.find((d) => d.name === district)!.id,
         name,
-        name_hi,
         lat,
         lng,
       })),
@@ -191,8 +182,7 @@ async function addFarmers() {
     // Now and then a family shares the previous farmer's phone.
     const number = 7000200001 + (i % 60 === 59 ? i - 1 : i);
     return {
-      name: `${first[0]} ${last[0]}`,
-      name_hi: `${first[1]} ${last[1]}`,
+      name: `${first} ${last}`,
       phone: String(number),
       village_id: villages[i % villages.length]!.id,
     };
@@ -204,7 +194,6 @@ async function addFarmers() {
     .returning(['id', 'village_id'])
     .execute();
 
-  const names = Object.keys(FIELD_NAMES);
   const fields = farmers.flatMap((farmer, i) => {
     const bigha = villages.find((village) => village.id === farmer.village_id)!.acres_per_bigha;
     const total = i === 0 ? 1 : pick([1, 1, 2, 2, 3]);
@@ -214,7 +203,7 @@ async function addFarmers() {
       return {
         farmer_id: farmer.id,
         village_id: farmer.village_id,
-        name: names[(i + n) % names.length]!,
+        name: FIELD_NAMES[(i + n) % FIELD_NAMES.length]!,
         area_acres: toAcres(size, unit, bigha),
         said_value: size,
         said_unit: unit,

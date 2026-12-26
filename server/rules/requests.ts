@@ -4,10 +4,8 @@ import type { z } from 'zod';
 import type { newRequestInput, requestListQuery } from '@shared/schemas.ts';
 import { db } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
-import { callNoted } from '../messaging/hindi.ts';
 import { logActivity } from './activity.ts';
 import type { CurrentUser } from './login.ts';
-import { saveMessages, sendWaitingMessages } from './messages.ts';
 
 const PAGE = 30;
 
@@ -16,8 +14,8 @@ export async function addRequest(
   user: CurrentUser | null,
   input: z.output<typeof newRequestInput>,
 ) {
-  const saved = await db.transaction().execute(async (tx) => {
-    const request = await tx
+  return (
+    db
       .insertInto('requests')
       .values({
         source: input.source,
@@ -35,16 +33,8 @@ export async function addRequest(
           .doUpdateSet({ times_called: sql`requests.times_called + 1` }),
       )
       .returning(['id', 'times_called'])
-      .executeTakeFirstOrThrow();
-    if (input.source === 'MISSED_CALL' && request.times_called === 1) {
-      await saveMessages(tx, [
-        { toPhone: input.phone, kind: 'CALL_NOTED', body: callNoted(), requestId: request.id },
-      ]);
-    }
-    return request;
-  });
-  await sendWaitingMessages();
-  return saved;
+      .executeTakeFirstOrThrow()
+  );
 }
 
 const requests = () =>

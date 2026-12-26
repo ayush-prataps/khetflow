@@ -22,13 +22,14 @@ Slice 2, planning: day view of machines and operators, clash and drive-time guar
 ## What works
 - **Login** for owner, manager, operator and mechanic. Operators and mechanics see a simple home page until slices 2 to 4 give them work.
 - **Requests:** any call saved with just a number. Voice notes can be attached and played. Repeat missed calls stay one line, at the first time. Leaves the list only by booking or by closing with a reason.
-- **Bookings:** farmer found by phone with fields filled in, or added on the spot. Fair queue per machine. Cancelling needs a reason and tells the farmer.
+- **Bookings:** farmer found by phone with fields filled in, or added on the spot. Fair queue per machine. Cancelling needs a reason; staff tell the farmer by phone.
 - **Many families:** a whole group or village booked in one form, all or none.
-- **Hindi messages:** saved with the booking, shown under Messages, marked as simulated.
+- **Hindi confirmation:** one simple message per booking, saved with it, shown under Messages, marked as simulated.
 - **Today:** who is waiting for an answer, what is waiting for a machine, what was booked today.
 
 ## Facts worth knowing
 - Machine: macOS, Node 22, PostgreSQL 17 on port 5432 with `btree_gist` available. The same server holds other projects' databases: only touch `khetflow` and `khetflow_test`.
+- Ayush's choice: the app is in English. The only Hindi is one confirmation message per booking, as the statement asks, and all of it is in `server/messaging/hindi.ts`. Farmer, field and village names appear in it as staff typed them. Do not add other languages or extra messages beyond what the statement asks.
 - The message on booking gives the turn. The message with date and time comes with planning, in slice 2.
 - TypeScript stays on 6.0 until typescript-eslint supports 7.
 - The API port setting is `API_PORT`, not `PORT`, because preview tools set `PORT` for whatever they start.

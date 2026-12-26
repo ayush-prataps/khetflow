@@ -69,7 +69,7 @@ export function FieldInputs(props: {
           placeholder="For example, Roadside field"
         />
         <datalist id={names}>
-          {Object.keys(FIELD_NAMES).map((name) => (
+          {FIELD_NAMES.map((name) => (
             <option key={name} value={name} />
           ))}
         </datalist>

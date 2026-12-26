@@ -33,7 +33,6 @@ export function FarmerPage() {
             title={farmer.name}
             note={
               <>
-                {farmer.name_hi && <span lang="hi">{farmer.name_hi}, </span>}
                 {farmer.village}, {phoneNumber(farmer.phone)}
                 {farmer.group && `, ${farmer.group}`}
               </>

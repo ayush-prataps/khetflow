@@ -38,16 +38,16 @@ Why a booking can have several jobs: **a job is one promise.** If rain or a brea
 | sessions | Who is logged in | token_hash, user_id, expires_at |
 | login_attempts | For limiting guesses | phone, address, at, succeeded |
 | districts | Bigha size | name, acres_per_bigha |
-| **villages** | 40 villages | district_id, name, name_hi, lat, lng |
+| **villages** | 40 villages | district_id, name, lat, lng |
 | farmer_groups | Groups with an agreed rate | name, village_id, head_farmer_id |
-| **farmers** | 1,200 farmers | name, name_hi, phone, village_id, group_id |
+| **farmers** | 1,200 farmers | name, phone, village_id, group_id |
 | **fields** | Saved once, in acres | farmer_id, village_id, name, area_acres, said_value, said_unit |
 
 ### Work (slices 1-3)
 
 | Table | What it holds | Main columns |
 |---|---|---|
-| rental_types | What we hire out | name, name_hi, unit (hour, acre, day), rate_paise, minutes_per_acre |
+| rental_types | What we hire out | name, unit (hour, acre, day), rate_paise, minutes_per_acre |
 | rental_type_machines | Machines each rental needs | rental_type_id, machine_type, income_share_pct |
 | group_rates | Agreed rates | group_id, rental_type_id, rate_paise, valid_from, valid_to |
 | seasons | Kharif, Rabi | name, starts_on, ends_on |
@@ -158,7 +158,7 @@ One thing the database does not check: that a job's machine and operator are hel
 
 ## Built so far
 
-Slice 1 added 16 of the tables, in `db/migrations/001` and `002`. Small differences from the first plan:
+Slice 1 added 16 of the tables, in `db/migrations/001` to `003`. Small differences from the first plan:
 - **requests** has no farmer_id. Two families can share a phone, so the farmer is looked up by number and staff pick the right one.
 - **requests** counts repeat calls (times_called) and says who dealt with it and when.
 - **bookings** keeps the reason when cancelled.
@@ -169,6 +169,7 @@ Slice 1 added 16 of the tables, in `db/migrations/001` and `002`. Small differen
 - Money: whole paise in `bigint`, never decimals in JavaScript.
 - Area: acres with 2 decimals. Meter: hours with 1 decimal.
 - Balances, stock and turn in the queue are calculated from history, never stored.
+- The app is in English. The Hindi words of the one confirmation message are in `server/messaging/hindi.ts`, not in tables.
 - Time: stored with time zone, shown in Indian time. Rules that need "now" ask one database function, so tests can set the clock.
 
 ## Status words

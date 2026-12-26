@@ -45,11 +45,19 @@ export async function logIn(phone: string, password: string, address: string) {
   return token;
 }
 
+/** A correct login clears the earlier slips for that phone. The limit per address still counts them all. */
 async function stopTooManyAttempts(phone: string, address: string) {
   const wrong = await db
     .selectFrom('login_attempts')
     .select((eb) => [
-      eb.fn.countAll<number>().filterWhere('phone', '=', phone).as('phone'),
+      eb.fn
+        .countAll<number>()
+        .filterWhere('phone', '=', phone)
+        .filterWhere(
+          sql<boolean>`at > coalesce(
+            (SELECT max(at) FROM login_attempts WHERE phone = ${phone} AND succeeded), '-infinity')`,
+        )
+        .as('phone'),
       eb.fn.countAll<number>().filterWhere('address', '=', address).as('address'),
     ])
     .where('succeeded', '=', false)

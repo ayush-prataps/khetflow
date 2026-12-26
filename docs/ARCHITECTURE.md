@@ -40,7 +40,7 @@ db/seed/           repeatable demo data
 client/            React app: pages, and shared buttons, tables, forms
 server/routes/     Express routes: login, role and input checks
 server/rules/      business rules, one file per area (bookings, queue, farmers, login ...)
-server/messaging/  the Hindi texts, and the simulated sender behind one small interface
+server/messaging/  the Hindi confirmation, and the simulated sender behind one small interface
 shared/            input checks and formatting used by both client and server
 tests/             run the real app against a real test database
 ```
