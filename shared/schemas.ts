@@ -144,6 +144,21 @@ export const backInput = z.object({
 });
 export const queueQuery = z.object({ rentalTypeId: z.coerce.number().int().positive().optional() });
 
+export const groupInput = z
+  .object({
+    name: text('a name for the group', 80),
+    villageId: id('Choose the village'),
+    memberIds: z
+      .array(id('Choose the farmer'))
+      .min(1, 'Choose at least one family')
+      .max(200, 'A group can have at most 200 families'),
+    headFarmerId: id('Choose the head'),
+  })
+  .refine((value) => value.memberIds.includes(value.headFarmerId), {
+    path: ['headFarmerId'],
+    message: 'The head must be one of the chosen families',
+  });
+
 /** In rupees as people say it. Empty means the normal rate. */
 export const groupRateInput = z.object({
   groupId: id('Choose the group'),

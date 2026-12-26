@@ -15,7 +15,8 @@ export const useLookups = () =>
   useQuery({
     queryKey: ['lookups'],
     queryFn: () => api.get<Lookups>('/lookups'),
-    staleTime: Infinity,
+    // Someone else may add a group or change a rate, so this is asked for again after a minute.
+    staleTime: 60_000,
   });
 
 /** What needs doing now, used by the Today page and the numbers in the menu. */

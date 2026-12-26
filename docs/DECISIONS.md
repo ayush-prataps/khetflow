@@ -142,3 +142,11 @@ For breakdowns (slice 4):
 - **Q: Where do I see whether a drill or an operator is free?** One line above the plan says what is free. "When each drill, reaper and operator is free" opens the exact hours.
 - **Q: Why does an operator stay with one tractor?** Changing tractors at midday means someone has to bring them together. Each farmer still gets the earliest time free when their turn comes; the pair only decides between machines free at that same time.
 - **Q: Why does a farmer needing a harvester in March have no time yet?** Times are given 7 days ahead, because rain moves plans. Those bookings are under "For later" and keep their turn.
+
+## D24. Farmer groups are managed on the Farmers page
+- **What:** a group has a name, a village, its families and a head. The office adds and changes groups. Only the owner deletes one or changes its rates.
+- **Why:** the statement asks for agreed rates for farmer groups, and a new village can make a deal any day. Groups that exist only in demo data would not survive that question.
+- **Instead of:** keeping deleted groups hidden. Nothing needs them: each booking stores its own rate, and the activity log keeps who deleted which group.
+- **Q: What happens to the families of a deleted group?** They stay saved and pay the normal rate from then on. Bookings already made keep the agreed rate.
+- **Q: Can a farmer be in two groups?** No. Two agreed rates for one farmer would mean arguing over which applies. Choosing them for a new group moves them, and the list shows which group they are in now.
+- **Q: What if the head leaves?** The app asks for another head first, because the head's phone number is used when booking for the whole group.

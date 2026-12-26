@@ -22,7 +22,11 @@ export async function lookups() {
       .selectFrom('farmer_groups as g')
       .innerJoin('villages as v', 'v.id', 'g.village_id')
       .leftJoin('farmers as h', 'h.id', 'g.head_farmer_id')
-      .select(['g.id', 'g.name', 'v.name as village', 'h.name as head', 'h.phone as head_phone'])
+      .select(['g.id', 'g.name', 'g.village_id', 'v.name as village'])
+      .select(['g.head_farmer_id', 'h.name as head', 'h.phone as head_phone'])
+      .select(
+        sql<number>`(SELECT count(*) FROM farmers m WHERE m.group_id = g.id)::int`.as('families'),
+      )
       .select((eb) =>
         jsonArrayFrom(
           eb

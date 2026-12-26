@@ -5,7 +5,7 @@ import { acres, day, dayAndTime, dayRange } from '@shared/format.ts';
 import { BOOKING_LISTS, type BookingListName } from '@shared/labels.ts';
 import { dayOf, PLAN_AHEAD_DAYS, timeGivenFrom } from '@shared/plan.ts';
 import { ReasonDialog } from '../components/ReasonDialog.tsx';
-import { RentalTabs } from '../components/RentalTabs.tsx';
+import { Tabs } from '../components/Tabs.tsx';
 import { Button, ButtonLink, Empty, Loaded, PageHeader, Pager } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { dayFromToday, GIVE_TIMES, useLookups, useToday } from '../lib/hooks.ts';
@@ -48,8 +48,9 @@ export function BookingsPage() {
         </ButtonLink>
         {needTime > 0 && <ButtonLink to={GIVE_TIMES}>Give {needTime} a time</ButtonLink>}
       </PageHeader>
-      <RentalTabs
-        types={[ALL_MACHINES, ...types]}
+      <Tabs
+        label="Machine or tool"
+        tabs={[ALL_MACHINES, ...types]}
         value={rentalTypeId}
         onChange={(id) => show({ rental: String(id) })}
       />

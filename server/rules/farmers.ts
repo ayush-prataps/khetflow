@@ -7,6 +7,7 @@ import type { farmerInput, farmerListQuery, fieldInput, newFarmerInput } from '@
 import { db, type Db } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
 import { logActivity } from './activity.ts';
+import { headsStay } from './groups.ts';
 import type { CurrentUser } from './login.ts';
 
 const PAGE = 30;
@@ -179,6 +180,7 @@ export async function updateFarmer(
       .returning('id')
       .executeTakeFirst();
     if (!changed) throw notFound('farmer');
+    await headsStay(tx, [id]);
     await logActivity(tx, user.id, 'Changed details', 'farmer', id);
   });
 }

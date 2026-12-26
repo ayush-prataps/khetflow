@@ -9,6 +9,7 @@ import {
   farmerListQuery,
   fieldInput,
   groupBookingInput,
+  groupInput,
   groupRateInput,
   idParam,
   loginInput,
@@ -27,6 +28,7 @@ import { parse } from '../errors.ts';
 import * as bookings from '../rules/bookings.ts';
 import * as farmers from '../rules/farmers.ts';
 import * as files from '../rules/files.ts';
+import * as groups from '../rules/groups.ts';
 import { logIn, logOut } from '../rules/login.ts';
 import { listMessages } from '../rules/messages.ts';
 import * as overview from '../rules/overview.ts';
@@ -131,6 +133,22 @@ api.get('/families', office, async (req, res) => {
   res.json(await farmers.families(parse(familiesQuery, req.query)));
 });
 
+// Farmer groups. Deleting one also removes its agreed rates, which only the owner may change.
+api.post('/groups', office, async (req, res) => {
+  res.status(201).json(await groups.saveGroup(req.user!, parse(groupInput, req.body)));
+});
+api.put('/groups/:id', office, async (req, res) => {
+  res.json(await groups.saveGroup(req.user!, parse(groupInput, req.body), id(req.params)));
+});
+api.delete('/groups/:id', owner, async (req, res) => {
+  await groups.deleteGroup(req.user!, id(req.params));
+  res.json({ ok: true });
+});
+api.put('/group-rates', owner, async (req, res) => {
+  await setGroupRate(req.user!, parse(groupRateInput, req.body));
+  res.json({ ok: true });
+});
+
 // Bookings
 api.get('/bookings', office, async (req, res) => {
   res.json(await bookings.listBookings(parse(bookingListQuery, req.query)));
@@ -171,10 +189,6 @@ api.post('/plan/rain-over', office, async (req, res) => {
 api.post('/plan/operator-back', office, async (req, res) => {
   const { operatorId, day } = parse(backInput, req.body);
   await plan.endLeave(req.user!, operatorId, day);
-  res.json({ ok: true });
-});
-api.put('/group-rates', owner, async (req, res) => {
-  await setGroupRate(req.user!, parse(groupRateInput, req.body));
   res.json({ ok: true });
 });
 
