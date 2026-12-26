@@ -1,0 +1,68 @@
+import type { ErrorRequestHandler } from 'express';
+import pg from 'pg';
+import { z } from 'zod';
+
+/** An error we expect, with a message a person can act on. */
+export class AppError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly extra: { code?: string; fields?: Record<string, string> } = {},
+  ) {
+    super(message);
+  }
+}
+
+export const notFound = (what: string) => new AppError(404, `We could not find that ${what}.`);
+export const invalid = (fields: Record<string, string>) =>
+  new AppError(400, 'Please check the highlighted boxes.', { fields });
+
+export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
+  const result = schema.safeParse(input ?? {});
+  if (result.success) return result.data;
+  throw invalid(
+    Object.fromEntries(
+      result.error.issues.map((issue) => [issue.path.join('.') || 'form', issue.message]),
+    ),
+  );
+}
+
+// What each database rule means in plain words.
+const DATABASE_RULES: Record<string, string> = {
+  one_open_booking_per_field: 'This field already has a waiting booking for the same machine.',
+  field_belongs_to_farmer: 'That field belongs to a different farmer.',
+  farmers_phone_name_key: 'This farmer is already saved with the same phone number.',
+  fields_farmer_id_name_key: 'This farmer already has a field with that name.',
+};
+
+export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (error instanceof AppError) {
+    res.status(error.status).json({ message: error.message, ...error.extra });
+    return;
+  }
+  if (error instanceof pg.DatabaseError) {
+    const rule = DATABASE_RULES[error.constraint ?? ''];
+    if (rule) {
+      res.status(409).json({ message: rule });
+      return;
+    }
+    if (error.code === '23503') {
+      res
+        .status(400)
+        .json({ message: 'Something you chose no longer exists. Please choose again.' });
+      return;
+    }
+  }
+  if (error?.type === 'entity.too.large') {
+    res.status(413).json({ message: 'That file is too large. The limit is 5 MB.' });
+    return;
+  }
+  if (error?.type === 'entity.parse.failed') {
+    res.status(400).json({ message: 'We could not read what was sent. Please try again.' });
+    return;
+  }
+  console.error(error);
+  res
+    .status(500)
+    .json({ message: 'Something went wrong on our side. Nothing was saved. Please try again.' });
+};

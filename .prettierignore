@@ -1,0 +1,6 @@
+dist
+uploads
+server/db-types.ts
+package-lock.json
+docs
+*.md

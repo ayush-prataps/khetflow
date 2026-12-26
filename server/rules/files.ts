@@ -1,0 +1,60 @@
+import { randomBytes } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { config } from '../config.ts';
+import { db } from '../db.ts';
+import { AppError, notFound } from '../errors.ts';
+import type { CurrentUser } from './login.ts';
+
+export const MAX_UPLOAD = '5mb';
+
+// The type is read from the file's own first bytes. The name and label sent with it are not trusted.
+const AUDIO = [
+  { mime: 'audio/ogg', ext: 'ogg', matches: (b: Buffer) => b.toString('latin1', 0, 4) === 'OggS' },
+  { mime: 'audio/mp4', ext: 'm4a', matches: (b: Buffer) => b.toString('latin1', 4, 8) === 'ftyp' },
+  {
+    mime: 'audio/mpeg',
+    ext: 'mp3',
+    matches: (b: Buffer) =>
+      b.toString('latin1', 0, 3) === 'ID3' || (b[0] === 0xff && (b[1]! & 0xe0) === 0xe0),
+  },
+  {
+    mime: 'audio/wav',
+    ext: 'wav',
+    matches: (b: Buffer) =>
+      b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WAVE',
+  },
+];
+
+export async function saveVoiceNote(user: CurrentUser | null, content: Buffer) {
+  const type = AUDIO.find((audio) => content.length > 12 && audio.matches(content));
+  if (!type)
+    throw new AppError(
+      400,
+      'That is not a voice note we can play. Use an OGG, M4A, MP3 or WAV file.',
+    );
+  const name = `${randomBytes(16).toString('hex')}.${type.ext}`;
+  await mkdir(config.uploadsDir, { recursive: true });
+  await writeFile(path.join(config.uploadsDir, name), content);
+  return db
+    .insertInto('files')
+    .values({
+      kind: 'VOICE_NOTE',
+      mime: type.mime,
+      size_bytes: content.length,
+      path: name,
+      uploaded_by: user?.id ?? null,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+}
+
+export async function findFile(id: number) {
+  const file = await db
+    .selectFrom('files')
+    .select(['mime', 'path'])
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (!file) throw notFound('file');
+  return { mime: file.mime, path: path.resolve(config.uploadsDir, file.path) };
+}

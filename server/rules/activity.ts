@@ -1,0 +1,15 @@
+import type { Db } from '../db.ts';
+
+/** Keeps who did what, and why, next to the change itself. */
+export const logActivity = (
+  tx: Db,
+  userId: number | null,
+  action: string,
+  entity: 'request' | 'booking' | 'farmer' | 'field',
+  entityId: number,
+  note?: string,
+) =>
+  tx
+    .insertInto('activity_log')
+    .values({ user_id: userId, action, entity, entity_id: entityId, note: note ?? null })
+    .execute();
