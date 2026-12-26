@@ -84,6 +84,8 @@ test('whatever the browser check produces, the server check accepts unchanged', 
     [schemas.groupInput, { name: 'Samuh', villageId: '1', memberIds: [1, 2], headFarmerId: '2' }],
     [schemas.groupRateInput, { groupId: 1, rentalTypeId: 2, rupees: '850.50' }],
     [schemas.groupRateInput, { groupId: 1, rentalTypeId: 2, rupees: '' }],
+    [schemas.priceInput, { rupees: '1250.50' }],
+    [schemas.bighaInput, { acresPerBigha: '0.2755' }],
   ];
   for (const [schema, typed] of forms) {
     const sent = schema.parse(typed);

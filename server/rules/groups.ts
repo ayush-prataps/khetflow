@@ -44,7 +44,7 @@ export async function saveGroup(
   });
 }
 
-/** The families stay saved and pay the normal rate from now on. Bookings already made keep theirs. */
+/** The families stay saved and pay the normal price from now on. Bookings already made keep theirs. */
 export async function deleteGroup(user: CurrentUser, id: number) {
   await db.transaction().execute(async (tx) => {
     const group = await tx

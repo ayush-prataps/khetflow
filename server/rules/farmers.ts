@@ -254,6 +254,26 @@ async function insertField(tx: Db, farmerId: number, input: z.output<typeof fiel
     .executeTakeFirstOrThrow();
 }
 
+/** Used for sizes entered from now on. A saved field keeps its acres until someone changes that field. */
+export async function setBigha(user: CurrentUser, districtId: number, acres_per_bigha: number) {
+  await db.transaction().execute(async (tx) => {
+    const before = await tx
+      .selectFrom('districts')
+      .select('acres_per_bigha')
+      .where('id', '=', districtId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!before) throw notFound('district');
+    await tx
+      .updateTable('districts')
+      .set({ acres_per_bigha })
+      .where('id', '=', districtId)
+      .execute();
+    const note = `${before.acres_per_bigha} acre to ${acres_per_bigha} acre`;
+    await logActivity(tx, user.id, 'Changed bigha size', 'district', districtId, note);
+  });
+}
+
 /** The village decides the district, and the district decides how big a bigha is. */
 async function acresIn(tx: Db, villageId: number, size: number, unit: AreaUnit) {
   const district = await tx

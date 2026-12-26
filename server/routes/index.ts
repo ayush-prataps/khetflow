@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import {
   backInput,
+  bighaInput,
   bookingInput,
   bookingListQuery,
   changeStaffInput,
@@ -20,6 +21,7 @@ import {
   pageQuery,
   phoneParam,
   planChange,
+  priceInput,
   queueQuery,
   reasonInput,
   requestListQuery,
@@ -36,7 +38,7 @@ import { listMessages } from '../rules/messages.ts';
 import * as overview from '../rules/overview.ts';
 import * as plan from '../rules/plan.ts';
 import { publicQueue } from '../rules/queue.ts';
-import { setGroupRate } from '../rules/rates.ts';
+import { setGroupRate, setPrice } from '../rules/rates.ts';
 import * as requests from '../rules/requests.ts';
 import * as staff from '../rules/staff.ts';
 
@@ -149,6 +151,16 @@ api.delete('/groups/:id', owner, async (req, res) => {
 });
 api.put('/group-rates', owner, async (req, res) => {
   await setGroupRate(req.user!, parse(groupRateInput, req.body));
+  res.json({ ok: true });
+});
+
+// Normal prices and the size of a bigha, for the owner only
+api.put('/rentals/:id/price', owner, async (req, res) => {
+  await setPrice(req.user!, id(req.params), parse(priceInput, req.body).rupees);
+  res.json({ ok: true });
+});
+api.put('/districts/:id/bigha', owner, async (req, res) => {
+  await farmers.setBigha(req.user!, id(req.params), parse(bighaInput, req.body).acresPerBigha);
   res.json({ ok: true });
 });
 
