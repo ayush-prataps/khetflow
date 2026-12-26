@@ -94,6 +94,16 @@ describe('login', () => {
       (await send('POST', '/login', { phone: PHONES.MANAGER, password: PASSWORD })).status,
     ).toBe(200);
   });
+  test('a correct login clears earlier slips, so an ordinary typing mistake later does not lock them out', async () => {
+    const tryWith = async (password: string) =>
+      (await send('POST', '/login', { phone: PHONES.OWNER, password })).status;
+    for (let i = 0; i < 4; i++) expect(await tryWith('nope')).toBe(401);
+    expect(await tryWith(PASSWORD)).toBe(200);
+    for (let i = 0; i < 4; i++) expect(await tryWith('nope')).toBe(401);
+    expect(await tryWith(PASSWORD)).toBe(200);
+    for (let i = 0; i < 5; i++) expect(await tryWith('nope')).toBe(401);
+    expect(await tryWith(PASSWORD)).toBe(429);
+  });
   test('logging out ends the session on the server too', async () => {
     const manager = await logInAs('MANAGER');
     await manager('POST', '/logout');

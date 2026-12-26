@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { loginInput } from '@shared/schemas.ts';
 import { PhoneBox, TextBox } from '../components/form.tsx';
 import { Brand } from '../components/Shell.tsx';
@@ -9,6 +9,7 @@ import { useForm, useSave } from '../lib/hooks.ts';
 
 export function LoginPage() {
   const queries = useQueryClient();
+  const [visible, setVisible] = useState(false);
   const { values, set, errors, check } = useForm({ phone: '', password: '' });
   const logIn = useSave(
     (input: object) => api.post('/login', input),
@@ -36,14 +37,28 @@ export function LoginPage() {
           onChange={(event) => set('phone', event.target.value)}
           error={errors.phone}
         />
-        <TextBox
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          value={values.password}
-          onChange={(event) => set('password', event.target.value)}
-          error={errors.password}
-        />
+        <div>
+          <TextBox
+            label="Password"
+            type={visible ? 'text' : 'password'}
+            autoComplete="current-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={values.password}
+            onChange={(event) => set('password', event.target.value)}
+            error={errors.password}
+          />
+          <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              className="accent-leaf size-5"
+              checked={visible}
+              onChange={(event) => setVisible(event.target.checked)}
+            />
+            Show password
+          </label>
+        </div>
         <ErrorNote error={logIn.error} />
         <Button type="submit" busy={logIn.isPending} className="w-full">
           Log in

@@ -21,7 +21,7 @@ Open http://localhost:4000. To use a phone, join the same Wi-Fi and open the sec
 
 ## Demo logins
 
-Everyone's password is `SEED_PASSWORD` from your `.env`.
+Everyone has the same password. Open `.env`, find the line that starts with `SEED_PASSWORD=`, and type only what comes after the `=` sign.
 
 | Role | Phone |
 |---|---|
