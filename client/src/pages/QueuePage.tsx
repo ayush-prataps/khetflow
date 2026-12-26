@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { count, dayAndTime, dayRange } from '@shared/format.ts';
-import { RentalTabs } from '../components/RentalTabs.tsx';
+import { Tabs } from '../components/Tabs.tsx';
 import { Brand } from '../components/Shell.tsx';
 import { ButtonLink, Empty, Loaded, PageHeader, Tag } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
@@ -33,8 +33,9 @@ export function QueuePage() {
         <Loaded query={queue}>
           {({ types, type, rows }) => (
             <>
-              <RentalTabs
-                types={types}
+              <Tabs
+                label="Machine or tool"
+                tabs={types}
                 value={type.id}
                 onChange={(id) => setAddress({ rental: String(id) }, { replace: true })}
               />

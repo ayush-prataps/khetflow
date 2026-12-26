@@ -1,16 +1,49 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { UserPlus } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { count, phoneNumber } from '@shared/format.ts';
 import { FarmerForm } from '../components/FarmerForm.tsx';
 import { VillageSelect } from '../components/FieldInputs.tsx';
 import { Dialog, TextBox } from '../components/form.tsx';
+import { GroupList, NewGroupButton } from '../components/Groups.tsx';
+import { Tabs } from '../components/Tabs.tsx';
 import { Button, Empty, Loaded, PageHeader, Pager } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
+import { useLookups } from '../lib/hooks.ts';
 import type { FarmerList } from '../lib/types.ts';
 
+const TABS = [
+  { id: 'farmers', name: 'All farmers' },
+  { id: 'groups', name: 'Groups' },
+];
+
+/** All farmers, or the groups some of them belong to. */
 export function FarmersPage() {
+  const [address, setAddress] = useSearchParams();
+  const shown = address.get('show') === 'groups' ? 'groups' : 'farmers';
+  const groups = useLookups().data?.groups;
+  const tabs = (
+    <Tabs
+      label="Farmers or groups"
+      tabs={TABS}
+      value={shown}
+      onChange={(id) => setAddress(id === 'groups' ? { show: id } : {}, { replace: true })}
+    />
+  );
+  if (shown === 'farmers') return <AllFarmers tabs={tabs} />;
+  return (
+    <>
+      <PageHeader title="Farmers" note={groups && count(groups.length, 'group')}>
+        <NewGroupButton />
+      </PageHeader>
+      {tabs}
+      <GroupList />
+    </>
+  );
+}
+
+function AllFarmers({ tabs }: { tabs: ReactNode }) {
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   // Kept in the address, so going back from a farmer returns to the same search.
@@ -42,7 +75,8 @@ export function FarmersPage() {
           <UserPlus className="size-5" aria-hidden /> Add farmer
         </Button>
       </PageHeader>
-      <div className="mb-4 grid gap-4 sm:grid-cols-[1fr_18rem]">
+      {tabs}
+      <div className="mt-4 mb-4 grid gap-4 sm:grid-cols-[1fr_18rem]">
         <TextBox
           label="Find a farmer"
           type="search"

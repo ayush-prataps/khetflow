@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 26 December 2026, after the flow and screens of slices 1 and 2 were reworked._
+_Last updated: 26 December 2026, after farmer groups were added to the Farmers page._
 
 ## Now
 Slices 1 and 2 work end to end and are merged. Ayush found the flow hard to follow, so the screens now lead from one step to the next (D23). **Stopped here at Ayush's request: start slice 3 only when Ayush says so.**
@@ -29,6 +29,7 @@ Slice 3, job to payment ("Stuck in the black soil" and the billing part of "The 
 - **Give times:** everyone who needs a machine within 7 days gets a time, in the order they asked, in one action. Shown first, then saved.
 - **Rain:** one action moves every job from the first wet day. **Operator away:** another operator takes over where possible. An operator keeps the same tractor all day whenever both are free.
 - **Booking order:** `/queue` opens without a login. Names, villages and turns, no phone numbers. Nobody can be moved up.
+- **Farmer groups:** Farmers, "Groups" tab. The office adds a group or changes its name, village, families and head. Only the owner deletes one, because its agreed rates go with it. A head cannot leave the group until another head is chosen.
 - **Agreed rates:** a group member's booking uses the group's rate by itself. The owner changes rates under Machines.
 - **Today:** the day's work as three steps, each with one button: people to call back, bookings that need a time, jobs today. "New call" is on the same page.
 

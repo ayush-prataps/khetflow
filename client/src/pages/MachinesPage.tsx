@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation } from 'react-router';
 import { count, phoneNumber, rupees } from '@shared/format.ts';
 import { MACHINE_TYPES, RENTAL_UNITS, type MachineType, type RentalUnit } from '@shared/labels.ts';
 import { groupRateInput } from '@shared/schemas.ts';
 import { Dialog, TextBox } from '../components/form.tsx';
 import { Button, ErrorNote, Loaded, PageHeader } from '../components/ui.tsx';
-import { needsField, price } from '../components/WhatAndWhen.tsx';
+import { needsField, price, rateOf } from '../components/WhatAndWhen.tsx';
 import { api } from '../lib/api.ts';
 import { useForm, useLookups, useSave, useUser } from '../lib/hooks.ts';
-import type { Fleet, Lookups, RentalType } from '../lib/types.ts';
+import type { Fleet, Group, RentalType } from '../lib/types.ts';
 
 export function MachinesPage() {
   const fleet = useQuery({ queryKey: ['fleet'], queryFn: () => api.get<Fleet>('/fleet') });
@@ -40,19 +41,27 @@ export function MachinesPage() {
   );
 }
 
-type Group = Lookups['groups'][number];
-
 /** What each farmer group has agreed to pay. Only the owner can change it. */
 function Rates() {
   const lookups = useLookups();
   const isOwner = useUser().data?.role === 'OWNER';
   const [changing, setChanging] = useState<{ group: Group; rental: RentalType } | null>(null);
+  // The Farmers page links straight to this part.
+  const section = useRef<HTMLElement>(null);
+  const wanted = useLocation().hash === '#rates';
+  useEffect(() => {
+    if (wanted) section.current?.scrollIntoView();
+  }, [wanted]);
   return (
-    <section className="mt-10">
+    <section ref={section} className="mt-10">
       <h2>Rates agreed with farmer groups</h2>
       <p className="text-soft">
         New bookings for a group member use the agreed rate by themselves. Bookings already made
-        keep their rate.
+        keep their rate. Groups are added and changed under{' '}
+        <Link to="/farmers?show=groups" className="text-leaf font-medium hover:underline">
+          Farmers
+        </Link>
+        .
       </p>
       <Loaded query={lookups}>
         {({ groups, rentalTypes }) => {
@@ -107,9 +116,6 @@ function Rates() {
     </section>
   );
 }
-
-const rateOf = (group: Group, rental: RentalType) =>
-  group.rates.find((rate) => rate.rental_type_id === rental.id)?.rate_paise;
 
 function RateDialog(props: { group: Group; rental: RentalType; onClose: () => void }) {
   const { group, rental, onClose } = props;

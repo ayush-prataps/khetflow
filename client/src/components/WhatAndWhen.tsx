@@ -20,10 +20,13 @@ export const startingValues = (): WhatAndWhenValues => ({
 export const useRental = (id: number | null) =>
   useLookups().data?.rentalTypes.find((type) => type.id === id);
 export const needsField = (rental?: RentalType) => !!rental && rental.unit !== 'DAY';
+/** What a farmer group has agreed to pay for this, if anything. */
+export const rateOf = (group: { rates: AgreedRate[] }, rental: RentalType) =>
+  group.rates.find((rate) => rate.rental_type_id === rental.id)?.rate_paise;
 /** A farmer group's agreed rate if there is one, or else the normal rate. */
 export function price(rental: RentalType, agreed: AgreedRate[] = []) {
-  const own = agreed.find((rate) => rate.rental_type_id === rental.id);
-  const text = `${rupees(own?.rate_paise ?? rental.rate_paise)} per ${RENTAL_UNITS[rental.unit as RentalUnit]}`;
+  const own = rateOf({ rates: agreed }, rental);
+  const text = `${rupees(own ?? rental.rate_paise)} per ${RENTAL_UNITS[rental.unit as RentalUnit]}`;
   return own ? `${text}, agreed rate` : text;
 }
 

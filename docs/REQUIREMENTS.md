@@ -38,7 +38,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | R23 | Bookings are served in a fair order that everyone can see | A page without login shows the order and the rule | 2 | D |
 | R24 | Nobody jumps the queue | Times are given only in the order people asked. There is no button to move someone up | 2 | D |
 | R25 | Operators can be away | Leave blocks new jobs. Another operator takes over at the same time where possible; the rest move, shown before saving | 2 | D |
-| R26 | Farmer groups get their agreed rate | Member's booking picks the group rate without typing | 2 | D |
+| R26 | Farmer groups get their agreed rate | Member's booking picks the group rate without typing. Groups and their families are managed on the Farmers page | 2 | D |
 | R27 | Rain moves plans every day | One action moves every job from the first wet day, in the same order. The new plan is shown first, then saved together | 2 | D |
 | R28 | Twenty bookings waiting for machines can be planned together | One action plans the list in queue order | 2 | D |
 
