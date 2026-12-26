@@ -23,6 +23,13 @@ export interface ActivityLog {
   user_id: number | null;
 }
 
+export interface Bills {
+  created_at: Generated<Timestamp>;
+  farmer_id: number;
+  id: Generated<number>;
+  season: string;
+}
+
 export interface Bookings {
   acres: Numeric | null;
   asked_at: Timestamp;
@@ -51,6 +58,16 @@ export interface CalendarBlocks {
   operator_id: number | null;
   reason: string;
   starts_at: Timestamp;
+}
+
+export interface DieselFills {
+  entry_id: string;
+  filled_at: Timestamp;
+  filled_by: number;
+  id: Generated<number>;
+  job_id: number;
+  litres: Numeric;
+  machine_id: number;
 }
 
 export interface Districts {
@@ -102,15 +119,46 @@ export interface GroupRates {
   rental_type_id: number;
 }
 
+export interface JobConfirmations {
+  answer: string;
+  answered_at: Timestamp;
+  job_id: number;
+  note: string | null;
+  shown_acres: Numeric;
+  shown_amount_paise: number;
+  shown_hours: Numeric;
+  shown_stuck_hours: Numeric;
+  signature_file_id: number | null;
+  signer_name: string | null;
+}
+
 export interface Jobs {
+  area_acres: Numeric | null;
   booking_id: number;
   called_off_reason: string | null;
   created_at: Generated<Timestamp>;
   created_by: number | null;
+  finished_at: Timestamp | null;
   id: Generated<number>;
+  meter_end: Numeric | null;
+  meter_start: Numeric | null;
+  photo_file_id: number | null;
   planned_end: Timestamp;
   planned_start: Timestamp;
+  started_at: Timestamp | null;
   status: Generated<string>;
+  stuck_hours: Numeric | null;
+}
+
+export interface KhataEntries {
+  amount_paise: number;
+  bill_id: number;
+  created_at: Generated<Timestamp>;
+  id: Generated<number>;
+  job_id: number;
+  quantity: Numeric;
+  rate_paise: number;
+  unit: string;
 }
 
 export interface LoginAttempts {
@@ -203,15 +251,19 @@ export interface Villages {
 
 export interface DB {
   activity_log: ActivityLog;
+  bills: Bills;
   bookings: Bookings;
   calendar_blocks: CalendarBlocks;
+  diesel_fills: DieselFills;
   districts: Districts;
   farmer_groups: FarmerGroups;
   farmers: Farmers;
   fields: Fields;
   files: Files;
   group_rates: GroupRates;
+  job_confirmations: JobConfirmations;
   jobs: Jobs;
+  khata_entries: KhataEntries;
   login_attempts: LoginAttempts;
   machines: Machines;
   messages: Messages;

@@ -6,10 +6,12 @@ import {
   bookingListQuery,
   changeStaffInput,
   dayQuery,
+  dieselInput,
   familiesQuery,
   farmerInput,
   farmerListQuery,
   fieldInput,
+  finishInput,
   groupBookingInput,
   groupInput,
   groupRateInput,
@@ -26,13 +28,18 @@ import {
   reasonInput,
   requestListQuery,
   savePlanInput,
+  settleInput,
+  startInput,
 } from '@shared/schemas.ts';
 import { allow, clearSession, currentUser, sessionToken, setSession } from '../access.ts';
 import { parse } from '../errors.ts';
+import * as bills from '../rules/bills.ts';
 import * as bookings from '../rules/bookings.ts';
+import { dieselWeek } from '../rules/diesel.ts';
 import * as farmers from '../rules/farmers.ts';
 import * as files from '../rules/files.ts';
 import * as groups from '../rules/groups.ts';
+import * as jobs from '../rules/jobs.ts';
 import { logIn, logOut } from '../rules/login.ts';
 import { listMessages } from '../rules/messages.ts';
 import * as overview from '../rules/overview.ts';
@@ -44,6 +51,8 @@ import * as staff from '../rules/staff.ts';
 
 const office = allow('OWNER', 'MANAGER');
 const owner = allow('OWNER');
+const operator = allow('OPERATOR');
+const upload = express.raw({ type: () => true, limit: files.MAX_UPLOAD });
 const id = (params: unknown) => parse(idParam, params).id;
 
 export const api = Router();
@@ -94,15 +103,9 @@ api.post('/requests/:id/close', office, async (req, res) => {
   await requests.closeRequest(req.user!, id(req.params), parse(reasonInput, req.body).reason);
   res.json({ ok: true });
 });
-api.post(
-  '/voice-notes',
-  office,
-  express.raw({ type: () => true, limit: files.MAX_UPLOAD }),
-  async (req, res) => {
-    const content = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-    res.status(201).json(await files.saveVoiceNote(req.user!, content));
-  },
-);
+api.post('/voice-notes', office, upload, async (req, res) => {
+  res.status(201).json(await files.saveFile(req.user!, 'VOICE_NOTE', req.body));
+});
 api.get('/files/:id', office, async (req, res) => {
   const file = await files.findFile(id(req.params));
   res.type(file.mime).sendFile(file.path);
@@ -205,6 +208,50 @@ api.post('/plan/operator-back', office, async (req, res) => {
   const { operatorId, day } = parse(backInput, req.body);
   await plan.endLeave(req.user!, operatorId, day);
   res.json({ ok: true });
+});
+
+// The job sheet on the operator's phone. Each operator reaches only their own jobs
+api.get('/my/jobs', operator, async (req, res) => {
+  res.json(await jobs.myJobs(req.user!));
+});
+api.post('/my/photos', operator, upload, async (req, res) => {
+  res.status(201).json(await files.saveFile(req.user!, 'FIELD_PHOTO', req.body));
+});
+api.post('/my/signatures', operator, upload, async (req, res) => {
+  res.status(201).json(await files.saveFile(req.user!, 'SIGNATURE', req.body));
+});
+api.post('/my/jobs/:id/start', operator, async (req, res) => {
+  await jobs.startJob(req.user!, id(req.params), parse(startInput, req.body));
+  res.json({ ok: true });
+});
+api.post('/my/jobs/:id/diesel', operator, async (req, res) => {
+  await jobs.addDiesel(req.user!, id(req.params), parse(dieselInput, req.body));
+  res.json({ ok: true });
+});
+api.post('/my/jobs/:id/finish', operator, async (req, res) => {
+  await jobs.finishJob(req.user!, id(req.params), parse(finishInput, req.body));
+  res.json({ ok: true });
+});
+
+// What the operators recorded, the bills that follow, and the diesel
+api.get('/jobs/held', office, async (_req, res) => {
+  res.json(await jobs.heldJobs());
+});
+api.get('/jobs/:id', office, async (req, res) => {
+  res.json(await jobs.jobRecord(id(req.params)));
+});
+api.post('/jobs/:id/settle', office, async (req, res) => {
+  await jobs.settleJob(req.user!, id(req.params), parse(settleInput, req.body));
+  res.json({ ok: true });
+});
+api.get('/bills', office, async (req, res) => {
+  res.json(await bills.listBills(parse(pageQuery, req.query).page));
+});
+api.get('/bills/:id', office, async (req, res) => {
+  res.json(await bills.getBill(id(req.params)));
+});
+api.get('/diesel', office, async (_req, res) => {
+  res.json(await dieselWeek());
 });
 
 // Staff accounts, for the owner only

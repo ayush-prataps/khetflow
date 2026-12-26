@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import type { z } from 'zod';
-import type { BookingListName, Crop, Source } from '@shared/labels.ts';
+import type { BookingListName, Crop, JobStatus, Source } from '@shared/labels.ts';
 import type { bookingListQuery } from '@shared/schemas.ts';
 import { timeGivenFrom } from '@shared/plan.ts';
 import { today } from '../clock.ts';
@@ -209,11 +209,11 @@ export async function listBookings({
     .selectAll()
     .select(turnInQueue.as('turn'))
     .select(
-      sql<BookingListName>`CASE WHEN status = 'SCHEDULED' THEN 'HAS_TIME'
+      sql<BookingListName>`CASE WHEN status = 'DONE' THEN 'DONE' WHEN status = 'SCHEDULED' THEN 'HAS_TIME'
         WHEN unit <> 'DAY' AND wanted_from > ${lastDayToPlan()} THEN 'LATER'
         ELSE 'NEEDS_TIME' END`.as('list'),
     )
-    .where('status', 'in', ['WAITING', 'SCHEDULED'])
+    .where('status', '<>', 'CANCELLED')
     .where(
       rentalTypeId ? sql<boolean>`rental_type_id = ${rentalTypeId}` : sql<boolean>`unit <> 'DAY'`,
     );
@@ -225,12 +225,16 @@ export async function listBookings({
       .innerJoin('rental_types as r', 'r.id', 'b.rental_type_id')
       .leftJoin('fields as x', 'x.id', 'b.field_id')
       .leftJoin('jobs as j', (join) =>
-        join.onRef('j.booking_id', '=', 'b.id').on('j.status', '=', 'PLANNED'),
+        join.onRef('j.booking_id', '=', 'b.id').on('j.status', '<>', 'CALLED_OFF'),
       )
       .select(['b.id', 'b.token_no', 'b.turn', 'b.asked_at', 'b.wanted_from', 'b.wanted_to'])
       .select(['b.acres', 'b.farmer_id', 'b.rate_paise', 'b.unit', 'j.planned_start'])
+      .select(['j.id as job_id', 'j.finished_at'])
+      .select((eb) => eb.ref('j.status').$castTo<JobStatus | null>().as('job_status'))
       .select(['f.name as farmer', 'v.name as village', 'r.name as rental', 'x.name as field'])
       .where('b.list', '=', list)
+      // Work still to do is read from the top, finished work from the latest.
+      .orderBy('j.finished_at', 'desc')
       .orderBy('j.planned_start')
       .orderBy('b.asked_at')
       .orderBy('b.id')
@@ -251,6 +255,7 @@ export async function listBookings({
       NEEDS_TIME: totalOf('NEEDS_TIME'),
       LATER: totalOf('LATER'),
       HAS_TIME: totalOf('HAS_TIME'),
+      DONE: totalOf('DONE'),
     },
     pageSize: PAGE,
   };
@@ -259,6 +264,13 @@ export async function listBookings({
 export async function cancelBooking(user: CurrentUser, id: number, reason: string) {
   await db.transaction().execute(async (tx) => {
     await lockPlan(tx);
+    const underWay = await tx
+      .selectFrom('jobs')
+      .select('id')
+      .where('booking_id', '=', id)
+      .where('status', '=', 'STARTED')
+      .executeTakeFirst();
+    if (underWay) throw new AppError(409, 'The operator has already started this job.');
     const booking = await tx
       .updateTable('bookings')
       .set({ status: 'CANCELLED', cancelled_reason: reason })
@@ -266,7 +278,7 @@ export async function cancelBooking(user: CurrentUser, id: number, reason: strin
       .where('status', 'in', ['WAITING', 'SCHEDULED'])
       .returning('id')
       .executeTakeFirst();
-    if (!booking) throw new AppError(409, 'This booking is already cancelled.');
+    if (!booking) throw new AppError(409, 'This booking is already done or cancelled.');
     await dropJob(tx, id, `Booking cancelled: ${reason}`);
     await logActivity(tx, user.id, 'Cancelled booking', 'booking', id, reason);
   });

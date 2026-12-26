@@ -14,6 +14,7 @@ export const logActivity = (
     | 'group'
     | 'staff'
     | 'rental'
+    | 'job'
     | 'district',
   entityId: number,
   note?: string,

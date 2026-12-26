@@ -26,20 +26,43 @@ const AUDIO = [
   },
 ];
 
-export async function saveVoiceNote(user: CurrentUser | null, content: Buffer) {
-  const type = AUDIO.find((audio) => content.length > 12 && audio.matches(content));
-  if (!type)
-    throw new AppError(
-      400,
-      'That is not a voice note we can play. Use an OGG, M4A, MP3 or WAV file.',
-    );
+const JPEG = {
+  mime: 'image/jpeg',
+  ext: 'jpg',
+  matches: (b: Buffer) => b.toString('hex', 0, 3) === 'ffd8ff',
+};
+const PNG = {
+  mime: 'image/png',
+  ext: 'png',
+  matches: (b: Buffer) => b.toString('hex', 0, 8) === '89504e470d0a1a0a',
+};
+const KINDS = {
+  VOICE_NOTE: {
+    types: AUDIO,
+    refusal: 'That is not a voice note we can play. Use an OGG, M4A, MP3 or WAV file.',
+  },
+  FIELD_PHOTO: { types: [JPEG, PNG], refusal: 'That is not a photo. Please take it again.' },
+  SIGNATURE: { types: [PNG], refusal: 'The signature did not arrive properly. Please sign again.' },
+};
+
+export async function saveFile(
+  user: CurrentUser | null,
+  kind: keyof typeof KINDS,
+  content: unknown,
+) {
+  const { types, refusal } = KINDS[kind];
+  const type =
+    Buffer.isBuffer(content) &&
+    content.length > 12 &&
+    types.find((one) => one.matches(content as Buffer));
+  if (!type) throw new AppError(400, refusal);
   const name = `${randomBytes(16).toString('hex')}.${type.ext}`;
   await mkdir(config.uploadsDir, { recursive: true });
   await writeFile(path.join(config.uploadsDir, name), content);
   return db
     .insertInto('files')
     .values({
-      kind: 'VOICE_NOTE',
+      kind,
       mime: type.mime,
       size_bytes: content.length,
       path: name,

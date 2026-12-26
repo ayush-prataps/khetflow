@@ -153,7 +153,7 @@ async function workOut(tx: Db, change: PlanChange, asOf: Date) {
       .leftJoin('bookings as b', 'b.id', 'j.booking_id')
       .leftJoin('fields as x', 'x.id', 'b.field_id')
       .select(['c.machine_id', 'c.operator_id', 'c.reason', 'c.job_id', 'c.starts_at', 'c.ends_at'])
-      .select(['x.village_id', 'j.booking_id'])
+      .select(['x.village_id', 'j.booking_id', 'j.status'])
       .where('c.ends_at', '>', atHour(dayOf(asOf), 0))
       .orderBy('c.id')
       .execute(),
@@ -170,7 +170,10 @@ async function workOut(tx: Db, change: PlanChange, asOf: Date) {
     .map((block) =>
       change.kind === 'RAIN' && block.reason === 'RAIN' && block.ends_at > atHour(change.from, 0)
         ? { ...block, ends_at: atHour(change.from, 0) }
-        : block,
+        : // Still at work after its time was up: nobody knows when it ends, so not today.
+          block.status === 'STARTED' && block.ends_at < asOf
+          ? { ...block, ends_at: atHour(dayOf(asOf), 24) }
+          : block,
     )
     .filter((block) => block.ends_at > block.starts_at);
   const blocksOf = (key: 'machine_id' | 'operator_id', id: number) =>
@@ -207,7 +210,7 @@ async function workOut(tx: Db, change: PlanChange, asOf: Date) {
         one.blocks.some((block) => block.village === null && block.from < ends && block.to > starts)
       )
         throw invalid({ from: `${operator?.name} is already away on one of these days` });
-      const from = Math.max(starts, ...one.blocks.filter((b) => b.from < starts).map((b) => b.to));
+      const from = Math.max(starts, ...one.blocks.filter((b) => b.from < ends).map((b) => b.to));
       if (from >= ends) continue;
       one.blocks.push({ from, to: ends, village: null, bookingId: null });
       const who = change.kind === 'RAIN' ? { machineId: one.id } : { operatorId: one.id };
@@ -404,8 +407,8 @@ export async function daysFrom(first: string) {
   const [jobs, rain] = await Promise.all([
     db
       .selectFrom('jobs')
-      .select('planned_start')
-      .where('status', '=', 'PLANNED')
+      .select(['planned_start', 'status'])
+      .where('status', '<>', 'CALLED_OFF')
       .where('planned_start', '>=', from)
       .where('planned_start', '<', to)
       .execute(),
@@ -420,9 +423,12 @@ export async function daysFrom(first: string) {
   ]);
   return Array.from({ length: DAYS_SHOWN }, (_, i) => {
     const day = addDays(first, i);
+    const ofDay = jobs.filter((job) => dayOf(job.planned_start) === day);
     return {
       day,
-      jobs: jobs.filter((job) => dayOf(job.planned_start) === day).length,
+      jobs: ofDay.length,
+      working: ofDay.filter((job) => job.status === 'STARTED').length,
+      finished: ofDay.filter((job) => job.status === 'HELD' || job.status === 'DONE').length,
       rain: rain.some(
         (block) => block.starts_at < atHour(day, 24) && block.ends_at > atHour(day, 0),
       ),
@@ -462,7 +468,7 @@ export async function planDay(day: string) {
       .leftJoin('villages as v', 'v.id', 'x.village_id')
       .select(['c.id', 'c.machine_id', 'c.operator_id', 'c.reason', 'c.job_id'])
       .select(['c.starts_at as from', 'c.ends_at as to'])
-      .select(['b.token_no', 'b.acres', 'b.farmer_id', 'r.name as rental'])
+      .select(['b.token_no', 'b.acres', 'b.farmer_id', 'r.name as rental', 'j.status'])
       .select(['f.name as farmer', 'f.phone', 'x.name as field', 'v.name as village'])
       .select(
         // Drive from the job before it on the same day, by the same machine or operator.
