@@ -59,6 +59,7 @@ function GroupForm({
     villageId: '',
   });
   const rental = useRental(values.rentalTypeId);
+  const agreed = groups.find((group) => group.id === Number(values.groupId))?.rates;
   const from = values.groupId
     ? `groupId=${values.groupId}`
     : values.villageId
@@ -74,12 +75,12 @@ function GroupForm({
     onSaved,
   );
 
-  const alreadyWaiting = (family: Family, fieldId: number) =>
-    family.waiting.find(
+  const alreadyBooked = (family: Family, fieldId: number) =>
+    family.booked.find(
       (booking) => booking.field_id === fieldId && booking.rental_type_id === values.rentalTypeId,
     );
   const canBook = (family: Family) =>
-    family.fields.filter((field) => !alreadyWaiting(family, field.id));
+    family.fields.filter((field) => !alreadyBooked(family, field.id));
   const picked = (families.data ?? []).flatMap((family) =>
     canBook(family)
       .filter((field) => chosen[family.id] === field.id)
@@ -135,13 +136,14 @@ function GroupForm({
           value={values.callerPhone}
           onChange={(event) => set('callerPhone', event.target.value)}
           error={errors.callerPhone}
-          hint="They get one message saying it is done"
+          hint="Every family keeps the time of this call"
         />
         <RentalPicker
           value={values.rentalTypeId}
           onChange={(id) => set('rentalTypeId', id)}
           error={errors.rentalTypeId}
           machinesOnly
+          agreed={agreed}
         />
         <CropAndDates values={values} showCrop errors={errors} onChange={change} />
       </div>
@@ -207,7 +209,8 @@ function GroupForm({
             </Button>
             <p className="text-soft">
               {acres(total)}
-              {rental && `, ${price(rental)}`}
+              {rental && `, ${price(rental, agreed)}`}
+              {values.villageId && '. Group members get their agreed rate.'}
             </p>
           </div>
         </div>
@@ -238,7 +241,7 @@ function FamilyRow(props: {
       {!family.fields.length ? (
         <span className="text-soft">No field saved</span>
       ) : !free.length ? (
-        <span className="text-soft">Already waiting</span>
+        <span className="text-soft">Already booked</span>
       ) : free.length === 1 ? (
         <span className="tabular-nums">{acres(free[0]!.area_acres)}</span>
       ) : (

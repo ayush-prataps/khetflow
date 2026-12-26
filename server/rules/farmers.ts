@@ -86,8 +86,8 @@ export function families(filter: { villageId?: number; groupId?: number }) {
         .selectFrom('bookings as b')
         .select(['b.field_id', 'b.rental_type_id', 'b.token_no'])
         .whereRef('b.farmer_id', '=', 'f.id')
-        .where('b.status', '=', 'WAITING'),
-    ).as('waiting'),
+        .where('b.status', 'in', ['WAITING', 'SCHEDULED']),
+    ).as('booked'),
   );
   if (filter.villageId) query = query.where('f.village_id', '=', filter.villageId);
   if (filter.groupId) query = query.where('f.group_id', '=', filter.groupId);
@@ -111,7 +111,10 @@ export async function getFarmer(id: number) {
         'b.acres',
         'b.asked_at',
       ])
-      .select(['r.name as rental', 'x.name as field'])
+      .leftJoin('jobs as j', (join) =>
+        join.onRef('j.booking_id', '=', 'b.id').on('j.status', '=', 'PLANNED'),
+      )
+      .select(['r.name as rental', 'x.name as field', 'j.planned_start'])
       .where('b.farmer_id', '=', id)
       .orderBy('b.id', 'desc')
       .limit(50)

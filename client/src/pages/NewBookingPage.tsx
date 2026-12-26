@@ -24,7 +24,7 @@ import {
   useRental,
 } from '../components/WhatAndWhen.tsx';
 import { api } from '../lib/api.ts';
-import { useForm, useSave } from '../lib/hooks.ts';
+import { useForm, useLookups, useSave } from '../lib/hooks.ts';
 import type { BookingSaved, FarmerDetail, RequestRow } from '../lib/types.ts';
 
 export function NewBookingPage() {
@@ -136,6 +136,7 @@ function BookingForm(props: {
     fieldId: farmer.fields.length === 1 ? farmer.fields[0]!.id : (null as number | null),
   });
   const rental = useRental(values.rentalTypeId);
+  const agreed = useLookups().data?.groups.find((group) => group.id === farmer.group_id)?.rates;
   const onField = needsField(rental);
   const save = useSave(
     (input: object) => api.post<BookingSaved>('/bookings', input),
@@ -173,6 +174,7 @@ function BookingForm(props: {
       <RentalPicker
         value={values.rentalTypeId}
         onChange={(id) => set('rentalTypeId', id)}
+        agreed={agreed}
         error={errors.rentalTypeId}
       />
       {onField && (
@@ -213,7 +215,7 @@ function BookingForm(props: {
               Book {rental.name}
             </Button>
             <p className="text-soft">
-              {price(rental)}.{' '}
+              {price(rental, agreed)}.{' '}
               {onField
                 ? 'The bill follows what is measured on the day.'
                 : 'A deposit of ₹1,000 is taken when they collect it.'}

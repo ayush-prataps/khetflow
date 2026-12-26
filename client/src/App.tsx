@@ -10,11 +10,22 @@ import { LoginPage } from './pages/LoginPage.tsx';
 import { MachinesPage } from './pages/MachinesPage.tsx';
 import { MessagesPage } from './pages/MessagesPage.tsx';
 import { NewBookingPage } from './pages/NewBookingPage.tsx';
+import { PlanChangePage } from './pages/PlanChangePage.tsx';
+import { PlanPage } from './pages/PlanPage.tsx';
+import { QueuePage } from './pages/QueuePage.tsx';
 import { RequestsPage } from './pages/RequestsPage.tsx';
 import { StaffHomePage } from './pages/StaffHomePage.tsx';
 import { TodayPage } from './pages/TodayPage.tsx';
 
-export function App() {
+/** The booking order is open to everyone. Everything else needs a login. */
+export const App = () => (
+  <Routes>
+    <Route path="/queue" element={<QueuePage />} />
+    <Route path="*" element={<StaffApp />} />
+  </Routes>
+);
+
+function StaffApp() {
   const user = useUser();
   return (
     <Loaded query={user}>
@@ -29,6 +40,8 @@ export function App() {
               <Route path="bookings" element={<BookingsPage />} />
               <Route path="bookings/new" element={<NewBookingPage />} />
               <Route path="bookings/group" element={<GroupBookingPage />} />
+              <Route path="plan" element={<PlanPage />} />
+              <Route path="plan/change" element={<PlanChangePage />} />
               <Route path="farmers" element={<FarmersPage />} />
               <Route path="farmers/:id" element={<FarmerPage />} />
               <Route path="machines" element={<MachinesPage />} />

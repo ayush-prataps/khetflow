@@ -9,6 +9,8 @@ import type {
 import type { CurrentUser } from '../../../server/rules/login.ts';
 import type { listMessages } from '../../../server/rules/messages.ts';
 import type { fleet, lookups, todayView } from '../../../server/rules/overview.ts';
+import type { planDay, previewPlan } from '../../../server/rules/plan.ts';
+import type { publicQueue } from '../../../server/rules/queue.ts';
 import type { getRequest, listRequests } from '../../../server/rules/requests.ts';
 
 // Dates travel as text.
@@ -37,3 +39,10 @@ export type BookingRow = BookingList['rows'][number];
 export type BookingSaved = Result<typeof createBookings>[number];
 export type MessageList = Result<typeof listMessages>;
 export type RentalType = Lookups['rentalTypes'][number];
+export type AgreedRate = Lookups['groups'][number]['rates'][number];
+export type PlanDay = Result<typeof planDay>;
+export type PlanRow = PlanDay['machines'][number] | PlanDay['operators'][number];
+export type PlanBlock = PlanRow['blocks'][number];
+export type PlanPreview = Result<typeof previewPlan>;
+export type PlanMove = PlanPreview['moves'][number];
+export type PublicQueue = Result<typeof publicQueue>;

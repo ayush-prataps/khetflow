@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { loginInput } from '@shared/schemas.ts';
 import { PhoneBox, TextBox } from '../components/form.tsx';
 import { Brand } from '../components/Shell.tsx';
@@ -63,6 +64,11 @@ export function LoginPage() {
         <Button type="submit" busy={logIn.isPending} className="w-full">
           Log in
         </Button>
+        <p className="text-center">
+          <Link to="/queue" className="text-leaf font-medium">
+            See the booking order
+          </Link>
+        </p>
       </form>
     </main>
   );

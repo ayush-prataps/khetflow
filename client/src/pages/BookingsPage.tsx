@@ -2,22 +2,32 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { acres, dayAndTime, dayRange } from '@shared/format.ts';
+import { BOOKING_STATUS, type BookingStatus } from '@shared/labels.ts';
 import { ReasonDialog } from '../components/ReasonDialog.tsx';
+import { RentalTabs } from '../components/RentalTabs.tsx';
 import { Button, ButtonLink, Empty, Loaded, PageHeader, Pager } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useLookups } from '../lib/hooks.ts';
 import type { BookingList, BookingRow } from '../lib/types.ts';
+
+const SHOWN: BookingStatus[] = ['WAITING', 'SCHEDULED'];
 
 export function BookingsPage() {
   const [address, setAddress] = useSearchParams();
   const types = useLookups().data?.rentalTypes;
   const rentalTypeId =
     Number(address.get('rental')) || types?.find((type) => type.code === 'SEED_DRILL')?.id;
+  const status = SHOWN.find((one) => one === address.get('status')) ?? 'WAITING';
   const [page, setPage] = useState(1);
+  const show = (changes: Record<string, string>) => {
+    setAddress({ ...Object.fromEntries(address), ...changes }, { replace: true });
+    setPage(1);
+  };
   const [cancelling, setCancelling] = useState<BookingRow | null>(null);
   const bookings = useQuery({
-    queryKey: ['bookings', rentalTypeId, page],
-    queryFn: () => api.get<BookingList>(`/bookings?rentalTypeId=${rentalTypeId}&page=${page}`),
+    queryKey: ['bookings', rentalTypeId, status, page],
+    queryFn: () =>
+      api.get<BookingList>(`/bookings?rentalTypeId=${rentalTypeId}&status=${status}&page=${page}`),
     enabled: !!rentalTypeId,
     placeholderData: keepPreviousData,
   });
@@ -27,29 +37,28 @@ export function BookingsPage() {
         title="Bookings"
         note="Whoever asked first picks first. A missed call counts from the time it rang."
       >
+        <ButtonLink to={`/queue?rental=${rentalTypeId ?? ''}`} look="plain">
+          Order everyone can see
+        </ButtonLink>
         <ButtonLink to="/bookings/group" look="plain">
           Book for many families
         </ButtonLink>
       </PageHeader>
-      <div
-        role="tablist"
-        aria-label="Machine or tool"
-        className="border-line mb-2 flex gap-1 overflow-x-auto border-b"
-      >
-        {types?.map((type) => (
-          <button
-            key={type.id}
-            type="button"
-            role="tab"
-            aria-selected={type.id === rentalTypeId}
-            onClick={() => {
-              setAddress({ rental: String(type.id) }, { replace: true });
-              setPage(1);
-            }}
-            className="aria-selected:border-leaf aria-selected:text-leaf-dark text-soft min-h-11 border-b-2 border-transparent px-3 whitespace-nowrap aria-selected:font-medium"
+      <RentalTabs
+        types={types ?? []}
+        value={rentalTypeId}
+        onChange={(id) => show({ rental: String(id) })}
+      />
+      <div className="my-3 flex gap-2">
+        {SHOWN.map((one) => (
+          <Button
+            key={one}
+            look={one === status ? 'primary' : 'plain'}
+            aria-pressed={one === status}
+            onClick={() => show({ status: one })}
           >
-            {type.name}
-          </button>
+            {BOOKING_STATUS[one]}
+          </Button>
         ))}
       </div>
       <Loaded query={bookings}>
@@ -69,7 +78,11 @@ export function BookingsPage() {
             </>
           ) : (
             <div className="mt-4">
-              <Empty title="Nobody is waiting for this." />
+              <Empty
+                title={
+                  status === 'WAITING' ? 'Nobody is waiting for this.' : 'Nothing is planned yet.'
+                }
+              />
             </div>
           )
         }
@@ -77,7 +90,7 @@ export function BookingsPage() {
       {cancelling && (
         <ReasonDialog
           title={`Cancel booking ${cancelling.token_no}?`}
-          note={`${cancelling.farmer} loses this place in the queue. No message is sent, so please tell them by phone.`}
+          note={`${cancelling.farmer} loses this ${cancelling.planned_start ? 'planned time' : 'place in the queue'}. No message is sent, so please tell them by phone.`}
           examples={['Farmer asked to cancel', 'Hired from someone else', 'Booked twice']}
           action="Cancel booking"
           save={(reason) => api.post(`/bookings/${cancelling.id}/cancel`, { reason })}
@@ -90,7 +103,9 @@ export function BookingsPage() {
 
 const BookingItem = ({ booking, onCancel }: { booking: BookingRow; onCancel: () => void }) => (
   <li className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-x-3 py-3 md:grid-cols-[2.5rem_1.3fr_1.3fr_1fr_auto]">
-    <span className="text-leaf text-xl font-semibold tabular-nums">{booking.turn}</span>
+    <span className="text-leaf text-xl font-semibold tabular-nums">
+      {booking.planned_start ? '' : booking.turn}
+    </span>
     <div>
       <Link to={`/farmers/${booking.farmer_id}`} className="font-medium hover:underline">
         {booking.farmer}
@@ -105,7 +120,15 @@ const BookingItem = ({ booking, onCancel }: { booking: BookingRow; onCancel: () 
         Needed {dayRange(booking.wanted_from, booking.wanted_to)}
       </span>
     </p>
-    <p className="text-soft col-start-2 md:col-start-auto">Asked {dayAndTime(booking.asked_at)}</p>
+    {booking.planned_start ? (
+      <p className="col-start-2 font-medium md:col-start-auto">
+        {dayAndTime(booking.planned_start)}
+      </p>
+    ) : (
+      <p className="text-soft col-start-2 md:col-start-auto">
+        Asked {dayAndTime(booking.asked_at)}
+      </p>
+    )}
     <Button
       look="quiet"
       onClick={onCancel}

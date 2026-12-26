@@ -64,42 +64,44 @@ While building, one command starts both the React app and Express. For the demo,
 
 | Role | Screens |
 |---|---|
-| Manager | Today, Requests, Farmers, Plan (day view), Queue, Tools, Bills and dues, Messages |
+| Manager | Today, Requests, Bookings, Plan (day view), Farmers, Machines, Tools, Bills and dues, Messages |
 | Operator (phone) | My jobs, Job sheet, Report breakdown, My hours |
 | Mechanic (phone) | Breakdowns, Servicing, Spare parts |
-| Owner | Overview, Machines, Money owed, Operator pay, Loans and subsidy, Rates. Can also open every manager screen |
+| Owner | Every manager screen, plus: changing the rates agreed with farmer groups, Overview, Money owed, Operator pay, Loans and subsidy |
 | Anyone, no login | Queue page (name, village, turn; no phone numbers), own bill by private link |
 
 ## Planning
 
 **The rule for farmers:** whoever asked first picks first.
 
-The planner takes waiting bookings in the order they were asked. Each gets the earliest time, on or after the day the farmer wants, when every needed machine and an operator are free, drive time included. The manager sees the plan before saving it.
+The planner takes waiting bookings in the order they were asked. Each gets the earliest time, on or after the day the farmer wants, when every needed machine and an operator are free, drive time included. Among free machines, the shortest drive wins. A time already promised is never given to someone else.
 
-**When plans break**, there is one flow for all causes. The order matters, because the database refuses to block a machine that still has jobs on it:
+**One flow for every change** ("Plan waiting bookings", rain, operator away):
 
 ```mermaid
 flowchart LR
-  A[Lock the machine or operator] --> B[Stop the running job at the real time] --> C[Call off only jobs inside the blocked time] --> D[Block the calendar] --> E[Tell mechanic and farmers] --> F[Manager picks from the offered times] --> G[Farmers get the new time]
+  A[Staff choose the change] --> B[Planner works out the new times] --> C[Preview: nothing saved] --> D[Save: same plan worked out again under a lock] --> E{Still the same?}
+  E -- yes --> F[Saved in one transaction]
+  E -- no --> C
 ```
 
-**Breakdown or sudden absence**
+- The preview carries a fingerprint of the plan. If anyone books, cancels or plans in between, saving is refused and the new plan is shown. So what staff saw is exactly what is saved.
+- **Rain** blocks every machine from the first wet day and re-plans all jobs from then on in queue order, so earlier callers go first on the next dry day. Longer rain replaces the first guess. "Dry from" opens the days again; jobs already moved keep their new times.
+- **Operator away** first looks for another operator at the same time. Only jobs nobody can take over move.
+- The old job is called off with its reason and kept as history. The booking keeps its place.
+- The planner itself (`server/rules/planner.ts`) has no database in it: calendar in, plan out. If it ever made a mistake, the database would refuse the save.
 
-1. The operator reports it. Steps A to E are one transaction: all of it happens or none of it.
-2. Only jobs that overlap the expected repair time are called off. Until the mechanic gives a time, that is the rest of today. If the mechanic extends it, the newly covered jobs go through the same steps. If the machine is ready early, it is free early.
-3. Those farmers are told at once: the machine broke down, your turn is kept, a new time is coming.
-4. The manager sees the affected jobs in queue order, each with an offer already worked out: **the other harvester at the same time**, or else whichever harvester is free first, drive time included. Jobs already promised on the other harvester are not moved.
-5. Saving sends the new times. Until then these jobs stay in red at the top of the "Today" page.
+### Still to come
 
-**Rain or planned leave:** the manager sees the new plan first, then everything is saved in one transaction. Rain re-plans every job from that day on in the same order, so rained-off farmers go first on the next dry day.
+**A job running late (slice 3, with the operator's job sheet).** The machine must not look free. A job keeps its planned and real times separately, and three things protect the machine:
 
-**When a job runs late,** the machine must not look free. A job keeps its planned and real times separately, and three things protect the machine:
-
-1. **"Running late" button** on the operator's screen: +30 minutes, +1 hour or +2 hours. In one transaction the hold on the machine and operator is stretched, the next jobs slide by just enough, and those farmers are told now, not when they are already waiting.
+1. **"Running late" button** on the operator's screen: +30 minutes, +1 hour or +2 hours. In one transaction the hold on the machine and operator is stretched and the next jobs slide by just enough.
 2. **Nobody pressed it:** once the planned end passes, the operator's phone asks "Finished, or need more time?" and the manager sees the job marked late.
-3. **The database refuses** new jobs that day for a machine or operator still on an unfinished job past its time. Other days can still be booked. It opens again when the job is finished or given a new end.
+3. **The database refuses** new jobs that day for a machine or operator still on an unfinished job past its time. Other days can still be booked.
 
-The real end time is always accepted, because it is a fact and not a promise. A later job that no longer fits in the day, or whose other machine is taken, goes to the manager's list.
+The real end time is always accepted, because it is a fact and not a promise.
+
+**Breakdown (slice 4, with the mechanic's screens).** The operator reports it. In one transaction the machine is locked, jobs inside the expected repair time are called off, the calendar is blocked and the mechanic is alerted. Until the mechanic gives a time, that is the rest of today. The affected farmers are told, and the manager sees each job with an offer worked out: **the other harvester at the same time**, or else whichever is free first.
 
 ## The operator's phone
 
@@ -185,17 +187,17 @@ Clock times assume a 9 AM start on 26 December.
 |---|---|---|
 | 0 Design | 9:00 - 10:30 | These documents |
 | 1 Requests and bookings | 10:30 - 13:30 | Missed call to booking to Hindi message; sarpanch's twenty families; first "Today" page |
-| 2 Planning | 13:30 - 17:00 | Day view, clash refused, public queue, group rate, one flow for rain, leave and breakdown |
+| 2 Planning | 13:30 - 17:00 | Day view, clash refused, public queue, group rate, one flow for the queue, rain and leave |
 | 3 Job to payment | 17:00 - 20:30 | Operator phone job sheet, bill, part payment, khata, reminders |
-| 4 Tools and upkeep | 20:30 - 23:00 | Tool return with damage, service by engine hours, spares, mechanic alert, straw reaper follow-up |
+| 4 Tools and upkeep | 20:30 - 23:00 | Tool return with damage, service by engine hours, spares, breakdown and mechanic alert, straw reaper follow-up |
 | 5 Owner | 23:00 - 1:00 | Machine earnings, idle time, dues by village, pay, EMIs, subsidy, sharing |
 | Audit | 1:00 - 3:00 | Every requirement checked |
 | Innovation | 3:00 - 6:00 | Only if the audit passes and you choose it |
 | Freeze and video | 6:00 - 9:00 | Fixes, video |
 
-Two changes from the brief:
+Changes from the brief:
 
-- Moving jobs after a breakdown or an operator's absence shifts from slice 4 to slice 2, because it is the same code as rain.
+- Moving jobs when an operator is away is in slice 2, because it is the same code as rain.
 - The "Today" page starts in slice 1 and grows, so the owner's view is never missing when evaluators visit.
 
-In slice 1 the Hindi message confirms the request and queue number. From slice 2 a second message gives the date and time.
+**Each slice builds only what its section of the statement asks** (Ayush, 26 December). So there is one Hindi message, the booking confirmation. Breakdowns went back to slice 4 and running late to slice 3, where their sections are.

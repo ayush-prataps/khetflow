@@ -3,7 +3,7 @@ import { Brand, logOut } from '../components/Shell.tsx';
 import { Button, Empty, PageHeader } from '../components/ui.tsx';
 import type { User } from '../lib/types.ts';
 
-/** What operators and mechanics see until the planning slice gives them jobs. */
+/** What operators and mechanics see until the job sheet is built in slice 3. */
 export function StaffHomePage({ user }: { user: User }) {
   return (
     <>
@@ -15,12 +15,8 @@ export function StaffHomePage({ user }: { user: User }) {
       </header>
       <main className="mx-auto max-w-lg px-4 py-6">
         <PageHeader title={`Namaste, ${user.name}`} note={ROLES[user.role]} />
-        <Empty
-          title={
-            user.role === 'OPERATOR' ? 'No jobs for you yet.' : 'No machines need you right now.'
-          }
-        >
-          The office will add them here.
+        <Empty title="Your work list is not ready yet.">
+          Please ask the office for today&apos;s work.
         </Empty>
       </main>
     </>

@@ -43,6 +43,16 @@ export interface Bookings {
   wanted_to: string;
 }
 
+export interface CalendarBlocks {
+  ends_at: Timestamp;
+  id: Generated<number>;
+  job_id: number | null;
+  machine_id: number | null;
+  operator_id: number | null;
+  reason: string;
+  starts_at: Timestamp;
+}
+
 export interface Districts {
   acres_per_bigha: Numeric;
   id: Generated<number>;
@@ -86,6 +96,23 @@ export interface Files {
   uploaded_by: number | null;
 }
 
+export interface GroupRates {
+  group_id: number;
+  rate_paise: number;
+  rental_type_id: number;
+}
+
+export interface Jobs {
+  booking_id: number;
+  called_off_reason: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: number | null;
+  id: Generated<number>;
+  planned_end: Timestamp;
+  planned_start: Timestamp;
+  status: Generated<string>;
+}
+
 export interface LoginAttempts {
   address: string;
   at: Generated<Timestamp>;
@@ -120,9 +147,15 @@ export interface Migrations {
   name: string;
 }
 
+export interface RentalTypeMachines {
+  machine_type: string;
+  rental_type_id: number;
+}
+
 export interface RentalTypes {
   code: string;
   id: Generated<number>;
+  minutes_per_acre: number | null;
   name: string;
   rate_paise: number;
   sort_order: number;
@@ -171,15 +204,19 @@ export interface Villages {
 export interface DB {
   activity_log: ActivityLog;
   bookings: Bookings;
+  calendar_blocks: CalendarBlocks;
   districts: Districts;
   farmer_groups: FarmerGroups;
   farmers: Farmers;
   fields: Fields;
   files: Files;
+  group_rates: GroupRates;
+  jobs: Jobs;
   login_attempts: LoginAttempts;
   machines: Machines;
   messages: Messages;
   migrations: Migrations;
+  rental_type_machines: RentalTypeMachines;
   rental_types: RentalTypes;
   requests: Requests;
   sessions: Sessions;

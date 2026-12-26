@@ -1,7 +1,7 @@
 import { rupees } from '@shared/format.ts';
 import { CROPS, RENTAL_UNITS, type Crop, type RentalUnit } from '@shared/labels.ts';
 import { dayFromToday, useLookups } from '../lib/hooks.ts';
-import type { RentalType } from '../lib/types.ts';
+import type { AgreedRate, RentalType } from '../lib/types.ts';
 import { Choices, TextBox } from './form.tsx';
 
 export interface WhatAndWhenValues {
@@ -20,8 +20,12 @@ export const startingValues = (): WhatAndWhenValues => ({
 export const useRental = (id: number | null) =>
   useLookups().data?.rentalTypes.find((type) => type.id === id);
 export const needsField = (rental?: RentalType) => !!rental && rental.unit !== 'DAY';
-export const price = (rental: RentalType) =>
-  `${rupees(rental.rate_paise)} per ${RENTAL_UNITS[rental.unit as RentalUnit]}`;
+/** A farmer group's agreed rate if there is one, or else the normal rate. */
+export function price(rental: RentalType, agreed: AgreedRate[] = []) {
+  const own = agreed.find((rate) => rate.rental_type_id === rental.id);
+  const text = `${rupees(own?.rate_paise ?? rental.rate_paise)} per ${RENTAL_UNITS[rental.unit as RentalUnit]}`;
+  return own ? `${text}, agreed rate` : text;
+}
 
 /** Which machine or tool. Tools can be left out, since a group books machines for its fields. */
 export function RentalPicker(props: {
@@ -29,6 +33,7 @@ export function RentalPicker(props: {
   onChange: (id: number) => void;
   error?: string;
   machinesOnly?: boolean;
+  agreed?: AgreedRate[];
 }) {
   const types =
     useLookups().data?.rentalTypes.filter((type) => !props.machinesOnly || needsField(type)) ?? [];
@@ -49,7 +54,7 @@ export function RentalPicker(props: {
               onChange={() => props.onChange(type.id)}
             />
             <span className="block leading-snug font-medium">{type.name}</span>
-            <span className="text-soft text-sm">{price(type)}</span>
+            <span className="text-soft text-sm">{price(type, props.agreed)}</span>
           </label>
         ))}
       </div>

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
+  CalendarDays,
   CalendarPlus,
   Ellipsis,
   House,
@@ -22,6 +23,7 @@ const LINKS = [
   { to: '/', label: 'Today', icon: House },
   { to: '/requests', label: 'Requests', icon: PhoneIncoming },
   { to: '/bookings', label: 'Bookings', icon: ListOrdered },
+  { to: '/plan', label: 'Plan', icon: CalendarDays },
   { to: '/farmers', label: 'Farmers', icon: Users },
   { to: '/machines', label: 'Machines', icon: Tractor },
   { to: '/messages', label: 'Messages', icon: MessageSquareText },

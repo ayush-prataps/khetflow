@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { db } from '../db.ts';
 import { listRequests } from './requests.ts';
 
@@ -21,6 +22,14 @@ export async function lookups() {
       .innerJoin('villages as v', 'v.id', 'g.village_id')
       .leftJoin('farmers as h', 'h.id', 'g.head_farmer_id')
       .select(['g.id', 'g.name', 'v.name as village', 'h.name as head', 'h.phone as head_phone'])
+      .select((eb) =>
+        jsonArrayFrom(
+          eb
+            .selectFrom('group_rates as a')
+            .select(['a.rental_type_id', 'a.rate_paise'])
+            .whereRef('a.group_id', '=', 'g.id'),
+        ).as('rates'),
+      )
       .orderBy('g.name')
       .execute(),
   ]);
@@ -54,7 +63,7 @@ export async function todayView() {
         eb.fn.coalesce(eb.fn.sum<number>('acres'), sql<number>`0`).as('acres'),
       ])
       .where('created_at', '>=', startOfToday)
-      .where('status', '=', 'WAITING')
+      .where('status', '!=', 'CANCELLED')
       .executeTakeFirstOrThrow(),
   ]);
   return { requests: open.rows.slice(0, 6), openRequests: open.total, waiting, booked };

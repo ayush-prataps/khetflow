@@ -1,20 +1,26 @@
 import express, { Router } from 'express';
 import {
+  backInput,
   bookingInput,
   bookingListQuery,
+  dayQuery,
   familiesQuery,
   farmerInput,
   farmerListQuery,
   fieldInput,
   groupBookingInput,
+  groupRateInput,
   idParam,
   loginInput,
   newFarmerInput,
   newRequestInput,
   pageQuery,
   phoneParam,
+  planChange,
+  queueQuery,
   reasonInput,
   requestListQuery,
+  savePlanInput,
 } from '@shared/schemas.ts';
 import { allow, clearSession, currentUser, sessionToken, setSession } from '../access.ts';
 import { parse } from '../errors.ts';
@@ -24,9 +30,13 @@ import * as files from '../rules/files.ts';
 import { logIn, logOut } from '../rules/login.ts';
 import { listMessages } from '../rules/messages.ts';
 import * as overview from '../rules/overview.ts';
+import * as plan from '../rules/plan.ts';
+import { publicQueue } from '../rules/queue.ts';
+import { setGroupRate } from '../rules/rates.ts';
 import * as requests from '../rules/requests.ts';
 
 const office = allow('OWNER', 'MANAGER');
+const owner = allow('OWNER');
 const id = (params: unknown) => parse(idParam, params).id;
 
 export const api = Router();
@@ -45,6 +55,11 @@ api.post('/logout', async (req, res) => {
 });
 api.get('/me', async (req, res) => {
   res.json((await currentUser(req)) ?? null);
+});
+
+// The queue, open to everyone
+api.get('/queue', async (req, res) => {
+  res.json(await publicQueue(parse(queueQuery, req.query).rentalTypeId));
 });
 
 // Overview
@@ -135,6 +150,31 @@ api.post('/bookings/group', office, async (req, res) => {
 });
 api.post('/bookings/:id/cancel', office, async (req, res) => {
   await bookings.cancelBooking(req.user!, id(req.params), parse(reasonInput, req.body).reason);
+  res.json({ ok: true });
+});
+
+// The plan: who goes where, and when
+api.get('/plan', office, async (req, res) => {
+  res.json(await plan.planDay(parse(dayQuery, req.query).day));
+});
+api.get('/plan/preview', office, async (req, res) => {
+  res.json(await plan.previewPlan(parse(planChange, req.query)));
+});
+api.post('/plan', office, async (req, res) => {
+  const { change, version } = parse(savePlanInput, req.body);
+  res.json(await plan.savePlan(req.user!, change, version));
+});
+api.post('/plan/rain-over', office, async (req, res) => {
+  await plan.endRain(parse(dayQuery, req.body).day);
+  res.json({ ok: true });
+});
+api.post('/plan/operator-back', office, async (req, res) => {
+  const { operatorId, day } = parse(backInput, req.body);
+  await plan.endLeave(req.user!, operatorId, day);
+  res.json({ ok: true });
+});
+api.put('/group-rates', owner, async (req, res) => {
+  await setGroupRate(req.user!, parse(groupRateInput, req.body));
   res.json({ ok: true });
 });
 

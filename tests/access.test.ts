@@ -5,7 +5,7 @@ import { logInAs, PASSWORD, PHONES, send, useApp } from './helpers.ts';
 
 useApp();
 
-const OPEN_TO_ALL = ['/login', '/logout', '/me'];
+const OPEN_TO_ALL = ['/login', '/logout', '/me', '/queue'];
 // Read from the app itself, so a new address cannot be forgotten here.
 const officeAddresses = api.stack
   .flatMap(({ route }) =>
