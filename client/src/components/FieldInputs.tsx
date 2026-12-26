@@ -18,6 +18,7 @@ export function VillageSelect(props: {
   onChange: (value: string) => void;
   error?: string;
   label?: string;
+  empty?: string;
 }) {
   const { data } = useLookups();
   return (
@@ -27,7 +28,7 @@ export function VillageSelect(props: {
       onChange={(event) => props.onChange(event.target.value)}
       error={props.error}
     >
-      <option value="">Choose</option>
+      <option value="">{props.empty ?? 'Choose'}</option>
       {data?.villages.map((village) => (
         <option key={village.id} value={village.id}>
           {village.name} ({village.district})

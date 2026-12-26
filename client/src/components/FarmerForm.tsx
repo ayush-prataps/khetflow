@@ -89,7 +89,10 @@ export function FarmerForm(props: {
             values={field}
             villageId={values.villageId}
             errors={{ name: errors['field.name'], size: errors['field.size'] }}
-            onChange={(key, value) => setField((current) => ({ ...current, [key]: value }))}
+            onChange={(key, value) => {
+              setField((current) => ({ ...current, [key]: value }));
+              setErrors(({ [`field.${key}`]: _fixed, ...rest }) => rest);
+            }}
           />
         </div>
       )}

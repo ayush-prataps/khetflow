@@ -28,7 +28,7 @@ const minutesAgo = (minutes: number) => new Date(now().getTime() - minutes * 60_
 /** A time in the last five days when people really phone: between 7 am and 9 pm. */
 function callTime() {
   for (;;) {
-    const at = minutesAgo(between(200, 5 * 24 * 60));
+    const at = minutesAgo(between(40, 5 * 24 * 60));
     const hour = Number(at.toLocaleString('en-GB', { hour: '2-digit', timeZone: 'Asia/Kolkata' }));
     if (hour >= 7 && hour < 21) return at;
   }

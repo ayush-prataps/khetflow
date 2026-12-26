@@ -50,7 +50,11 @@ export function FarmersPage() {
           value={search}
           onChange={(event) => change({ search: event.target.value })}
         />
-        <VillageSelect value={villageId} onChange={(value) => change({ villageId: value })} />
+        <VillageSelect
+          empty="All villages"
+          value={villageId}
+          onChange={(value) => change({ villageId: value })}
+        />
       </div>
       <Loaded query={farmers} rows={8}>
         {({ rows, total, pageSize }) =>

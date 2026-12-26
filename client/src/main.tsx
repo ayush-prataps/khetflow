@@ -10,6 +10,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App.tsx';
+import { CrashScreen } from './components/CrashScreen.tsx';
 import { ApiError } from './lib/api.ts';
 
 const queries: QueryClient = new QueryClient({
@@ -31,7 +32,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queries}>
       <BrowserRouter>
-        <App />
+        <CrashScreen>
+          <App />
+        </CrashScreen>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   CalendarPlus,
@@ -29,14 +29,8 @@ const LINKS = [
 const ON_PHONE = LINKS.slice(0, 4);
 const UNDER_MORE = LINKS.slice(4);
 
-export function useLogOut() {
-  const queries = useQueryClient();
-  return async () => {
-    await api.post('/logout');
-    queries.clear();
-    queries.setQueryData(['me'], null);
-  };
-}
+/** Loads the page fresh, so nothing of this person's stays in the browser for the next one. */
+export const logOut = () => void api.post('/logout').finally(() => window.location.assign('/'));
 
 export const Brand = () => (
   <span className="flex items-center gap-2 text-xl font-semibold">
@@ -48,7 +42,6 @@ export const Brand = () => (
 /** The office layout: a side menu on a laptop, a bottom bar on a phone. */
 export function Shell({ user }: { user: User }) {
   const [more, setMore] = useState(false);
-  const logOut = useLogOut();
   const today = useQuery({
     queryKey: ['today'],
     queryFn: () => api.get<TodayView>('/today'),

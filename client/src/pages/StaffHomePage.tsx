@@ -1,11 +1,10 @@
 import { ROLES } from '@shared/labels.ts';
-import { Brand, useLogOut } from '../components/Shell.tsx';
+import { Brand, logOut } from '../components/Shell.tsx';
 import { Button, Empty, PageHeader } from '../components/ui.tsx';
 import type { User } from '../lib/types.ts';
 
 /** What operators and mechanics see until the planning slice gives them jobs. */
 export function StaffHomePage({ user }: { user: User }) {
-  const logOut = useLogOut();
   return (
     <>
       <header className="border-line flex items-center justify-between border-b px-4 py-2">

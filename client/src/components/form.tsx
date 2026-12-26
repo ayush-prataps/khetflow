@@ -127,7 +127,11 @@ export function Choices<Value extends string>(props: {
 /** Uses the browser's own dialog, which handles focus and the Escape key. */
 export function Dialog(props: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => ref.current?.showModal(), []);
+  useEffect(() => {
+    ref.current?.showModal();
+    // Start in the first box to fill, not on the close button.
+    ref.current?.querySelector<HTMLElement>('input:not([type=radio]), select')?.focus();
+  }, []);
   return (
     <dialog
       ref={ref}

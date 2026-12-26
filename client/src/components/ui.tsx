@@ -51,7 +51,10 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   // A new page, or the page shown after saving, always starts at the top.
-  useEffect(() => window.scrollTo(0, 0), []);
+  useEffect(() => {
+    // Braces matter: newer browsers return a value here, and React must not receive it.
+    window.scrollTo(0, 0);
+  }, []);
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div>
