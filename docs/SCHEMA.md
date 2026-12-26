@@ -76,9 +76,9 @@ Why a booking can have several jobs: **a job is one promise.** If rain or a brea
 | deposit_entries | Farmers' money we are holding, never edited | tool_rental_id, kind (taken, used for damage, returned), amount_paise, method, handled_by, at |
 | **machines** | The fleet (created in slice 1) | code, type, name, service_every_hours |
 | service_records | Servicing done | machine_id, done_at, meter_reading, labour_paise |
-| breakdowns | Reported to fixed | machine_id, job_id, problem, reported_by, reported_at, ready_at, fixed_at, repair_shop_paise (outside labour only, no parts) |
+| breakdowns | Reported to fixed | machine_id, job_id, problem, reported_by, reported_at, expected_ready_at, fixed_at, repair_shop_paise (outside labour only, no parts) |
 | spare_parts | What we should stock | name, machine_type, min_stock |
-| stock_moves | Parts in and out, never edited | part_id, quantity, **unit_cost_paise**, reason (bought, used, counted), service_record_id, breakdown_id |
+| stock_moves | Parts in and out, never edited | part_id, quantity, **total_paise**, **unit_cost_paise** (calculated from the two), reason (bought, used, counted), service_record_id, breakdown_id |
 
 #### Where the ₹1,000 deposit goes
 
@@ -101,7 +101,10 @@ With ₹600 damage: ₹600 of the deposit is used, ₹400 is handed back and the
 Diesel + operator pay + servicing labour + repair shop + parts used on it.
 
 - Buying a part records the price paid. It costs no machine anything yet; it shows as spares in store.
-- Using a part copies the average price of the stock at that moment onto that row, so later price changes never alter old figures.
+- Using a part stores its cost on that row at that moment. The row cannot be edited, so later prices never change old figures.
+- **Rounding rule:** cost of parts used = value of the stock x quantity used / quantity in stock, rounded to the nearest paisa, half a paisa upwards. The last part takes whatever value is left, so machines and shelf always add up to exactly what was paid.
+- That is why the row stores the total and not only the price of one: three belts for ₹1,000 cost ₹333.33 + ₹333.34 + ₹333.33. A unit price alone would lose a paisa.
+- A part cannot be used if the store shows none. A belt bought during a breakdown is entered as bought and used in one step.
 - A used part must name the service or breakdown, and so the machine.
 - Operator pay on a drill or reaper job is split like the income, 50/50.
 
@@ -131,6 +134,10 @@ These hold even if our code has a bug. The ones marked "tested" were tried in a 
 | An operator cannot either; leave counts as busy | Same constraint on `operator_id` | Yes |
 | There must be time to drive from the previous job and to the next one | Trigger that locks the machine or operator, then compares the gap with the drive time | Yes: 15 pairs saved at once, 0 double promises |
 | A breakdown never leaves a job promised on the broken machine | Lock the machine, call off its jobs, then block it, all in one transaction | Yes: 15 breakdowns against 15 new bookings at the same instant, 0 left promised |
+| A breakdown calls off only jobs inside the repair time | The same transaction compares each job with the expected ready time | Yes: next day's job stayed until the repair was extended |
+| A machine or operator on an overdue, unfinished job takes no new jobs that day | Trigger | Yes: same day refused, next day accepted |
+| "Running late" holds the machine even if someone books at the same instant | Lock, move the next jobs, stretch the hold | Yes: 15 pairs at once, all 15 held |
+| Part costs add up to what was paid | Total stored on every row, part locked while used | Yes: 3,000 random buys and uses, difference 0 paise |
 | A real end time is always accepted | Real times sit on the job, outside the clash rule | Yes |
 | Deposit used and refund are never typed | Generated columns | Yes: damage of ₹0, ₹600 and ₹1,400 |
 | A used part always belongs to a machine | Check constraint | Yes |
@@ -151,7 +158,7 @@ One thing the database does not check: that a job's machine and operator are hel
 - Money: whole paise in `bigint`, never decimals in JavaScript.
 - Area: acres with 2 decimals. Meter: hours with 1 decimal.
 - Balances, stock and turn in the queue are calculated from history, never stored.
-- Time: stored with time zone, shown in Indian time.
+- Time: stored with time zone, shown in Indian time. Rules that need "now" ask one database function, so tests can set the clock.
 
 ## Status words
 

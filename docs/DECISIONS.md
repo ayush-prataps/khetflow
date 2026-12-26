@@ -1,6 +1,6 @@
 # Decisions
 
-**Agreed on 26 December:** D1 (Ayush's choice of stack), D5, D6, D10, D11, D13, D20 (late fee part). **Changed after Ayush's review and waiting for his OK:** D7, D12, D19, D20, D21. The rest were proposed and not objected to. Format: what, why, what else we could have done, likely evaluator question.
+**Agreed on 26 December:** D1 (Ayush's choice of stack), D5, D6, D10, D11, D13, D20 (late fee part). **Changed after Ayush's review and waiting for his OK:** D7, D12, D19, D20, D21, D22. The rest were proposed and not objected to. Format: what, why, what else we could have done, likely evaluator question.
 
 ## D1. React app, Express API, PostgreSQL
 - **What:** Ayush's choice. TypeScript in both, one repository, input checks shared.
@@ -37,10 +37,12 @@
 - **Q: Doesn't that block everyone behind them?** They asked first. With 5 seed drills, twenty small fields take about a day.
 
 ## D7. One flow for rain, leave and breakdown
-- **What:** lock the machine or operator, stop the running job at the real time, call off the later jobs, then block the calendar. One transaction.
+- **What:** lock the machine or operator, stop the running job at the real time, call off only the jobs inside the repair time, block the calendar, tell the mechanic and those farmers. One transaction. Then the manager picks new times, with the other harvester offered first.
 - **Why:** all causes mean "these jobs need a new time". The order matters: a machine with jobs on it cannot be blocked, so the jobs must go first.
 - **Instead of:** switching the clash rule off for breakdowns, which would leave farmers promised a broken machine.
 - **Q: What if someone books the machine while the breakdown is being saved?** The lock makes one wait for the other. We tried it on 15 machines at once: every breakdown was saved and no job was left on a broken machine.
+- **Q: Why not move farmers to the other harvester automatically?** It may be far away or need an operator. The offer is worked out already, so the manager only has to agree.
+- **Q: How long is the repair?** The rest of today until the mechanic says otherwise. Changing it re-checks which jobs are affected.
 - **Q: What happens to rained-off farmers?** They keep their place, so they go first on the next dry day.
 
 ## D8. The bill comes from the job record
@@ -94,7 +96,7 @@
 
 ## D17. Leave room for offline now, decide on full offline later
 - **Why:** repeat-safe entries and "time it happened" cost little today and are painful to add later.
-- **Limit:** opening the app without any network needs HTTPS on the phone.
+- **Limit:** opening the app without any network needs an address the phone trusts. See D22.
 - **Q: What if the network drops mid-job?** The entry stays on the phone and is sent when the network returns, once only.
 
 ## D18. No GST
@@ -106,6 +108,7 @@
 - **What:** the plan is a promise, so the clash rule applies. The real time is a fact, so it is always accepted.
 - **Why:** a tractor stuck in mud finishes when it finishes. Refusing the true time would push operators to type a false one.
 - **Instead of:** one pair of times, which either loses the promise or refuses the truth.
+- **Q: Can someone book a machine that is running late?** No. "Running late" stretches the hold. If nobody pressed it, the database refuses new jobs that day until the job is finished or given a new end.
 - **Q: What about the next farmer?** In the same step, the next jobs slide by just enough and those farmers are told. If a job no longer fits, the manager gets it.
 
 ## D20. A deposit is the farmer's money, not income
@@ -115,7 +118,13 @@
 - **Q: How do you know nothing went missing?** Each returned tool's deposit list must add up to zero, and the owner sees the total held.
 
 ## D21. A spare part costs the machine that used it
-- **What:** buying records the price. Using it copies the average price of the stock onto the machine's repair.
+- **What:** buying records what was paid. Using it stores the average cost at that moment on the machine's repair, rounded to the nearest paisa. The last part takes what is left.
 - **Why:** running cost per machine is wrong without parts, and parts on the shelf are not yet anyone's cost.
 - **Instead of:** the last price paid, which does not add up to what was spent when prices change.
 - **Q: Two belts at ₹800 and two at ₹900?** Each used belt costs ₹850. After two are used, ₹1,700 is on the machine and ₹1,700 is on the shelf.
+
+## D22. The phone uses plain HTTP, and offline starts with a trusted address
+- **What:** operator screens use only features that work on `http://` over Wi-Fi. If offline is chosen, we first get a trusted address on the real phone: a USB cable with `localhost` on Android, or our own certificate.
+- **Why:** everything works on the laptop and then fails on the phone if this is ignored. We tested both addresses side by side.
+- **Instead of:** HTTPS from the start, which costs setup on every phone before anything can be shown. Or a tunnel, which needs internet.
+- **Q: Is plain HTTP safe?** Not for real use, because others on the Wi-Fi could read it. For the demo we use our own hotspot. Real use needs HTTPS, and the app has a setting ready for it.

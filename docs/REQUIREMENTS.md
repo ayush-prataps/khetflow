@@ -46,7 +46,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R29 | The real start and end of a job are always saved | A job ending 40 minutes late is saved even if the next one was due; the next jobs slide and farmers are told | 3 | - |
+| R29 | The real start and end of a job are always saved | A job ending 40 minutes late is saved even if the next one was due | 3 | - |
 | R30 | Operator works from a phone | Whole job sheet usable at 375 px width with large buttons | 3 | - |
 | R31 | Start and end hour meter readings are recorded | End below start, or start below the machine's last reading, is refused | 3 | - |
 | R32 | Area covered is recorded | Job cannot finish without it | 3 | - |
@@ -56,6 +56,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | R36 | Stuck time is recorded and settled by a rule, not an argument | Shown on the bill as not charged | 3 | - |
 | R37 | The bill follows from what was recorded | No screen has a box for a total; the database refuses a wrong amount | 3 | - |
 | R38 | Every diesel fill is noted against the machine and the job | Fill needs both; machine page shows litres per hour | 3 | - |
+| R39 | A late job warns the next farmers early and keeps its machine | Pressing "Running late" messages the next farmers; booking that machine meanwhile is refused | 3 | - |
 
 ## 5. Whitefly in August
 
@@ -77,11 +78,12 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | R50 | Machines are serviced by engine hours | Machine shows "80 hours over" | 4 | - |
 | R51 | Spare parts are stocked before the season | "Buy before season" list of parts below minimum | 4 | - |
 | R52 | A breakdown reaches the mechanic at once | Operator reports it; mechanic's screen and phone message show it | 2, 4 | - |
-| R53 | Waiting farmers are told | Each affected farmer gets a Hindi message with the new time | 2 | - |
+| R53 | Waiting farmers are told | Affected farmers get a Hindi message the moment it is reported, and a second one with the new time | 2 | - |
 | R54 | Every harvest is followed by a straw reaper booking | Finishing a harvest creates one; farmer may decline with a reason | 4 | - |
 | R55 | The farmer knows what stubble burning costs | The follow-up message says so | 4 | - |
 | R56 | A half-finished field is billed for what was done | The rest of the acres go back in the queue in the same place | 2, 3 | - |
-| R57 | A used spare part counts in the machine's cost | Fit an ₹850 belt; that machine's running cost rises by ₹850 | 4 | - |
+| R57 | A used spare part counts in the machine's cost | Fit an ₹850 belt; that machine's running cost rises by ₹850. Machines plus shelf equal what was paid, to the paisa | 4 | - |
+| R58 | A breakdown disturbs as few farmers as possible | Only jobs inside the repair time are called off; the other harvester is offered first | 2 | - |
 
 ## 7. The owner, after the wheat is sold
 
@@ -120,6 +122,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | N12 | Plain words on screen; Hindi for farmers | Reviewed each slice |
 | N13 | Simulated calls, SMS, WhatsApp and UPI are labelled as simulated | Outbox and README say so |
 | N14 | Branch per slice, small commits, main always runs | Git history |
+| N15 | Operator screens work on a phone over plain HTTP | Full job done at the laptop's Wi-Fi address; login checked on a real phone |
 
 ## Background only (no requirement)
 
@@ -157,6 +160,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | A21 | Families sharing one phone | Allowed. The same number can belong to several farmers, and staff pick from the list | |
 | A22 | Hours an operator is paid for | Hour meter hours on the job, stuck time included | |
 | A23 | Operator pay on a job with two machines | Split like the income, 50/50 | |
-| A24 | What does a used spare part cost? | The average price paid for the stock at that moment | |
+| A24 | What does a used spare part cost? | The average cost of the stock at that moment, to the nearest paisa; the last part takes what is left | |
 | A25 | The farmer is not at the field to sign | Charge is held until the manager confirms by phone | |
-| A26 | A job runs late | Later jobs that day slide automatically if they still fit | |
+| A26 | A job runs late | Later jobs that day slide automatically if they still fit. An overdue machine takes no new jobs that day | |
+| A27 | How long is a repair before the mechanic has looked? | The rest of today | |
