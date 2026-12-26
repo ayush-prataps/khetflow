@@ -3,11 +3,9 @@
 _Last updated: 27 December 2026, 03:00, after booking and calendar were joined into one step._
 
 ## Now
-Slices 1 to 4 work end to end in the copy `.claude/worktrees/simple-flow`, branch `slice-4-simple-flow`. All 135 tests, types and lint pass, and every role's screens and dialogs were used in the browser on the laptop.
+Slices 1 to 4 work end to end and are merged into `main` (27 December). All 135 tests, types and lint pass, and every role's screens and dialogs were used in the browser on the laptop. The merge is not pushed yet.
 
-**Not committed yet.** Ayush said: do not commit anything until told. The branch also holds the slice 3 fixes that are still uncommitted in the main folder on `slice-3-fixes`, so committing and merging this branch brings both.
-
-**After merging:** add `SEED_PIN` to `.env` (see `.env.example`) and run `npm run db:reset`. Two new migrations (006, 007) come with it. The reset wipes the demo data, so ask Ayush first.
+A copy of the project that was running before this needs `SEED_PIN` in `.env` (see `.env.example`) and `npm run db:reset`, because of the new migrations 006 and 007.
 
 **To check on the real iPhone:** the farmer page, the "Listen" button (needs a Hindi voice on the phone), "Machine broke down" and "Acres left to do". They were only checked in a phone-sized browser window on the laptop.
 
@@ -31,7 +29,7 @@ Slices 1 to 4 work end to end in the copy `.claude/worktrees/simple-flow`, branc
 - Added: no second tool while one is late; "Service by Mon 28 Dec" worked out from the booked jobs; a photo of the damage.
 
 ## Next
-1. Ayush tests, then says whether to commit, merge and reset the demo data.
+1. Ayush tests on the laptop and the iPhone. Bugs he reports are fixed first.
 2. Slice 5, the owner: payments, khata, reminders, machine earnings, idle time, dues by village, pay, EMIs, subsidy, sharing.
 3. Only if time is left: a real missed call through Exotel. The trial needs an account that only Ayush can open. "Try a missed call" stays as the working way.
 
