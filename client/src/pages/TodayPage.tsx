@@ -58,10 +58,11 @@ interface Step {
   to: string;
 }
 
-function stepsOf({ requests, needTime, days }: TodayView): Step[] {
+function stepsOf({ requests, needTime, days, held }: TodayView): Step[] {
   const [today, ...later] = days;
   const jobs = today!.jobs;
   const nextDay = later.find((one) => one.jobs > 0);
+  const { working, finished } = today!;
   return [
     {
       number: requests.open,
@@ -95,11 +96,26 @@ function stepsOf({ requests, needTime, days }: TodayView): Step[] {
           ? 'No jobs today, rain'
           : 'No jobs today',
       note:
-        jobs || !nextDay
-          ? 'Rain, or an operator away? Change it here'
-          : `Next: ${count(nextDay.jobs, 'job')} on ${weekday(nextDay.day)} ${day(nextDay.day)}`,
+        working || finished
+          ? [working && `${working} working now`, finished && `${finished} finished`]
+              .filter(Boolean)
+              .join(', ')
+          : jobs || !nextDay
+            ? 'Rain, or an operator away? Change it here'
+            : `Next: ${count(nextDay.jobs, 'job')} on ${weekday(nextDay.day)} ${day(nextDay.day)}`,
       action: 'See the plan',
       to: jobs || !nextDay ? '/plan' : `/plan?day=${nextDay.day}`,
+    },
+    {
+      number: held,
+      title: held
+        ? `${held === 1 ? 'finished job' : 'finished jobs'} to settle`
+        : 'No finished job to settle',
+      note: held
+        ? 'The farmer did not confirm. Call, agree, then it goes on the bill'
+        : 'If a farmer does not confirm, the job appears here',
+      action: 'Settle',
+      to: '/bills',
     },
   ];
 }
@@ -118,7 +134,11 @@ const StepRow = ({ step, isNext }: { step: Step; isNext: boolean }) => (
       look={isNext ? 'primary' : 'plain'}
       className="col-start-2 justify-self-start sm:col-start-3 sm:min-w-36"
     >
-      {step.number || step.to.startsWith('/plan') ? step.action : 'See the list'}
+      {step.number || step.to.startsWith('/plan')
+        ? step.action
+        : step.to === '/bills'
+          ? 'See the bills'
+          : 'See the list'}
     </ButtonLink>
   </li>
 );

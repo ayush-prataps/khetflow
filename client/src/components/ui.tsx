@@ -1,5 +1,5 @@
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, CircleAlert, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router';
 import type { ApiError } from '../lib/api.ts';
 
@@ -41,6 +41,18 @@ export const ButtonLink = ({
   <Link className={`${BUTTON} ${LOOKS[look]} ${className}`} {...rest} />
 );
 
+/** Big enough for a thumb in a field. */
+export const BIG = 'min-h-14 w-full text-lg sm:min-h-14';
+
+export const BackLink = ({ to, children }: { to: string; children: string }) => (
+  <Link
+    to={to}
+    className="text-leaf mb-2 -ml-1 inline-flex min-h-11 items-center gap-1 font-medium"
+  >
+    <ArrowLeft className="size-5" aria-hidden /> {children}
+  </Link>
+);
+
 export function PageHeader({
   title,
   note,
@@ -61,7 +73,7 @@ export function PageHeader({
         <h1>{title}</h1>
         {note && <p className="text-soft mt-1">{note}</p>}
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </header>
   );
 }
@@ -117,6 +129,20 @@ export const Empty = ({ title, children }: { title: string; children?: ReactNode
     <p className="font-medium">{title}</p>
     {children && <div className="text-soft mt-1">{children}</div>}
   </div>
+);
+
+/** Names on the left, facts on the right. Rows without a fact are left out. */
+export const Facts = ({ rows }: { rows: [name: string, fact: ReactNode][] }) => (
+  <dl className="grid grid-cols-[8rem_1fr] gap-y-2">
+    {rows
+      .filter(([, fact]) => fact)
+      .map(([name, fact]) => (
+        <div key={name} className="contents">
+          <dt className="text-soft">{name}</dt>
+          <dd>{fact}</dd>
+        </div>
+      ))}
+  </dl>
 );
 
 export const Loading = ({ rows = 5 }: { rows?: number }) => (

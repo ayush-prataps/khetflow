@@ -3,12 +3,14 @@ import {
   CalendarDays,
   CalendarPlus,
   Ellipsis,
+  Fuel,
   House,
   IdCard,
   ListOrdered,
   LogOut,
   MessageSquareText,
   PhoneIncoming,
+  ReceiptIndianRupee,
   Tractor,
   Users,
 } from 'lucide-react';
@@ -25,6 +27,8 @@ const LINKS = [
   { to: '/requests', label: 'Requests', icon: PhoneIncoming },
   { to: '/bookings', label: 'Bookings', icon: ListOrdered },
   { to: '/plan', label: 'Plan', icon: CalendarDays },
+  { to: '/bills', label: 'Bills', icon: ReceiptIndianRupee },
+  { to: '/diesel', label: 'Diesel', icon: Fuel },
   { to: '/farmers', label: 'Farmers', icon: Users },
   { to: '/machines', label: 'Machines', icon: Tractor },
   { to: '/messages', label: 'Messages', icon: MessageSquareText },
@@ -51,6 +55,7 @@ export function Shell({ user }: { user: User }) {
   const toDo: Record<string, number | undefined> = {
     '/requests': today?.requests.open,
     '/bookings': today?.needTime.now,
+    '/bills': today?.held,
   };
 
   return (

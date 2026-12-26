@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { acres, dayAndTime, dayRange, phoneNumber } from '@shared/format.ts';
 import { AREA_UNITS, bookingStatus, type BookingStatus } from '@shared/labels.ts';
 import { FarmerForm, FieldForm } from '../components/FarmerForm.tsx';
@@ -17,7 +17,12 @@ import {
 import { api } from '../lib/api.ts';
 import type { FarmerDetail, FarmerField } from '../lib/types.ts';
 
-const BOOKING_TONES = { WAITING: 'wait', SCHEDULED: 'good', CANCELLED: 'calm' } as const;
+const BOOKING_TONES = {
+  WAITING: 'wait',
+  SCHEDULED: 'good',
+  DONE: 'good',
+  CANCELLED: 'calm',
+} as const;
 
 export function FarmerPage() {
   const { id } = useParams();
@@ -88,7 +93,14 @@ export function FarmerPage() {
                       <li key={booking.id} className="flex items-center justify-between gap-4 py-3">
                         <div>
                           <p className="font-medium">
-                            {booking.token_no}. {booking.rental}
+                            {booking.token_no}.{' '}
+                            {booking.status === 'DONE' ? (
+                              <Link to={`/jobs/${booking.job_id}`} className="hover:underline">
+                                {booking.rental}
+                              </Link>
+                            ) : (
+                              booking.rental
+                            )}
                           </p>
                           <p className="text-soft">
                             {booking.field && `${booking.field}, ${acres(booking.acres!)}. `}

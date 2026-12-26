@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { acres, day, dayAndTime, dayRange } from '@shared/format.ts';
-import { BOOKING_LISTS, type BookingListName } from '@shared/labels.ts';
+import { BOOKING_LISTS, JOB_STATUS, type BookingListName } from '@shared/labels.ts';
 import { dayOf, PLAN_AHEAD_DAYS, timeGivenFrom } from '@shared/plan.ts';
 import { ReasonDialog } from '../components/ReasonDialog.tsx';
 import { Tabs } from '../components/Tabs.tsx';
@@ -110,10 +110,11 @@ const EMPTY = {
   NEEDS_TIME: `Every booking for the next ${PLAN_AHEAD_DAYS} days has a time.`,
   LATER: 'No bookings for later.',
   HAS_TIME: 'No booking has a time yet.',
+  DONE: 'No job is finished yet.',
 };
 
 function BookingItem({ booking, onCancel }: { booking: BookingRow; onCancel: () => void }) {
-  const { planned_start: start } = booking;
+  const { planned_start: start, job_status: status } = booking;
   const timeFrom = timeGivenFrom(booking.unit, booking.wanted_from);
   const tooEarly = !start && !!timeFrom && timeFrom > dayFromToday();
   return (
@@ -138,7 +139,9 @@ function BookingItem({ booking, onCancel }: { booking: BookingRow; onCancel: () 
         )}
       </div>
       <div className="col-start-1 md:col-start-auto">
-        {start ? (
+        {booking.finished_at ? (
+          <p className="font-medium">Finished {dayAndTime(booking.finished_at)}</p>
+        ) : start ? (
           <Link to={`/plan?day=${dayOf(start)}`} className="font-medium hover:underline">
             {dayAndTime(start)}
           </Link>
@@ -146,18 +149,26 @@ function BookingItem({ booking, onCancel }: { booking: BookingRow; onCancel: () 
           <p>Needed {dayRange(booking.wanted_from, booking.wanted_to)}</p>
         )}
         <p className="text-soft">
-          {tooEarly
-            ? `Can be given a time from ${day(timeFrom)}`
-            : `Asked ${dayAndTime(booking.asked_at)}`}
+          {status === 'STARTED' || status === 'HELD'
+            ? JOB_STATUS[status]
+            : tooEarly
+              ? `Can be given a time from ${day(timeFrom)}`
+              : `Asked ${dayAndTime(booking.asked_at)}`}
         </p>
       </div>
-      <Button
-        look="quiet"
-        className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto"
-        onClick={onCancel}
-      >
-        Cancel
-      </Button>
+      <div className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto">
+        {booking.finished_at ? (
+          <ButtonLink to={`/jobs/${booking.job_id}`} look="quiet">
+            Open
+          </ButtonLink>
+        ) : (
+          status !== 'STARTED' && (
+            <Button look="quiet" onClick={onCancel}>
+              Cancel
+            </Button>
+          )
+        )}
+      </div>
     </li>
   );
 }

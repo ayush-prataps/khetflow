@@ -21,7 +21,10 @@ const queries: QueryClient = new QueryClient({
     },
   }),
   defaultOptions: {
+    // Our server is on the same Wi-Fi or the same laptop, so having no internet changes nothing.
+    mutations: { networkMode: 'always' },
     queries: {
+      networkMode: 'always',
       retry: (tries, error) =>
         tries < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
     },

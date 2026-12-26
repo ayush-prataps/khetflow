@@ -1,11 +1,14 @@
 // What the API returns, taken straight from the server's own functions so the two cannot disagree.
+import type { getBill, listBills } from '../../../server/rules/bills.ts';
 import type { createBookings, listBookings } from '../../../server/rules/bookings.ts';
+import type { dieselWeek } from '../../../server/rules/diesel.ts';
 import type {
   families,
   farmersByPhone,
   getFarmer,
   listFarmers,
 } from '../../../server/rules/farmers.ts';
+import type { heldJobs, jobRecord, myJobs } from '../../../server/rules/jobs.ts';
 import type { CurrentUser } from '../../../server/rules/login.ts';
 import type { listMessages } from '../../../server/rules/messages.ts';
 import type { fleet, lookups, todayView } from '../../../server/rules/overview.ts';
@@ -49,4 +52,10 @@ export type PlanRow = PlanDay['machines'][number] | PlanDay['operators'][number]
 export type PlanBlock = PlanRow['blocks'][number];
 export type PlanPreview = Result<typeof previewPlan>;
 export type PlanMove = PlanPreview['moves'][number];
+export type MyJob = Result<typeof myJobs>[number];
+export type HeldJob = Result<typeof heldJobs>[number];
+export type JobRecord = Result<typeof jobRecord>;
+export type BillList = Result<typeof listBills>;
+export type Bill = Result<typeof getBill>;
+export type DieselWeek = Result<typeof dieselWeek>;
 export type PublicQueue = Result<typeof publicQueue>;
