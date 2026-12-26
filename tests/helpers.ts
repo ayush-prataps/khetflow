@@ -54,15 +54,15 @@ async function resetData() {
   await db
     .insertInto('districts')
     .values([
-      { name: 'Indore', name_hi: 'इंदौर', acres_per_bigha: 0.2755 },
-      { name: 'Dewas', name_hi: 'देवास', acres_per_bigha: 0.3444 },
+      { name: 'Indore', acres_per_bigha: 0.2755 },
+      { name: 'Dewas', acres_per_bigha: 0.3444 },
     ])
     .execute();
   await db
     .insertInto('villages')
     .values([
-      { district_id: 1, name: 'Sanwer', name_hi: 'सांवेर', lat: 22.974, lng: 75.827 },
-      { district_id: 2, name: 'Barotha', name_hi: 'बरोठा', lat: 22.892, lng: 76.176 },
+      { district_id: 1, name: 'Sanwer', lat: 22.974, lng: 75.827 },
+      { district_id: 2, name: 'Barotha', lat: 22.892, lng: 76.176 },
     ])
     .execute();
 }

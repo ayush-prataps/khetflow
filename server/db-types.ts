@@ -47,7 +47,6 @@ export interface Districts {
   acres_per_bigha: Numeric;
   id: Generated<number>;
   name: string;
-  name_hi: string;
 }
 
 export interface FarmerGroups {
@@ -62,7 +61,6 @@ export interface Farmers {
   group_id: number | null;
   id: Generated<number>;
   name: string;
-  name_hi: string | null;
   phone: string;
   village_id: number;
 }
@@ -126,7 +124,6 @@ export interface RentalTypes {
   code: string;
   id: Generated<number>;
   name: string;
-  name_hi: string;
   rate_paise: number;
   sort_order: number;
   unit: string;
@@ -169,7 +166,6 @@ export interface Villages {
   lat: number;
   lng: number;
   name: string;
-  name_hi: string;
 }
 
 export interface DB {

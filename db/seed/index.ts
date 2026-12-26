@@ -106,7 +106,6 @@ export async function addFleetAndRentals() {
       {
         code: 'ROTAVATOR',
         name: 'Tractor + Rotavator',
-        name_hi: 'ट्रैक्टर + रोटावेटर',
         unit: 'HOUR',
         rate_paise: 100000,
         sort_order: 1,
@@ -114,7 +113,6 @@ export async function addFleetAndRentals() {
       {
         code: 'SEED_DRILL',
         name: 'Seed Drill',
-        name_hi: 'सीड ड्रिल',
         unit: 'ACRE',
         rate_paise: 90000,
         sort_order: 2,
@@ -122,7 +120,6 @@ export async function addFleetAndRentals() {
       {
         code: 'HARVESTER',
         name: 'Combine Harvester',
-        name_hi: 'कंबाइन हार्वेस्टर',
         unit: 'ACRE',
         rate_paise: 200000,
         sort_order: 3,
@@ -130,7 +127,6 @@ export async function addFleetAndRentals() {
       {
         code: 'STRAW_REAPER',
         name: 'Straw Reaper',
-        name_hi: 'स्ट्रॉ रीपर',
         unit: 'ACRE',
         rate_paise: 120000,
         sort_order: 4,
@@ -138,7 +134,6 @@ export async function addFleetAndRentals() {
       {
         code: 'SPRAYER',
         name: 'Battery Sprayer',
-        name_hi: 'बैटरी स्प्रेयर',
         unit: 'DAY',
         rate_paise: 30000,
         sort_order: 5,
@@ -146,7 +141,6 @@ export async function addFleetAndRentals() {
       {
         code: 'WATER_PUMP',
         name: 'Water Pump',
-        name_hi: 'पानी का पंप',
         unit: 'DAY',
         rate_paise: 30000,
         sort_order: 6,
@@ -158,18 +152,15 @@ export async function addFleetAndRentals() {
 async function addVillages() {
   const districts = await db
     .insertInto('districts')
-    .values(
-      DISTRICTS.map((d) => ({ name: d.name, name_hi: d.nameHi, acres_per_bigha: d.acresPerBigha })),
-    )
+    .values(DISTRICTS.map((d) => ({ name: d.name, acres_per_bigha: d.acresPerBigha })))
     .returning(['id', 'name'])
     .execute();
   await db
     .insertInto('villages')
     .values(
-      VILLAGES.map(([district, name, name_hi, lat, lng]) => ({
+      VILLAGES.map(([district, name, lat, lng]) => ({
         district_id: districts.find((d) => d.name === district)!.id,
         name,
-        name_hi,
         lat,
         lng,
       })),
