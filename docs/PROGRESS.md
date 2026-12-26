@@ -1,9 +1,11 @@
 # Progress
 
-_Last updated: 27 December 2026, 03:10, after slice 5 was merged._
+_Last updated: 27 December 2026, 03:30, after the final test._
 
 ## Now
-Slices 1 to 5 work end to end and are merged into `main` (27 December). All 167 tests, types, lint and the build pass, and the new screens were used in the browser on the laptop, the main ones at phone size too.
+Slices 1 to 5 work end to end and are merged into `main` (27 December).
+
+**Final test, 27 December, 03:30:** a fresh clone of `main` installs, builds and starts with `npm run demo`. All 167 tests, types and lint pass. The demo story was played in the browser as all five users, and the main pages were opened at phone size. Two small faults were found and fixed: a leftover field said it was booked "after your harvest", and an empty repair cost for a damaged tool gave the whole deposit back.
 
 A copy of the project that was running before this needs `npm run db:reset`, because of the new migration 008.
 
@@ -31,7 +33,7 @@ A copy of the project that was running before this needs `npm run db:reset`, bec
 
 ## Next
 1. Ayush tests on the laptop and the iPhone. Bugs he reports are fixed first.
-2. Check every line of REQUIREMENTS once more. Stop there for direction.
+2. Stop for direction: rehearse the demo, the video, or an extra idea.
 3. Only if time is left: a real missed call through Exotel. The trial needs an account that only Ayush can open. "Try a missed call" stays as the working way.
 
 ## How Ayush likes to work

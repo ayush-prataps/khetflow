@@ -356,7 +356,11 @@ export const giveToolInput = z
 export const takeBackInput = z
   .object({
     condition: z.enum(['GOOD', 'WORN', 'DAMAGED'], 'Choose its condition'),
-    damageRupees: money,
+    /** Never read an empty box as nothing: the whole deposit would go back. */
+    damageRupees: typed('Enter the repair cost, or 0 if the farmer does not pay').refine(
+      (value) => money.safeParse(value).success,
+      'Check the amount',
+    ),
     damageNote: optionalText(200),
     damagePhotoId: z.coerce.number().int().positive().nullish(),
     /** What the farmer was told, so the bill can never say something else. */

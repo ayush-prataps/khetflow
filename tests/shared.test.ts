@@ -158,6 +158,17 @@ test('a tool comes back at least one day later, and only a damaged one has a rep
   expect(schemas.bookingInput.safeParse(tool).error?.issues[0]?.path).toEqual(['until']);
   const back = { condition: 'GOOD', damageRupees: '500', damageNote: '', shownPaise: 0 };
   expect(schemas.takeBackInput.safeParse(back).error?.issues[0]?.path).toEqual(['damageRupees']);
+  // An empty repair cost is asked for. Reading it as nothing would give the whole deposit back.
+  const cost = (damageRupees: string) =>
+    schemas.takeBackInput.safeParse({
+      ...back,
+      condition: 'DAMAGED',
+      damageNote: 'Cracked tank',
+      damageRupees,
+    });
+  expect(cost('').error?.issues[0]?.path).toEqual(['damageRupees']);
+  expect(cost('0').success).toBe(true);
+  expect(cost('-5').success).toBe(false);
 });
 
 describe('what a tool costs', () => {
