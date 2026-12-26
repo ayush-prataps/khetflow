@@ -27,9 +27,6 @@ export const useToday = () =>
     refetchInterval: 15_000,
   });
 
-/** The page that gives every booking a time, in the order people asked. */
-export const GIVE_TIMES = '/plan/change?kind=QUEUE';
-
 /** Saves something, then refreshes every list on screen. */
 export function useSave<Input, Output>(
   save: (input: Input) => Promise<Output>,

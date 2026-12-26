@@ -24,7 +24,7 @@ export function RequestsPage() {
   return (
     <>
       <PageHeader
-        title="Requests"
+        title="Calls"
         note="Every call, missed call and voice note stays here until it is booked or closed."
       >
         <Button look="plain" onClick={() => setRinging(true)}>

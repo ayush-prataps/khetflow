@@ -1,60 +1,50 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
-import { acres, count, phoneNumber } from '@shared/format.ts';
+import { acres, count } from '@shared/format.ts';
+import { usualCrop } from '@shared/job.ts';
+import { CROPS } from '@shared/labels.ts';
 import { groupBookingInput } from '@shared/schemas.ts';
-import { AfterBooking } from '../components/AfterBooking.tsx';
 import { VillageSelect } from '../components/FieldInputs.tsx';
-import { PhoneBox, SelectBox } from '../components/form.tsx';
+import { Choices, PhoneBox, SelectBox, TextBox } from '../components/form.tsx';
+import { useShowBooked } from '../components/JustBooked.tsx';
 import { Button, Empty, ErrorNote, Loaded, PageHeader } from '../components/ui.tsx';
-import {
-  CropAndDates,
-  price,
-  RentalPicker,
-  startingValues,
-  useRental,
-} from '../components/WhatAndWhen.tsx';
+import { price, RentalPicker, useRental } from '../components/WhatAndWhen.tsx';
 import { api } from '../lib/api.ts';
-import { useForm, useLookups, useSave } from '../lib/hooks.ts';
+import { dayFromToday, useForm, useLookups, useSave } from '../lib/hooks.ts';
 import type { BookingSaved, Family, RequestRow } from '../lib/types.ts';
 
 /** One caller, such as a sarpanch, books for many families. Each family gets its own booking. */
 export function GroupBookingPage() {
   const [address] = useSearchParams();
   const requestId = address.get('request');
-  const [saved, setSaved] = useState<BookingSaved[] | null>(null);
   const request = useQuery({
     queryKey: ['requests', 'one', requestId],
     queryFn: () => api.get<RequestRow>(`/requests/${requestId}`),
     enabled: !!requestId,
   });
-  if (saved) return <SavedList saved={saved} />;
   return (
     <>
       <PageHeader
         title="Book for many families"
-        note="Each family gets its own booking, its own turn and its own message."
+        note="Each family gets its own time, machine, operator and message. All of it is in the calendar at once."
       />
       {requestId ? (
-        <Loaded query={request}>{(from) => <GroupForm request={from} onSaved={setSaved} />}</Loaded>
+        <Loaded query={request}>{(from) => <GroupForm request={from} />}</Loaded>
       ) : (
-        <GroupForm onSaved={setSaved} />
+        <GroupForm />
       )}
     </>
   );
 }
 
-function GroupForm({
-  request,
-  onSaved,
-}: {
-  request?: RequestRow;
-  onSaved: (saved: BookingSaved[]) => void;
-}) {
+function GroupForm({ request }: { request?: RequestRow }) {
   const groups = useLookups().data?.groups ?? [];
   const [chosen, setChosen] = useState<Record<number, number>>({});
-  const { values, set, change, errors, setErrors, check } = useForm({
-    ...startingValues(),
+  const { values, set, errors, setErrors, check } = useForm({
+    rentalTypeId: null as number | null,
+    crop: usualCrop(dayFromToday()),
+    day: dayFromToday(1),
     callerPhone: request?.phone ?? '',
     groupId: '',
     villageId: '',
@@ -73,7 +63,7 @@ function GroupForm({
   });
   const save = useSave(
     (input: object) => api.post<BookingSaved[]>('/bookings/group', input),
-    onSaved,
+    useShowBooked(),
   );
 
   const alreadyBooked = (family: Family, fieldId: number) =>
@@ -106,7 +96,6 @@ function GroupForm({
       families: picked.map(({ family, field }) => ({ farmerId: family.id, fieldId: field.id })),
     });
     if (!input) return;
-    if (!input.crop) return setErrors({ crop: 'Choose the crop' });
     save.mutate(input, { onError: (error) => setErrors(error.fields) });
   };
 
@@ -146,7 +135,23 @@ function GroupForm({
           machinesOnly
           agreed={agreed}
         />
-        <CropAndDates values={values} showCrop errors={errors} onChange={change} />
+        <Choices
+          label="Which crop?"
+          value={values.crop}
+          options={CROPS}
+          onChange={(crop) => set('crop', crop)}
+        />
+        <div className="max-w-72">
+          <TextBox
+            label="Work can start on"
+            type="date"
+            min={dayFromToday()}
+            value={values.day}
+            onChange={(event) => set('day', event.target.value)}
+            error={errors.day}
+            hint="One family after the other, each at the first free time in the 7 days from here"
+          />
+        </div>
       </div>
       <section>
         <div className="mb-2 flex items-center justify-between gap-4">
@@ -260,37 +265,5 @@ function FamilyRow(props: {
         </select>
       )}
     </li>
-  );
-}
-
-function SavedList({ saved }: { saved: BookingSaved[] }) {
-  return (
-    <div className="max-w-2xl">
-      <PageHeader
-        title={`Booked for ${count(saved.length, 'family', 'families')}`}
-        note="Each family has been sent its own Hindi message. Messages are simulated."
-      />
-      <AfterBooking who="Each family" timeGivenFrom={saved[0]!.timeGivenFrom} />
-      <table className="w-full">
-        <thead className="text-soft text-left text-sm">
-          <tr>
-            <th className="py-2 font-normal">Turn</th>
-            <th className="py-2 font-normal">Farmer</th>
-            <th className="py-2 font-normal">Phone</th>
-            <th className="py-2 text-right font-normal">Booking</th>
-          </tr>
-        </thead>
-        <tbody>
-          {saved.map((row) => (
-            <tr key={row.id} className="border-line border-t">
-              <td className="py-2 font-medium tabular-nums">{row.turn}</td>
-              <td className="py-2">{row.farmer}</td>
-              <td className="text-soft py-2 tabular-nums">{phoneNumber(row.phone)}</td>
-              <td className="py-2 text-right tabular-nums">{row.token}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }

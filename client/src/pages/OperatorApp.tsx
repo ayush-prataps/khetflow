@@ -3,7 +3,7 @@ import { CircleAlert, CloudUpload } from 'lucide-react';
 import { Link, Route, Routes, useParams } from 'react-router';
 import { acres, count, day, time, weekday } from '@shared/format.ts';
 import { JOB_STATUS } from '@shared/labels.ts';
-import { dayOf } from '@shared/plan.ts';
+import { dayOf } from '@shared/days.ts';
 import { Brand, logOut } from '../components/Shell.tsx';
 import { BIG, Button, ButtonLink, Empty, Loaded, PageHeader, Tag } from '../components/ui.tsx';
 import { dayFromToday } from '../lib/hooks.ts';

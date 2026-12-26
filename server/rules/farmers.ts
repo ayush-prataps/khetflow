@@ -98,7 +98,12 @@ export function families(filter: { villageId?: number; groupId?: number }) {
 export async function getFarmer(id: number) {
   const farmer = await farmers().where('f.id', '=', id).executeTakeFirst();
   if (!farmer) throw notFound('farmer');
-  const [bookings, messages] = await Promise.all([
+  const [{ has_pin }, bookings, messages] = await Promise.all([
+    db
+      .selectFrom('farmers')
+      .select(sql<boolean>`pin_hash IS NOT NULL`.as('has_pin'))
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow(),
     db
       .selectFrom('bookings as b')
       .innerJoin('rental_types as r', 'r.id', 'b.rental_type_id')
@@ -116,7 +121,15 @@ export async function getFarmer(id: number) {
       .leftJoin('jobs as j', (join) =>
         join.onRef('j.booking_id', '=', 'b.id').on('j.status', '<>', 'CALLED_OFF'),
       )
-      .select(['r.name as rental', 'x.name as field', 'j.planned_start', 'j.id as job_id'])
+      .leftJoin('tool_rentals as o', 'o.booking_id', 'b.id')
+      .select([
+        'r.name as rental',
+        'r.code',
+        'x.name as field',
+        'j.planned_start',
+        'j.id as job_id',
+      ])
+      .select(['b.follow_up_of', 'b.cancelled_reason', 'o.id as tool_out'])
       .where('b.farmer_id', '=', id)
       .orderBy('b.id', 'desc')
       .limit(50)
@@ -129,7 +142,7 @@ export async function getFarmer(id: number) {
       .limit(20)
       .execute(),
   ]);
-  return { ...farmer, bookings, messages };
+  return { ...farmer, has_pin, bookings, messages };
 }
 
 export async function addFarmer(user: CurrentUser, input: z.output<typeof newFarmerInput>) {
@@ -168,9 +181,17 @@ export async function updateFarmer(
   input: z.output<typeof farmerInput>,
 ) {
   await db.transaction().execute(async (tx) => {
+    // The old number may now belong to someone else, so a new number needs a new PIN.
+    await tx
+      .deleteFrom('sessions')
+      .where(
+        sql<boolean>`farmer_id IN (SELECT id FROM farmers WHERE id = ${id} AND phone <> ${input.phone})`,
+      )
+      .execute();
     const changed = await tx
       .updateTable('farmers')
       .set({
+        pin_hash: sql`CASE WHEN phone = ${input.phone} THEN pin_hash END`,
         name: input.name,
         phone: input.phone,
         village_id: input.villageId,

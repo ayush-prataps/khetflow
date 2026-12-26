@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Check, PhoneIncoming } from 'lucide-react';
 import { acres, count, day, timeAgo, weekday } from '@shared/format.ts';
-import { PLAN_AHEAD_DAYS } from '@shared/plan.ts';
 import { Dialog } from '../components/form.tsx';
 import { QuickRequest } from '../components/QuickRequest.tsx';
 import { Button, ButtonLink, Loaded, PageHeader } from '../components/ui.tsx';
-import { GIVE_TIMES, useToday } from '../lib/hooks.ts';
+import { useToday } from '../lib/hooks.ts';
 import type { TodayView } from '../lib/types.ts';
 
 /** The day's work in order. The first step with something to do has the green button. */
@@ -58,11 +57,12 @@ interface Step {
   to: string;
 }
 
-function stepsOf({ requests, needTime, days, held }: TodayView): Step[] {
+function stepsOf({ requests, broken, days, held, tools }: TodayView): Step[] {
   const [today, ...later] = days;
   const jobs = today!.jobs;
   const nextDay = later.find((one) => one.jobs > 0);
   const { working, finished } = today!;
+  const toolWork = tools.late + tools.toCollect;
   return [
     {
       number: requests.open,
@@ -72,21 +72,21 @@ function stepsOf({ requests, needTime, days, held }: TodayView): Step[] {
       note: requests.longestWaitSince
         ? `The first one called ${timeAgo(requests.longestWaitSince)}`
         : 'New calls and missed calls appear here by themselves',
-      action: 'Call back',
+      action: requests.open ? 'Call back' : 'See the calls',
       to: '/requests',
     },
     {
-      number: needTime.now,
-      title: needTime.now
-        ? `${needTime.now === 1 ? 'booking needs' : 'bookings need'} a time`
-        : 'No booking needs a time',
-      note: needTime.now
-        ? 'Whoever asked first gets a time first'
-        : needTime.later
-          ? `${count(needTime.later, 'booking')} for later, given a time ${PLAN_AHEAD_DAYS} days before`
-          : 'New bookings appear here by themselves',
-      action: 'Give times',
-      to: needTime.now ? GIVE_TIMES : `/bookings?list=${needTime.later ? 'LATER' : 'HAS_TIME'}`,
+      number: broken.length,
+      title: broken.length
+        ? `${broken.length === 1 ? 'machine' : 'machines'} broken down`
+        : 'No machine is broken',
+      note: broken.length
+        ? broken
+            .map((one) => `${one.code} (${one.problem}), ready on ${day(one.ready_on)}`)
+            .join('. ')
+        : 'If an operator reports a breakdown, it appears here',
+      action: 'See machines',
+      to: '/machines',
     },
     {
       number: jobs,
@@ -103,8 +103,8 @@ function stepsOf({ requests, needTime, days, held }: TodayView): Step[] {
           : jobs || !nextDay
             ? 'Rain, or an operator away? Change it here'
             : `Next: ${count(nextDay.jobs, 'job')} on ${weekday(nextDay.day)} ${day(nextDay.day)}`,
-      action: 'See the plan',
-      to: jobs || !nextDay ? '/plan' : `/plan?day=${nextDay.day}`,
+      action: 'See calendar',
+      to: jobs || !nextDay ? '/calendar' : `/calendar?day=${nextDay.day}`,
     },
     {
       number: held,
@@ -114,8 +114,19 @@ function stepsOf({ requests, needTime, days, held }: TodayView): Step[] {
       note: held
         ? 'The farmer did not confirm. Call, agree, then it goes on the bill'
         : 'If a farmer does not confirm, the job appears here',
-      action: 'Settle',
+      action: held ? 'Settle' : 'See the bills',
       to: '/bills',
+    },
+    {
+      number: toolWork,
+      title: toolWork ? `${toolWork === 1 ? 'tool' : 'tools'} to look after` : 'No tool is late',
+      note: toolWork
+        ? [tools.late && `${tools.late} late`, tools.toCollect && `${tools.toCollect} to hand over`]
+            .filter(Boolean)
+            .join(', ')
+        : 'Late sprayers and pumps appear here',
+      action: 'See tools',
+      to: '/tools',
     },
   ];
 }
@@ -134,11 +145,7 @@ const StepRow = ({ step, isNext }: { step: Step; isNext: boolean }) => (
       look={isNext ? 'primary' : 'plain'}
       className="col-start-2 justify-self-start sm:col-start-3 sm:min-w-36"
     >
-      {step.number || step.to.startsWith('/plan')
-        ? step.action
-        : step.to === '/bills'
-          ? 'See the bills'
-          : 'See the list'}
+      {step.action}
     </ButtonLink>
   </li>
 );

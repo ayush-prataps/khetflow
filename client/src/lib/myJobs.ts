@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
+import { PROBLEMS } from '@shared/labels.ts';
 import { api } from './api.ts';
 import { loadSteps, sendSteps, useSteps, type Step } from './outbox.ts';
 import type { MyJob } from './types.ts';
@@ -47,6 +48,7 @@ function withSteps(jobs: MyJob[], steps: Step[]) {
       const at = new Date(step.savedAt).toISOString();
       if (step.kind === 'START' && job.status === 'PLANNED')
         Object.assign(now, { status: 'STARTED', meter_start: step.meterStart, started_at: at });
+      if (step.kind === 'BREAKDOWN') Object.assign(now, { broken: PROBLEMS[step.wrong] });
       if (step.kind === 'FINISH')
         Object.assign(now, {
           status: step.answer === 'AGREED' ? 'DONE' : 'HELD',

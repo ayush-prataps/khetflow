@@ -59,7 +59,7 @@ export function FarmerCheck(props: {
   };
   const byHour = job.unit === 'HOUR';
   const rows: [string, string, string?][] = [
-    ['Engine ran', hours(engineHours), `Meter ${work.meterStart} to ${work.meterEnd}`],
+    ['Engine ran', hours(engineHours), `Hour meter ${work.meterStart} to ${work.meterEnd}`],
     [
       'Stuck',
       work.stuckHours ? hours(work.stuckHours) : 'No',
@@ -70,6 +70,13 @@ export function FarmerCheck(props: {
       acres(work.acres),
       `You said ${job.said ? `${job.said}, which is ` : ''}${acres(job.booked_acres!)}`,
     ],
+    ...(work.leftAcres
+      ? ([['Still to do', acres(work.leftAcres), 'We come again. You do not need to call']] as [
+          string,
+          string,
+          string,
+        ][])
+      : []),
     ['Price', `${rupees(job.rate_paise)} per ${RENTAL_UNITS[job.unit]}`],
   ];
   return (

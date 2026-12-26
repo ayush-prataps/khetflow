@@ -1,39 +1,85 @@
-// The one message a farmer gets: a simple Hindi confirmation of the booking.
-// All Hindi in the app is in this file. Names are written the way staff typed them.
-import { INDIA } from '@shared/format.ts';
+// Every Hindi message a farmer gets, in simple words. Names are written the way staff typed them.
+import { dayHi as day, timeHi as time } from '@shared/format.ts';
+import { MACHINES_HI } from '@shared/labels.ts';
 
-const MACHINES: Record<string, string> = {
-  ROTAVATOR: 'ट्रैक्टर + रोटावेटर',
-  SEED_DRILL: 'सीड ड्रिल',
-  HARVESTER: 'कंबाइन हार्वेस्टर',
-  STRAW_REAPER: 'स्ट्रॉ रीपर',
-  SPRAYER: 'बैटरी स्प्रेयर',
-  WATER_PUMP: 'पानी का पंप',
-};
+const SIGNED = '- धरती एग्री रेंटल्स';
 
-const day = (value: string) =>
-  new Date(value).toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', timeZone: INDIA });
+const lines = (...all: (string | false | undefined)[]) => all.filter(Boolean).join('\n');
 
-export interface BookedDetails {
-  name: string;
+interface About {
+  farmer: string;
   token: number;
-  rental: { code: string; name: string };
-  turn: number;
-  wantedFrom: string;
-  wantedTo: string;
-  field?: { name: string; acres: number; village: string };
+  code: string;
 }
+const what = (b: About) => `${MACHINES_HI[b.code] ?? b.code} (बुकिंग ${b.token})`;
 
-export const booked = (b: BookedDetails) =>
-  [
-    `नमस्ते ${b.name} जी। आपकी बुकिंग हो गई है।`,
-    `बुकिंग नंबर: ${b.token}`,
-    `क्या चाहिए: ${MACHINES[b.rental.code] ?? b.rental.name}`,
+export const booked = (
+  b: About & {
+    start?: Date;
+    /** Tools only: the days, and the place in line. */
+    collect?: { from: string; to: string; turn: number };
+    field?: { name: string; acres: number; village: string };
+  },
+) =>
+  lines(
+    `नमस्ते ${b.farmer} जी। आपकी बुकिंग हो गई है।`,
+    `क्या: ${what(b)}`,
     b.field && `खेत: ${b.field.name}, ${b.field.acres} एकड़, गाँव ${b.field.village}`,
-    `कब चाहिए: ${b.wantedFrom === b.wantedTo ? day(b.wantedFrom) : `${day(b.wantedFrom)} से ${day(b.wantedTo)}`}`,
-    `आपकी बारी: ${b.turn}`,
-    `दिन और समय तय होते ही बताएँगे।`,
-    `- धरती एग्री रेंटल्स`,
-  ]
-    .filter(Boolean)
-    .join('\n');
+    b.start && `कब: ${day(b.start)}, ${time(b.start)}`,
+    b.collect && `कब: ${day(b.collect.from)} को ऑफ़िस से ले जाएँ, ${day(b.collect.to)} तक लौटाएँ`,
+    b.collect && `आपकी बारी: ${b.collect.turn}। ₹1,000 जमा लगेगा, जो वापस मिलता है।`,
+    SIGNED,
+  );
+
+const WHY = {
+  RAIN: 'बारिश के कारण खेत गीले हैं।',
+  LEAVE: 'हमारे ड्राइवर उस दिन नहीं आ सकते।',
+  REPAIR: 'मशीन ख़राब हो गई है।',
+};
+type Why = keyof typeof WHY;
+
+export const moved = (b: About & { why: Why; start: Date }) =>
+  lines(
+    `नमस्ते ${b.farmer} जी। ${WHY[b.why]}`,
+    `${what(b)} अब इस समय आएगी:`,
+    `${day(b.start)}, ${time(b.start)}`,
+    `यह समय ठीक न हो तो हमें फ़ोन करें।`,
+    SIGNED,
+  );
+
+export const calledOff = (b: About & { why: Why }) =>
+  lines(
+    `नमस्ते ${b.farmer} जी। ${WHY[b.why]}`,
+    `अगले 7 दिन सब मशीनें भरी हुई हैं, इसलिए ${what(b)} रद्द करनी पड़ी। हमें खेद है।`,
+    `नया दिन चुनने के लिए हमें फ़ोन करें। आपसे कोई पैसा नहीं लिया गया है।`,
+    SIGNED,
+  );
+
+/** The rest of a field that was left half done. */
+export const restBooked = (b: About & { acres: number; start: Date }) =>
+  lines(
+    `नमस्ते ${b.farmer} जी। आपका ${b.acres} एकड़ खेत बाकी है।`,
+    `${what(b)} फिर आएगी: ${day(b.start)}, ${time(b.start)}`,
+    `आपको फिर से बुकिंग नहीं करनी है।`,
+    SIGNED,
+  );
+
+/** After every harvest, with what burning the stubble would cost the farmer. */
+export const strawBooked = (b: About & { start: Date }) =>
+  lines(
+    `नमस्ते ${b.farmer} जी। आपकी कटाई हो गई है।`,
+    `भूसा बनाने के लिए ${what(b)} आएगी: ${day(b.start)}, ${time(b.start)}`,
+    `पराली न जलाएँ। जलाने पर एक साल तक किसान सम्मान निधि और MSP पर बिक्री बंद हो जाती है।`,
+    `नहीं चाहिए तो हमें फ़ोन करें।`,
+    SIGNED,
+  );
+
+export const toolLate = (
+  b: About & { tag: string; due: string; lateDays: number; rupees: string },
+) =>
+  lines(
+    `नमस्ते ${b.farmer} जी। ${MACHINES_HI[b.code] ?? b.code} (${b.tag}) ${day(b.due)} को लौटाना था।`,
+    `${b.lateDays} दिन देर हो चुकी है। हर दिन ${b.rupees} और लगता है।`,
+    `कृपया आज ही ऑफ़िस में लौटा दें।`,
+    SIGNED,
+  );

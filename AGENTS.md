@@ -19,10 +19,10 @@ KhetFlow is a solo entry in a 24-hour Odoo Hackathon final. Source of truth: [do
 - Field size is entered once, stored in acres, reused.
 - Money is exact. The khata is a history. Balances are calculated, never edited.
 - Booking order is fair, visible and explainable in one sentence.
-- Rain is a normal workflow, not one-by-one editing.
+- Rain is a normal workflow, not one-by-one editing. It moves only the jobs of the wet days; nobody else's time changes.
 - Any request, even a missed call, is captured in seconds.
 - No GST on machine hire.
-- Farmers never log in. They get simple Hindi messages and sign on the operator's screen.
+- Farmers get simple Hindi messages and sign on the operator's screen. They may also log in with their phone number and a 4-digit PIN, to see and book only their own things.
 - The operator screen works on a phone: big buttons, few taps, weak network, **plain HTTP on a Wi-Fi address**. See the feature table in [ARCHITECTURE.md](docs/ARCHITECTURE.md#the-operators-phone) before using any browser feature.
 - Calls, WhatsApp, SMS and UPI are simulated and say so.
 - Data comes from local PostgreSQL through our own API. Everything runs without internet. No Firebase or Supabase.

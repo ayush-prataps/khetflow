@@ -15,7 +15,10 @@ export const logActivity = (
     | 'staff'
     | 'rental'
     | 'job'
-    | 'district',
+    | 'district'
+    | 'machine'
+    | 'part'
+    | 'tool',
   entityId: number,
   note?: string,
 ) =>

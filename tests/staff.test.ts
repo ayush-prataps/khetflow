@@ -87,20 +87,15 @@ describe('the owner manages staff', () => {
   });
   test('an operator with jobs to do stays until the work goes to someone else', async () => {
     await owner('POST', '/bookings', seedDrill(await addFarmer(owner, 'Ramesh', '7000200001')));
-    const save = async (change: Record<string, string>) => {
-      const { body } = await owner('GET', `/plan/preview?${new URLSearchParams(change)}`);
-      return owner('POST', '/plan', { change, version: body.version });
-    };
-    await save({ kind: 'QUEUE' });
     const details = { name: 'Test OPERATOR', phone: PHONES.OPERATOR, role: 'MANAGER' };
     expect((await owner('DELETE', `/staff/${OPERATOR}`)).body.code).toBe('JOBS_LEFT');
     expect((await owner('PUT', `/staff/${OPERATOR}`, details)).body.code).toBe('JOBS_LEFT');
 
     await add({ role: 'OPERATOR' });
     const away = { operatorId: String(OPERATOR), from: inDays(1), to: inDays(3) };
-    expect((await save({ kind: 'LEAVE', ...away })).status).toBe(200);
+    expect((await owner('POST', '/calendar/operator-away', away)).status).toBe(200);
     expect((await owner('DELETE', `/staff/${OPERATOR}`)).status).toBe(200);
-    const { operators } = (await owner('GET', `/plan?day=${inDays(1)}`)).body;
+    const { operators } = (await owner('GET', `/calendar?day=${inDays(1)}`)).body;
     expect(operators.map((one: { name: string }) => one.name)).toEqual(['Asha Verma']);
   });
 });

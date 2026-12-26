@@ -171,7 +171,7 @@ function RemoveDialog({ person, onClose }: { person: StaffMember; onClose: () =>
         <ErrorNote error={remove.error} />
         <div className="flex flex-wrap gap-2">
           {jobsLeft ? (
-            <ButtonLink to="/plan">Open the plan</ButtonLink>
+            <ButtonLink to="/calendar">Open the calendar</ButtonLink>
           ) : (
             <Button look="danger" busy={remove.isPending} onClick={() => remove.mutate(undefined)}>
               Remove from staff

@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
+import { today } from '../server/clock.ts';
 import { db } from '../server/db.ts';
 import { api } from '../server/routes/index.ts';
-import { logInAs, PASSWORD, PHONES, send, useApp } from './helpers.ts';
+import { logInAs, logInAsFarmer, PASSWORD, PHONES, PIN, send, useApp } from './helpers.ts';
 
 useApp();
 
-const OPEN_TO_ALL = ['/login', '/logout', '/me', '/queue'];
+const OPEN_TO_ALL = ['/login', '/logout', '/me', '/free'];
 // Read from the app itself, so a new address cannot be forgotten here.
 const addresses = api.stack
   .flatMap(({ route }) =>
@@ -18,32 +19,33 @@ const addresses = api.stack
     ([method, path]) =>
       [method, path.replace(/:phone/, PHONES.OWNER).replace(/:\w+/g, '1')] as const,
   );
-const isJobSheet = ([, path]: readonly [string, string]) => path.startsWith('/my/');
-const officeAddresses = addresses.filter((one) => !isJobSheet(one));
+/** Who may open an address. Everyone else, logged in or not, is refused. */
+const allowed = (path: string) =>
+  path.startsWith('/my/')
+    ? ['OPERATOR']
+    : path.startsWith('/farmer-page')
+      ? ['FARMER']
+      : path.startsWith('/upkeep')
+        ? ['OWNER', 'MANAGER', 'MECHANIC']
+        : ['OWNER', 'MANAGER'];
 
 describe('who can open what', () => {
   test('every address refuses people who are not logged in', async () => {
-    expect(officeAddresses.length).toBeGreaterThan(20);
+    expect(addresses.length).toBeGreaterThan(60);
     for (const [method, path] of addresses) {
       expect([method, path, (await send(method, path)).status]).toEqual([method, path, 401]);
     }
   });
-  test.each(['OPERATOR', 'MECHANIC'] as const)(
-    'every office address refuses the %s',
+  test.each(['OWNER', 'MANAGER', 'OPERATOR', 'MECHANIC', 'FARMER'] as const)(
+    'the %s is refused everything that belongs to others',
     async (role) => {
-      const person = await logInAs(role);
-      for (const [method, path] of officeAddresses) {
-        expect([method, path, (await person(method, path)).status]).toEqual([method, path, 403]);
-      }
-    },
-  );
-  test.each(['OWNER', 'MANAGER', 'MECHANIC'] as const)(
-    'the job sheet refuses the %s',
-    async (role) => {
-      const person = await logInAs(role);
-      const jobSheet = addresses.filter(isJobSheet);
-      expect(jobSheet.length).toBeGreaterThan(5);
-      for (const [method, path] of jobSheet) {
+      const person =
+        role === 'FARMER'
+          ? (await logInAsFarmer(await logInAs('MANAGER'))).farmer
+          : await logInAs(role);
+      const others = addresses.filter(([, path]) => !allowed(path).includes(role));
+      expect(others.length).toBeGreaterThan(8);
+      for (const [method, path] of others) {
         expect([method, path, (await person(method, path)).status]).toEqual([method, path, 403]);
       }
     },
@@ -54,10 +56,13 @@ describe('who can open what', () => {
       for (const path of [
         '/today',
         '/requests',
-        '/bookings',
+        `/calendar?day=${today()}`,
+        '/tools',
         '/farmers',
         '/messages',
-        '/fleet',
+        '/operators',
+        '/upkeep/machines',
+        '/upkeep/parts',
         '/lookups',
         '/jobs/held',
         '/bills',
@@ -129,6 +134,55 @@ describe('login', () => {
     const manager = await logInAs('MANAGER');
     await db.updateTable('users').set({ active: false }).where('role', '=', 'MANAGER').execute();
     expect((await manager('GET', '/today')).status).toBe(401);
+  });
+});
+
+describe('a farmer logs in with a phone number and a PIN', () => {
+  const tryWith = async (password: string, phone = PHONES.FARMER) =>
+    send('POST', '/login', { phone, password });
+
+  test('the office gives the PIN once, and only its hash is kept', async () => {
+    const manager = await logInAs('MANAGER');
+    const { farmer, farmerId } = await logInAsFarmer(manager);
+    const { pin } = (await manager('POST', `/farmers/${farmerId}/pin`)).body;
+    expect(pin).toMatch(/^\d{4}$/);
+    const saved = await db.selectFrom('farmers').selectAll().executeTakeFirstOrThrow();
+    expect(saved.pin_hash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64,}$/);
+    // The old PIN and the phone that was logged in with it stop at once.
+    expect((await farmer('GET', '/farmer-page')).status).toBe(401);
+    if (pin !== PIN) expect((await tryWith(PIN)).status).toBe(401);
+    expect((await tryWith(pin)).status).toBe(200);
+  });
+  test('nobody gets in without a PIN, and five wrong tries are the end for now', async () => {
+    const manager = await logInAs('MANAGER');
+    const { farmerId } = await logInAsFarmer(manager);
+    await db.updateTable('farmers').set({ pin_hash: null }).execute();
+    expect((await tryWith(PIN)).status).toBe(401);
+    const { pin } = (await manager('POST', `/farmers/${farmerId}/pin`)).body;
+    const wrong = pin === '1111' ? '2222' : '1111';
+    for (let i = 0; i < 5; i++) expect((await tryWith(wrong)).status).toBe(401);
+    expect((await tryWith(pin)).status).toBe(429);
+  });
+  test('two families on one phone each get their own page', async () => {
+    const manager = await logInAs('MANAGER');
+    const one = await logInAsFarmer(manager, 'First Family');
+    const body = { name: 'Second Family', phone: PHONES.FARMER, villageId: 1, sharedPhone: true };
+    const second = (await manager('POST', '/farmers', body)).body.id;
+    const { pin } = (await manager('POST', `/farmers/${second}/pin`)).body;
+    expect(pin).not.toBe(PIN);
+    const cookie = (await tryWith(pin)).headers.get('set-cookie')!.split(';')[0]!;
+    expect((await send('GET', '/farmer-page', undefined, { cookie })).body.name).toBe(
+      'Second Family',
+    );
+    expect((await one.farmer('GET', '/farmer-page')).body.name).toBe('First Family');
+  });
+  test('a new phone number needs a new PIN', async () => {
+    const manager = await logInAs('MANAGER');
+    const { farmer, farmerId } = await logInAsFarmer(manager);
+    const details = { name: 'Test FARMER', phone: '9000000055', villageId: 1, groupId: null };
+    expect((await manager('PUT', `/farmers/${farmerId}`, details)).status).toBe(200);
+    expect((await farmer('GET', '/farmer-page')).status).toBe(401);
+    expect((await tryWith(PIN, '9000000055')).status).toBe(401);
   });
 });
 

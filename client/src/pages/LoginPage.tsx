@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
 import { loginInput } from '@shared/schemas.ts';
@@ -9,11 +8,11 @@ import { api } from '../lib/api.ts';
 import { useForm, useSave } from '../lib/hooks.ts';
 
 export function LoginPage() {
-  const queries = useQueryClient();
   const { values, set, errors, check } = useForm({ phone: '', password: '' });
+  // Loads the page again, so a phone left open since an earlier version gets the new screens.
   const logIn = useSave(
     (input: object) => api.post('/login', input),
-    () => void queries.invalidateQueries({ queryKey: ['me'] }),
+    () => window.location.reload(),
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -38,19 +37,20 @@ export function LoginPage() {
           error={errors.phone}
         />
         <PasswordBox
-          label="Password"
+          label="Password or PIN"
           autoComplete="current-password"
           value={values.password}
           onChange={(event) => set('password', event.target.value)}
           error={errors.password}
+          hint="Farmers use their 4-digit PIN"
         />
         <ErrorNote error={logIn.error} />
         <Button type="submit" busy={logIn.isPending} className="w-full">
           Log in
         </Button>
         <p className="text-center">
-          <Link to="/queue" className="text-leaf font-medium">
-            See the booking order
+          <Link to="/free" className="text-leaf font-medium">
+            See what is free
           </Link>
         </p>
       </form>

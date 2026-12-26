@@ -3,10 +3,20 @@ import { sql } from 'kysely';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { today } from '../server/clock.ts';
 import { db } from '../server/db.ts';
-import { planAsOf } from '../server/rules/plan.ts';
+import { closeAndMove } from '../server/rules/calendar.ts';
+import { asIfAt } from '../db/seed/finished.ts';
 import { chargeFor, seasonOf } from '../shared/job.ts';
-import { addDays, atHour, dayOf } from '../shared/plan.ts';
-import { addFarmer, inDays, logInAs, RENTAL, seedDrill, useApp, type Person } from './helpers.ts';
+import { addDays, atHour, dayOf } from '../shared/days.ts';
+import {
+  addFarmer,
+  dropTime,
+  inDays,
+  logInAs,
+  RENTAL,
+  seedDrill,
+  useApp,
+  type Person,
+} from './helpers.ts';
 
 useApp();
 const ME = 3;
@@ -34,11 +44,14 @@ async function newJob({
   from = 6,
   to = 8,
   operatorId = ME,
+  machine = TRACTOR,
   farmer = undefined as { farmerId: number; fieldId: number } | undefined,
 } = {}) {
   const family =
     farmer ?? (await addFarmer(manager, 'Ramesh Patidar', `70002${10_000 + ++phones}`));
   const booked = await manager('POST', '/bookings', seedDrill(family, { rentalTypeId: rental }));
+  // Tests need exact times, also in the past, so the time from booking is replaced.
+  await dropTime(booked.body.id);
   const time = { from: atHour(day, from), to: atHour(day, to) };
   const { id } = await db
     .insertInto('jobs')
@@ -49,15 +62,10 @@ async function newJob({
   await db
     .insertInto('calendar_blocks')
     .values([
-      { ...held, machine_id: TRACTOR },
+      { ...held, machine_id: machine },
       ...(rental === RENTAL.SEED_DRILL ? [{ ...held, machine_id: DRILL }] : []),
       { ...held, operator_id: operatorId },
     ])
-    .execute();
-  await db
-    .updateTable('bookings')
-    .set({ status: 'SCHEDULED' })
-    .where('id', '=', booked.body.id)
     .execute();
   return { ...family, id, bookingId: booked.body.id as number };
 }
@@ -139,7 +147,9 @@ describe('the job sheet', () => {
       charge: { quantity: 2.5, rate_paise: 100_000, amount_paise: 250_000 },
     });
     expect((await manager('GET', `/files/${record.photo_file_id}`)).status).toBe(200);
-    expect((await manager('GET', '/bookings?list=DONE')).body.totals.DONE).toBe(1);
+    expect((await manager('GET', `/farmers/${job.farmerId}`)).body.bookings).toMatchObject([
+      { status: 'DONE', job_id: job.id },
+    ]);
   });
 
   test('two jobs of one farmer in a season make one bill', async () => {
@@ -156,7 +166,7 @@ describe('the job sheet', () => {
     });
     expect(done.body).toEqual({ ok: true });
     const { rows } = (await manager('GET', '/bills')).body;
-    expect(rows).toMatchObject([{ id: 2001, jobs: 2, total_paise: 520_000 }]);
+    expect(rows).toMatchObject([{ id: 2001, entries: 2, total_paise: 520_000 }]);
     const bill = (await manager('GET', '/bills/2001')).body;
     expect(bill.lines).toMatchObject([
       { rental: 'Tractor + Rotavator', engine_hours: 3.5, stuck_hours: 1, amount_paise: 250_000 },
@@ -291,7 +301,7 @@ describe('the database keeps the record honest', () => {
     const job = await newJob();
     await start(job);
     await finish(job);
-    const line = { bill_id: 2001, quantity: 2, unit: 'HOUR', rate_paise: 100_000 };
+    const line = { bill_id: 2001, kind: 'JOB', quantity: 2, unit: 'HOUR', rate_paise: 100_000 };
     const next = await newJob({ from: 9, to: 11 });
     const add = (extra: object) =>
       db
@@ -313,12 +323,12 @@ describe('the database keeps the record honest', () => {
   });
 });
 
-describe('the plan and work under way', () => {
+describe('the calendar and work under way', () => {
   test('rain leaves a started job alone, and it cannot be cancelled', async () => {
     const late = await newJob({ from: 17, to: 18 });
     await start(late);
     const change = { kind: 'RAIN' as const, from: today(), until: inDays(1) };
-    await planAsOf(MANAGER, change, atHour(today(), 7));
+    await closeAndMove(MANAGER, change, atHour(today(), 7));
     expect(await statusOf(late)).toBe('STARTED');
     expect(
       (await manager('POST', `/bookings/${late.bookingId}/cancel`, { reason: 'x' })).status,
@@ -334,14 +344,14 @@ describe('the plan and work under way', () => {
     await start(working, 1204);
     const later = await newJob({ from: 15, to: 16 });
     const away = { kind: 'LEAVE' as const, operatorId: ME, from: today(), to: today() };
-    await planAsOf(MANAGER, away, atHour(today(), 10));
+    await closeAndMove(MANAGER, away, atHour(today(), 10));
     expect([await statusOf(done), await statusOf(working), await statusOf(later)]).toEqual([
       'DONE',
       'STARTED',
       'CALLED_OFF',
     ]);
     const wet = { kind: 'RAIN' as const, from: today(), until: inDays(1) };
-    await planAsOf(MANAGER, wet, atHour(today(), 10));
+    await closeAndMove(MANAGER, wet, atHour(today(), 10));
     expect([await statusOf(done), await statusOf(working)]).toEqual(['DONE', 'STARTED']);
     expect((await finish(working, { meterStart: 1204, meterEnd: 1207.5 })).status).toBe(200);
   });
@@ -349,22 +359,131 @@ describe('the plan and work under way', () => {
   test('a machine still at work past its time gets no new job that day', async () => {
     const running = await newJob();
     await start(running);
-    const waiting = await addFarmer(manager, 'Suresh Patidar', '7000200099');
-    await manager('POST', '/bookings', seedDrill(waiting, { wantedFrom: today() }));
-    const { moves } = await planAsOf(MANAGER, { kind: 'QUEUE' }, atHour(today(), 9));
-    expect(moves.map((move) => dayOf(move.after!.start))).toEqual([addDays(today(), 1)]);
+    const next = await addFarmer(manager, 'Suresh Patidar', '7000200099');
+    const booked = await asIfAt(atHour(today(), 9), () =>
+      manager('POST', '/bookings', seedDrill(next, { day: today() })),
+    );
+    expect(dayOf(booked.body.time.start)).toBe(addDays(today(), 1));
   });
 
-  test('diesel is counted against the machine and its engine hours', async () => {
-    const job = await newJob({ rental: RENTAL.SEED_DRILL });
+  /** A finished job of 3.5 engine hours on one tractor, with one fill. */
+  async function filledJob(tractor: number, from: number, litres: number) {
+    const job = await newJob({ machine: tractor, from, to: from + 2 });
     await start(job);
-    await operator('POST', `/my/jobs/${job.id}/diesel`, { entryId: randomUUID(), litres: 14 });
-    await finish(job, { shownAmountPaise: 270_000 });
-    const { machines, fills } = (await manager('GET', '/diesel')).body;
-    expect(machines).toHaveLength(10);
-    expect(machines[0]).toMatchObject({ code: 'TR-1', litres: 14, fills: 1, hours: 3.5 });
-    expect(fills).toMatchObject([
-      { job_id: job.id, code: 'TR-1', litres: 14, operator: 'Test OPERATOR' },
+    await operator('POST', `/my/jobs/${job.id}/diesel`, { entryId: randomUUID(), litres });
+    await finish(job);
+    return job;
+  }
+
+  test('every fill is shown with its machine, job and operator', async () => {
+    const done = await filledJob(1, 6, 14);
+    const going = await newJob({ from: 9, to: 11 });
+    await operator('POST', `/my/jobs/${going.id}/diesel`, { entryId: randomUUID(), litres: 40 });
+    const machines = (await manager('GET', '/diesel')).body;
+    // The 40 litres are listed, but not compared: their job has no engine hours yet.
+    expect(machines).toMatchObject([
+      { code: 'TR-1', litres: 14, hours: 3.5, perHour: 4, normal: null, tooMuch: false },
     ]);
+    expect(machines[0].work).toMatchObject([
+      { id: going.id, hours: null, fills: [{ litres: 40 }] },
+      { id: done.id, hours: 3.5, fills: [{ litres: 14, operator: 'Test OPERATOR' }] },
+    ]);
+  });
+
+  test('a tractor that uses far more than the others is marked', async () => {
+    await filledJob(1, 6, 14);
+    await filledJob(2, 9, 35);
+    await filledJob(3, 12, 14);
+    const machines = (await manager('GET', '/diesel')).body;
+    expect(machines).toMatchObject([
+      {
+        code: 'TR-2',
+        perHour: 10,
+        normal: 4,
+        needed: 14,
+        tooMuch: true,
+        work: [{ tooMuch: true }],
+      },
+      { code: 'TR-1', perHour: 4, normal: 4, tooMuch: false },
+      { code: 'TR-3', perHour: 4, normal: 4, tooMuch: false },
+    ]);
+  });
+});
+
+describe('what follows a finished job by itself', () => {
+  const followUps = () =>
+    db
+      .selectFrom('bookings as b')
+      .innerJoin('jobs as j', 'j.booking_id', 'b.id')
+      .innerJoin('rental_types as r', 'r.id', 'b.rental_type_id')
+      .select(['b.follow_up_of', 'b.acres', 'b.asked_at', 'b.farmer_id', 'r.code', 'b.status'])
+      .where('b.follow_up_of', 'is not', null)
+      .execute();
+
+  test('acres left over are booked again with the turn of the first call, and sent once', async () => {
+    const job = await newJob();
+    await start(job);
+    const half = { acres: 2, leftAcres: 1.31 };
+    expect((await finish(job, half)).status).toBe(200);
+    await finish(job, half);
+    const { asked_at } = await db
+      .selectFrom('bookings')
+      .select('asked_at')
+      .where('id', '=', job.bookingId)
+      .executeTakeFirstOrThrow();
+    expect(await followUps()).toEqual([
+      {
+        follow_up_of: job.bookingId,
+        acres: 1.31,
+        asked_at,
+        farmer_id: job.farmerId,
+        code: 'ROTAVATOR',
+        status: 'SCHEDULED',
+      },
+    ]);
+    // Only the finished part is billed.
+    expect(await billLines()).toHaveLength(1);
+    const kinds = await db.selectFrom('messages').select('kind').orderBy('id').execute();
+    expect(kinds.map((one) => one.kind)).toEqual(['BOOKED', 'REST_BOOKED']);
+  });
+
+  test('a harvest books the straw reaper for the whole field', async () => {
+    const harvester = await db
+      .selectFrom('machines')
+      .select('id')
+      .where('type', '=', 'HARVESTER')
+      .orderBy('id')
+      .executeTakeFirstOrThrow();
+    const job = await newJob({ rental: RENTAL.HARVESTER, machine: harvester.id });
+    await start(job);
+    const { rate_paise } = await db
+      .selectFrom('rental_types')
+      .select('rate_paise')
+      .where('id', '=', RENTAL.HARVESTER)
+      .executeTakeFirstOrThrow();
+    const done = await finish(job, { shownAmountPaise: 3 * rate_paise });
+    expect(done.body).toEqual({ ok: true });
+    expect(await followUps()).toMatchObject([
+      { code: 'STRAW_REAPER', acres: 3.31, status: 'SCHEDULED' },
+    ]);
+  });
+
+  test('with no free time in a month, the office gets a call to make instead', async () => {
+    const job = await newJob();
+    await start(job);
+    await manager('POST', '/calendar/rain', { from: inDays(1), until: inDays(40) });
+    await db
+      .insertInto('calendar_blocks')
+      .values({
+        operator_id: ME,
+        reason: 'LEAVE',
+        starts_at: atHour(today(), 20),
+        ends_at: atHour(inDays(40), 0),
+      })
+      .execute();
+    await asIfAt(atHour(today(), 18), () => finish(job, { acres: 2, leftAcres: 1 }));
+    expect(await followUps()).toEqual([]);
+    const { body } = await manager('GET', '/requests');
+    expect(body.rows[0].note).toContain('1 acre left');
   });
 });

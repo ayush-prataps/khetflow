@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import { day, hours } from '@shared/format.ts';
 import { chargeFor, meterProblem } from '@shared/job.ts';
 import { DRIVEN, type Answer, type JobStatus, type RentalUnit } from '@shared/labels.ts';
-import { atHour, dayOf } from '@shared/plan.ts';
+import { atHour, dayOf } from '@shared/days.ts';
 import type { dieselInput, finishInput, settleInput, startInput } from '@shared/schemas.ts';
 import { now, today } from '../clock.ts';
 import { db, type Db } from '../db.ts';
@@ -12,7 +12,9 @@ import { AppError, invalid, notFound } from '../errors.ts';
 import { logActivity } from './activity.ts';
 import { addToBill } from './bills.ts';
 import type { CurrentUser } from './login.ts';
-import { lockPlan } from './plan.ts';
+import { bookWhatFollows } from './bookings.ts';
+import { lockCalendar } from './calendar.ts';
+import { sendWaitingMessages } from './messages.ts';
 
 /** The tractor or harvester of a job. It has the engine, so it has the hour meter and the tank. */
 const engineOf = (tx: Db, jobId: number) =>
@@ -44,7 +46,14 @@ const jobs = (tx: Db) =>
     )
     .innerJoin('users as u', 'u.id', 'c.operator_id')
     .where('j.status', '<>', 'CALLED_OFF')
-    .select(['j.id', 'j.planned_start', 'j.planned_end', 'j.started_at', 'j.finished_at'])
+    .select([
+      'j.id',
+      'j.booking_id',
+      'j.planned_start',
+      'j.planned_end',
+      'j.started_at',
+      'j.finished_at',
+    ])
     .select(['j.meter_start', 'j.meter_end', 'j.area_acres', 'j.stuck_hours'])
     .select(['b.token_no', 'b.acres as booked_acres', 'b.crop', 'b.rate_paise', 'b.farmer_id'])
     .select(['r.name as rental', 'f.name as farmer', 'f.phone', 'x.name as field'])
@@ -56,11 +65,15 @@ const jobs = (tx: Db) =>
       sql<string | null>`CASE WHEN x.area_acres = b.acres AND x.said_unit = 'BIGHA'
         THEN trim_scale(x.said_value) || ' bigha' END`.as('said'),
       lastReading.as('last_reading'),
+      // Set while one of its machines waits for the mechanic.
+      sql<string | null>`(SELECT m.code || ': ' || d.problem FROM breakdowns d
+        JOIN machines m ON m.id = d.machine_id JOIN calendar_blocks k ON k.machine_id = m.id
+        WHERE k.job_id = j.id AND d.fixed_at IS NULL LIMIT 1)`.as('broken'),
       jsonArrayFrom(
         eb
           .selectFrom('calendar_blocks as k')
           .innerJoin('machines as m', 'm.id', 'k.machine_id')
-          .select(['m.code', 'm.name'])
+          .select(['m.id', 'm.code', 'm.name'])
           .whereRef('k.job_id', '=', 'j.id')
           .orderBy(sql`m.type IN ('TRACTOR', 'HARVESTER')`, 'desc'),
       ).as('machines'),
@@ -87,15 +100,14 @@ export const myJobs = (user: CurrentUser) =>
     .orderBy('j.planned_start')
     .execute();
 
-/** Holds the plan still, so rain cannot move a job in the moment it is started. */
-async function takeMyJob(tx: Db, user: CurrentUser, id: number) {
-  await lockPlan(tx);
+/** Holds the calendar still, so rain cannot move a job in the moment it is started. */
+export async function takeMyJob(tx: Db, user: CurrentUser, id: number) {
+  await lockCalendar(tx);
   const job = await jobs(tx)
     .where('j.id', '=', id)
     .where('c.operator_id', '=', user.id)
     .executeTakeFirst();
-  if (!job)
-    throw new AppError(409, 'This job is no longer yours. The office may have changed the plan.');
+  if (!job) throw new AppError(409, 'This job is no longer yours. The office may have moved it.');
   return job;
 }
 
@@ -157,74 +169,89 @@ export const addDiesel = (user: CurrentUser, id: number, input: z.output<typeof 
   });
 
 /** Saves what was recorded and what the farmer answered. Only a signed job goes on the bill. */
-export const finishJob = (user: CurrentUser, id: number, input: z.output<typeof finishInput>) =>
-  db.transaction().execute(async (tx) => {
-    const job = await takeMyJob(tx, user, id);
-    if (job.status !== 'STARTED') {
-      if (job.meter_end === input.meterEnd) return;
-      throw new AppError(
-        409,
-        job.status === 'PLANNED' ? 'Start this job first.' : 'This job was already finished.',
-      );
-    }
-    const problem = meterProblem(input.meterStart, job.last_reading);
-    if (problem) throw invalid({ meterStart: problem });
-    const { workedHours, amountPaise } = chargeFor({
-      ...input,
-      unit: job.unit,
-      ratePaise: job.rate_paise,
-    });
-    if (amountPaise !== input.shownAmountPaise)
-      throw new AppError(409, 'The amount is different now. Please show it to the farmer again.');
-    await checkFile(tx, user, input.photoFileId, 'FIELD_PHOTO');
-    const agreed = input.answer === 'AGREED';
-    if (agreed) await checkFile(tx, user, input.signatureFileId!, 'SIGNATURE');
+export async function finishJob(
+  user: CurrentUser,
+  id: number,
+  input: z.output<typeof finishInput>,
+) {
+  await db.transaction().execute((tx) => saveFinish(tx, user, id, input));
+  await sendWaitingMessages();
+}
 
-    const finishedAt = new Date(Math.max(+happenedAt(input.secondsAgo), +job.started_at!));
-    await tx
-      .updateTable('jobs')
-      .set({
-        status: agreed ? 'DONE' : 'HELD',
-        finished_at: finishedAt,
-        meter_start: input.meterStart,
-        meter_end: input.meterEnd,
-        area_acres: input.acres,
-        stuck_hours: input.stuckHours,
-        photo_file_id: input.photoFileId,
-      })
-      .where('id', '=', id)
-      .execute();
-    if (input.meterStart !== job.meter_start)
-      await logActivity(
-        tx,
-        user.id,
-        'Corrected start reading',
-        'job',
-        id,
-        `${job.meter_start} to ${input.meterStart}`,
-      );
-    await tx
-      .insertInto('job_confirmations')
-      .values({
-        job_id: id,
-        answer: input.answer,
-        signer_name: agreed ? input.signerName : null,
-        signature_file_id: agreed ? input.signatureFileId : null,
-        note: input.note,
-        shown_hours: workedHours,
-        shown_stuck_hours: input.stuckHours,
-        shown_acres: input.acres,
-        shown_amount_paise: amountPaise,
-        answered_at: finishedAt,
-      })
-      .execute();
-    await tx
-      .updateTable('bookings')
-      .set({ status: 'DONE' })
-      .where('id', '=', (eb) => eb.selectFrom('jobs').select('booking_id').where('id', '=', id))
-      .execute();
-    if (agreed) await addToBill(tx, id);
+async function saveFinish(
+  tx: Db,
+  user: CurrentUser,
+  id: number,
+  input: z.output<typeof finishInput>,
+) {
+  const job = await takeMyJob(tx, user, id);
+  if (job.status !== 'STARTED') {
+    if (job.meter_end === input.meterEnd) return;
+    throw new AppError(
+      409,
+      job.status === 'PLANNED' ? 'Start this job first.' : 'This job was already finished.',
+    );
+  }
+  const problem = meterProblem(input.meterStart, job.last_reading);
+  if (problem) throw invalid({ meterStart: problem });
+  const { workedHours, amountPaise } = chargeFor({
+    ...input,
+    unit: job.unit,
+    ratePaise: job.rate_paise,
   });
+  if (amountPaise !== input.shownAmountPaise)
+    throw new AppError(409, 'The amount is different now. Please show it to the farmer again.');
+  await checkFile(tx, user, input.photoFileId, 'FIELD_PHOTO');
+  const agreed = input.answer === 'AGREED';
+  if (agreed) await checkFile(tx, user, input.signatureFileId!, 'SIGNATURE');
+
+  const finishedAt = new Date(Math.max(+happenedAt(input.secondsAgo), +job.started_at!));
+  await tx
+    .updateTable('jobs')
+    .set({
+      status: agreed ? 'DONE' : 'HELD',
+      finished_at: finishedAt,
+      meter_start: input.meterStart,
+      meter_end: input.meterEnd,
+      area_acres: input.acres,
+      stuck_hours: input.stuckHours,
+      photo_file_id: input.photoFileId,
+    })
+    .where('id', '=', id)
+    .execute();
+  if (input.meterStart !== job.meter_start)
+    await logActivity(
+      tx,
+      user.id,
+      'Corrected start reading',
+      'job',
+      id,
+      `${job.meter_start} to ${input.meterStart}`,
+    );
+  await tx
+    .insertInto('job_confirmations')
+    .values({
+      job_id: id,
+      answer: input.answer,
+      signer_name: agreed ? input.signerName : null,
+      signature_file_id: agreed ? input.signatureFileId : null,
+      note: input.note,
+      shown_hours: workedHours,
+      shown_stuck_hours: input.stuckHours,
+      shown_acres: input.acres,
+      shown_amount_paise: amountPaise,
+      answered_at: finishedAt,
+    })
+    .execute();
+  await tx
+    .updateTable('bookings')
+    .set({ status: 'DONE' })
+    .where('id', '=', job.booking_id)
+    .execute();
+  if (agreed) await addToBill(tx, id);
+  // The rest of the field, or the straw reaper after a harvest, gets its own time at once.
+  await bookWhatFollows(tx, user, job.booking_id, input.leftAcres);
+}
 
 async function checkFile(tx: Db, user: CurrentUser, id: number, kind: string) {
   const file = await tx
@@ -279,7 +306,7 @@ export const heldJobs = () =>
 /** The office agrees the figures with the farmer. The amount follows from them, as always. */
 export const settleJob = (user: CurrentUser, id: number, input: z.output<typeof settleInput>) =>
   db.transaction().execute(async (tx) => {
-    await lockPlan(tx);
+    await lockCalendar(tx);
     const job = await jobs(tx).where('j.id', '=', id).executeTakeFirst();
     if (!job) throw notFound('job');
     if (job.status !== 'HELD') throw new AppError(409, 'This job is not waiting for a decision.');

@@ -7,7 +7,7 @@ import { AppError, notFound } from '../errors.ts';
 import { logActivity } from './activity.ts';
 import type { CurrentUser } from './login.ts';
 import { hashPassword } from './passwords.ts';
-import { lockPlan } from './plan.ts';
+import { lockCalendar } from './calendar.ts';
 
 /** Everyone the owner manages, with those who were removed. Never sends the password hash. */
 export const listStaff = () =>
@@ -75,9 +75,9 @@ export async function setStaffActive(owner: CurrentUser, id: number, active: boo
   });
 }
 
-/** Holds the plan too, so nobody gets a job while they are being removed. */
+/** Holds the calendar too, so nobody gets a job while they are being removed. */
 async function lockPerson(tx: Db, id: number) {
-  await lockPlan(tx);
+  await lockCalendar(tx);
   const person = await tx
     .selectFrom('users')
     .select(['id', 'name', 'role'])
@@ -105,7 +105,7 @@ async function stopIfJobsLeft(tx: Db, person: { id: number; name: string }) {
   if (jobs)
     throw new AppError(
       409,
-      `${person.name} still has ${count(jobs, 'job')} to do, up to ${day(last)}. On the Plan page, press "Operator away" for those days first, so the work goes to someone else.`,
+      `${person.name} still has ${count(jobs, 'job')} to do, up to ${day(last)}. On the Calendar page, press "Operator away" for those days first, so the work goes to someone else.`,
       { code: 'JOBS_LEFT' },
     );
 }

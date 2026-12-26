@@ -6,11 +6,11 @@ import {
   Fuel,
   House,
   IdCard,
-  ListOrdered,
   LogOut,
   MessageSquareText,
   PhoneIncoming,
   ReceiptIndianRupee,
+  SprayCan,
   Tractor,
   Users,
 } from 'lucide-react';
@@ -24,13 +24,13 @@ import { ButtonLink } from './ui.tsx';
 
 const LINKS = [
   { to: '/', label: 'Today', icon: House },
-  { to: '/requests', label: 'Requests', icon: PhoneIncoming },
-  { to: '/bookings', label: 'Bookings', icon: ListOrdered },
-  { to: '/plan', label: 'Plan', icon: CalendarDays },
-  { to: '/bills', label: 'Bills', icon: ReceiptIndianRupee },
-  { to: '/diesel', label: 'Diesel', icon: Fuel },
-  { to: '/farmers', label: 'Farmers', icon: Users },
+  { to: '/requests', label: 'Calls', icon: PhoneIncoming },
+  { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+  { to: '/tools', label: 'Tools', icon: SprayCan },
   { to: '/machines', label: 'Machines', icon: Tractor },
+  { to: '/bills', label: 'Bills', icon: ReceiptIndianRupee },
+  { to: '/farmers', label: 'Farmers', icon: Users },
+  { to: '/diesel', label: 'Diesel', icon: Fuel },
   { to: '/messages', label: 'Messages', icon: MessageSquareText },
 ];
 const ON_PHONE = LINKS.slice(0, 4);
@@ -54,7 +54,8 @@ export function Shell({ user }: { user: User }) {
   const extra = user.role === 'OWNER' ? FOR_OWNER : [];
   const toDo: Record<string, number | undefined> = {
     '/requests': today?.requests.open,
-    '/bookings': today?.needTime.now,
+    '/tools': today?.tools.late,
+    '/machines': today?.broken.length,
     '/bills': today?.held,
   };
 
@@ -62,7 +63,7 @@ export function Shell({ user }: { user: User }) {
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="bg-shade border-line sticky top-0 hidden h-screen flex-col border-r p-4 lg:flex">
         <Brand />
-        <ButtonLink to="/bookings/new" className="mt-6">
+        <ButtonLink to="/book" className="mt-6">
           <CalendarPlus className="size-5" aria-hidden /> New booking
         </ButtonLink>
         <nav aria-label="Main" className="mt-6 space-y-1">
@@ -102,7 +103,7 @@ export function Shell({ user }: { user: User }) {
 
       <header className="border-line flex items-center justify-between border-b px-4 py-2 lg:hidden">
         <Brand />
-        <ButtonLink to="/bookings/new">
+        <ButtonLink to="/book">
           <CalendarPlus className="size-5" aria-hidden /> Book
         </ButtonLink>
       </header>

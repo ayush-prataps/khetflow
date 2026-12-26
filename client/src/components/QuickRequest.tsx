@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { Paperclip } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { SOURCES, type Source } from '@shared/labels.ts';
+import { SOURCES } from '@shared/labels.ts';
 import { newRequestInput, phone as phoneCheck } from '@shared/schemas.ts';
 import { api } from '../lib/api.ts';
 import { useForm, useSave } from '../lib/hooks.ts';
@@ -10,7 +10,14 @@ import type { Farmer } from '../lib/types.ts';
 import { Choices, PhoneBox, TextBox } from './form.tsx';
 import { Button, ErrorNote } from './ui.tsx';
 
-const EMPTY = { phone: '', source: 'CALL' as Source, note: '', audioFileId: null as number | null };
+/** Farmers who book on their own page never need to be written down here. */
+const { FARMER_PAGE: _own, ...REACHED_US } = SOURCES;
+const EMPTY = {
+  phone: '',
+  source: 'CALL' as keyof typeof REACHED_US,
+  note: '',
+  audioFileId: null as number | null,
+};
 
 /** Saves any request with just a phone number. Type it, press Enter, done. */
 export function QuickRequest() {
@@ -31,7 +38,7 @@ export function QuickRequest() {
     if (!input) return phoneBox.current?.focus();
     const { id } = await save.mutateAsync(input).catch(() => ({ id: 0 }));
     if (!id) return;
-    if (bookNow) return navigate(`/bookings/new?request=${id}`);
+    if (bookNow) return navigate(`/book?request=${id}`);
     setSaved(`Saved ${input.phone}. It is on the list to call back.`);
     reset();
     upload.reset();
@@ -55,7 +62,7 @@ export function QuickRequest() {
         <Choices
           label="How did they reach us?"
           value={values.source}
-          options={SOURCES}
+          options={REACHED_US}
           onChange={(source) => set('source', source)}
         />
         <div className="@2xl:col-span-2">
@@ -70,7 +77,7 @@ export function QuickRequest() {
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button type="submit" busy={save.isPending}>
-          Save request
+          Save call
         </Button>
         <Button look="plain" disabled={save.isPending} onClick={() => void submit(null, true)}>
           Save and book now

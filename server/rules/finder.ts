@@ -1,18 +1,21 @@
-// Finds a time for each piece of work. No database here: calendar in, plan out.
+// Finds a free time for a piece of work. No database here: calendar in, time out.
 import { DRIVEN, type MachineType } from '@shared/labels.ts';
-import { addDays, atHour, DAY_ENDS, DAY_STARTS, dayOf } from '@shared/plan.ts';
+import { addDays, atHour, DAY_ENDS, DAY_STARTS, dayOf } from '@shared/days.ts';
 
 const MINUTE = 60_000;
-const SEARCH_DAYS = 30;
+/** Times people can say and remember: 11:15 or 11:30, never 11:23. */
+const quarterHour = (at: number) => Math.ceil(at / (15 * MINUTE)) * 15 * MINUTE;
 
 export interface Work {
   bookingId: number;
   village: number;
   minutes: number;
   needs: MachineType[];
-  /** Never before this moment: the day the farmer wants, or the time already promised. */
+  /** Never before this moment. */
   earliest: Date;
-  /** Tried first, so a farmer keeps the promised time whenever another operator can take over. */
+  /** Never after this day. Without a free time by then, there is none. */
+  lastDay: string;
+  /** Tried first, so a farmer keeps the promised time whenever someone else can take over. */
   keepTime?: Date;
   /** Machines holding this job now. They are chosen again if they are free. */
   keepMachines?: number[];
@@ -21,7 +24,7 @@ export interface Work {
 export interface Block {
   from: number;
   to: number;
-  /** Where the job is. Rain and leave have no place, so no drive time. */
+  /** Where the job is. Rain, leave and repairs have no place, so no drive time. */
   village: number | null;
   /** The booking this block is for, shared by its machines and its operator. */
   bookingId: number | null;
@@ -48,35 +51,12 @@ export interface Place {
 }
 
 /**
- * Takes the work in the order given, which is the queue: whoever asked first picks first.
- * Each piece gets the earliest time when every machine it needs and an operator are free,
- * with time to drive there and on to the next job. Operators stay with their tractor for the day
- * when they can.
+ * The first time when every machine the work needs and an operator are free, with time to drive there
+ * and on to the next job. Nothing already in the calendar is ever moved for it.
  */
-export function planWork(queue: Work[], calendar: Calendar): Map<number, Place | null> {
-  const plan = new Map<number, Place | null>();
-  for (const work of queue) {
-    const place = findPlace(work, calendar);
-    plan.set(work.bookingId, place);
-    if (!place) continue;
-    const block = {
-      from: +place.start,
-      to: +place.end,
-      village: work.village,
-      bookingId: work.bookingId,
-    };
-    for (const machine of calendar.machines)
-      if (place.machineIds.includes(machine.id)) machine.blocks.push(block);
-    calendar.operators.find((operator) => operator.id === place.operatorId)!.blocks.push(block);
-  }
-  return plan;
-}
-
-function findPlace(work: Work, calendar: Calendar): Place | null {
-  const length = work.minutes * MINUTE;
-  const kept = work.keepTime && placeAt(+work.keepTime, work, calendar);
+export function findPlace(work: Work, calendar: Calendar): Place | null {
+  const kept = work.keepTime && placeAt(work.keepTime, work, calendar);
   if (kept) return kept;
-
   const useful = [
     ...calendar.machines.filter((machine) => work.needs.includes(machine.type)),
     ...calendar.operators,
@@ -85,27 +65,40 @@ function findPlace(work: Work, calendar: Calendar): Place | null {
   const freedAt = [
     ...new Set(
       useful.flatMap(({ blocks }) =>
-        blocks.map((block) => block.to + drive(block, work, calendar)),
+        blocks.map((block) => quarterHour(block.to + drive(block, work, calendar))),
       ),
     ),
   ].sort((a, b) => a - b);
-  const firstDay = dayOf(work.earliest);
-  for (let i = 0; i < SEARCH_DAYS; i++) {
-    const day = addDays(firstDay, i);
+  for (let day = dayOf(work.earliest); day <= work.lastDay; day = addDays(day, 1)) {
     const opens = Math.max(+atHour(day, DAY_STARTS), +work.earliest);
-    const lastStart = +atHour(day, DAY_ENDS) - length;
-    for (const start of [opens, ...freedAt.filter((at) => at > opens)]) {
-      if (start > lastStart) break;
-      const place = placeAt(start, work, calendar);
+    const closes = +atHour(day, DAY_ENDS);
+    for (const start of [opens, ...freedAt.filter((at) => at > opens && at < closes)]) {
+      const place = placeAt(new Date(start), work, calendar);
       if (place) return place;
     }
   }
   return null;
 }
 
-/** The machines and operator for one exact time, or null if any of them is missing. */
-function placeAt(start: number, work: Work, calendar: Calendar): Place | null {
+/** Writes the time down, so the next piece of work sees it as taken. */
+export function takePlace(work: Work, place: Place, calendar: Calendar) {
+  const block = {
+    from: +place.start,
+    to: +place.end,
+    village: work.village,
+    bookingId: work.bookingId,
+  };
+  for (const machine of calendar.machines)
+    if (place.machineIds.includes(machine.id)) machine.blocks.push(block);
+  calendar.operators.find((operator) => operator.id === place.operatorId)!.blocks.push(block);
+}
+
+/** The machines and operator for one exact time, or null if the day is over or any is missing. */
+export function placeAt(at: Date, work: Work, calendar: Calendar): Place | null {
+  const start = +at;
   const end = start + work.minutes * MINUTE;
+  const day = dayOf(at);
+  if (start < +atHour(day, DAY_STARTS) || end > +atHour(day, DAY_ENDS)) return null;
   const free = <One extends Machine | Operator>(list: One[]) =>
     list
       .filter(({ blocks }) =>
@@ -141,7 +134,7 @@ function placeAt(start: number, work: Work, calendar: Calendar): Place | null {
     );
   if (!pair) return null;
   return {
-    start: new Date(start),
+    start: at,
     end: new Date(end),
     machineIds: [pair.machine.id, ...pulledIds],
     operatorId: pair.operator.id,

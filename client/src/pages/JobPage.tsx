@@ -73,7 +73,7 @@ function Recorded({ job }: { job: JobRecord }) {
           ['Finished', job.finished_at && dayAndTime(job.finished_at)],
           ['Machine', job.machines.map((one) => one.code).join(' and ')],
           [
-            'Meter',
+            'Hour meter',
             job.meter_start !== null &&
               (finished
                 ? `${job.meter_start} to ${job.meter_end}, ${hours(chargeOf(job).engineHours)}`

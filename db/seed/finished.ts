@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chargeFor } from '@shared/job.ts';
 import { DRIVEN, type RentalUnit } from '@shared/labels.ts';
-import { addDays, atHour, dayOf } from '@shared/plan.ts';
+import { addDays, atHour, dayOf } from '@shared/days.ts';
 import { now, today } from '../../server/clock.ts';
 import { config } from '../../server/config.ts';
 import { db } from '../../server/db.ts';
@@ -10,13 +10,12 @@ import { createBookings } from '../../server/rules/bookings.ts';
 import { saveFile } from '../../server/rules/files.ts';
 import { addDiesel, finishJob, startJob } from '../../server/rules/jobs.ts';
 import type { CurrentUser } from '../../server/rules/login.ts';
-import { planAsOf } from '../../server/rules/plan.ts';
 
 /** What was booked on each of the last three days, oldest first. */
 const LAST_DAYS = [
-  ['ROTAVATOR', 'SEED_DRILL', 'ROTAVATOR'],
-  ['SEED_DRILL', 'ROTAVATOR', 'SEED_DRILL', 'ROTAVATOR'],
-  ['ROTAVATOR', 'SEED_DRILL', 'ROTAVATOR'],
+  ['ROTAVATOR', 'SEED_DRILL', 'HARVESTER', 'ROTAVATOR'],
+  ['SEED_DRILL', 'ROTAVATOR', 'HARVESTER', 'SEED_DRILL', 'ROTAVATOR'],
+  ['ROTAVATOR', 'HARVESTER', 'SEED_DRILL', 'HARVESTER', 'ROTAVATOR'],
 ];
 /** Has work left on their phone, so the job sheet can be shown. */
 const STILL_WORKING = 'Bhagwan Damor';
@@ -24,7 +23,7 @@ const STILL_WORKING = 'Bhagwan Damor';
 const asset = (name: string) => readFileSync(new URL(name, import.meta.url));
 
 /** Runs the app's own rules as if it were that moment, so the records look like they really happened. */
-async function asIfAt<T>(moment: Date, work: () => Promise<T>) {
+export async function asIfAt<T>(moment: Date, work: () => Promise<T>) {
   const before = config.appNow;
   config.appNow = moment.toISOString();
   try {
@@ -34,7 +33,7 @@ async function asIfAt<T>(moment: Date, work: () => Promise<T>) {
   }
 }
 
-/** Bookings that were asked for, and given a time, before today. */
+/** Bookings that were asked for before today. The first is Ramesh Patidar's, whom the demo follows. */
 export async function bookLastDays(manager: CurrentUser) {
   const first = addDays(today(), -LAST_DAYS.length);
   const rentals = await db.selectFrom('rental_types').select(['id', 'code']).execute();
@@ -46,15 +45,22 @@ export async function bookLastDays(manager: CurrentUser) {
     .where('x.said_unit', '=', 'BIGHA')
     .where('x.area_acres', '>=', 2)
     .where('x.area_acres', '<=', 4)
-    .where('f.id', '>', 100)
+    // The first half is for the bookings of today and later, so nobody books the same thing twice.
+    .where('f.id', '>', 250)
     .orderBy('x.id')
     .execute();
   const orders = LAST_DAYS.flatMap((codes, i) =>
     codes.map((code) => ({ code, day: addDays(first, i) })),
   );
   await asIfAt(atHour(addDays(first, -1), 18), async () => {
+    const [ramesh] = await db
+      .selectFrom('farmers as f')
+      .innerJoin('fields as x', 'x.farmer_id', 'f.id')
+      .select(['f.id', 'f.phone', 'x.id as field_id'])
+      .where('f.id', '=', 1)
+      .execute();
     for (const [i, { code, day }] of orders.entries()) {
-      const farmer = farmers[(i * 29) % farmers.length]!;
+      const farmer = i === 0 ? ramesh! : farmers[(i * 7) % farmers.length]!;
       const request = await db
         .insertInto('requests')
         .values({
@@ -68,19 +74,17 @@ export async function bookLastDays(manager: CurrentUser) {
         requestId: request.id,
         source: 'CALL',
         rentalTypeId: rentals.find((rental) => rental.code === code)!.id,
-        crop: 'WHEAT',
-        wantedFrom: day,
-        wantedTo: day,
+        crop: code === 'HARVESTER' ? 'OTHER' : 'WHEAT',
+        day,
         families: [{ farmerId: farmer.id, fieldId: farmer.field_id }],
       });
     }
-    await planAsOf(manager, { kind: 'QUEUE' }, atHour(first, 4));
   });
 }
 
-/** Every job whose time is over, recorded by its operator through the job sheet. */
-export async function finishPastJobs() {
-  const jobs = await db
+/** The first job whose time is over and that nobody has recorded yet. */
+const nextPastJob = () =>
+  db
     .selectFrom('jobs as j')
     .innerJoin('bookings as b', 'b.id', 'j.booking_id')
     .innerJoin('farmers as f', 'f.id', 'b.farmer_id')
@@ -93,15 +97,25 @@ export async function finishPastJobs() {
     .where('m.type', 'in', DRIVEN)
     .where('j.status', '=', 'PLANNED')
     .where('j.planned_end', '<', now())
+    .where((eb) =>
+      eb.or([eb('u.name', '<>', STILL_WORKING), eb('j.planned_start', '<', atHour(today(), 0))]),
+    )
     .orderBy('j.planned_start')
     .orderBy('j.id')
-    .execute();
+    .executeTakeFirst();
+
+/**
+ * Every job whose time is over, recorded by its operator through the job sheet. One at a time,
+ * because a finished harvest books a straw reaper, whose own time may be over by now too.
+ */
+export async function finishPastJobs() {
   const meters = new Map<number, number>();
   const yesterday = addDays(today(), -1);
   let disputes = 0;
-  for (const [i, job] of jobs.entries()) {
+  for (let i = 0; ; i++) {
+    const job = await nextPastJob();
+    if (!job) return;
     const day = dayOf(job.planned_start);
-    if (day === today() && job.operator === STILL_WORKING) continue;
     const operator: CurrentUser = { id: job.operator_id, name: job.operator, role: 'OPERATOR' };
     // Yesterday two farmers did not confirm: one disagreed about the stuck time, one was not there.
     const answer =
@@ -134,7 +148,7 @@ export async function finishPastJobs() {
       );
       const signature =
         agreed && (await saveFile(operator, 'SIGNATURE', asset(`./sign-${(i % 3) + 1}.png`)));
-      const work = { meterStart, meterEnd, acres, stuckHours };
+      const work = { meterStart, meterEnd, acres, stuckHours, leftAcres: 0 };
       const { amountPaise } = chargeFor({
         ...work,
         unit: job.unit as RentalUnit,

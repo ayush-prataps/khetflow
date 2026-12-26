@@ -42,6 +42,7 @@ const KINDS = {
     refusal: 'That is not a voice note we can play. Use an OGG, M4A, MP3 or WAV file.',
   },
   FIELD_PHOTO: { types: [JPEG, PNG], refusal: 'That is not a photo. Please take it again.' },
+  TOOL_PHOTO: { types: [JPEG, PNG], refusal: 'That is not a photo. Please take it again.' },
   SIGNATURE: { types: [PNG], refusal: 'The signature did not arrive properly. Please sign again.' },
 };
 
@@ -79,5 +80,5 @@ export async function findFile(id: number) {
     .where('id', '=', id)
     .executeTakeFirst();
   if (!file) throw notFound('file');
-  return { mime: file.mime, path: path.resolve(config.uploadsDir, file.path) };
+  return { mime: file.mime, name: file.path, folder: path.resolve(config.uploadsDir) };
 }

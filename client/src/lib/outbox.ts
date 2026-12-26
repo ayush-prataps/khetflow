@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { z } from 'zod';
 import type { workInput } from '@shared/schemas.ts';
-import type { Answer } from '@shared/labels.ts';
+import type { Answer, Problem } from '@shared/labels.ts';
 import { ApiError, api } from './api.ts';
 
 // Every step of a job is written on the phone first and leaves it only after the office computer has
@@ -31,7 +31,15 @@ export interface Finish {
   photoFileId?: number;
   signatureFileId?: number;
 }
-type What = { kind: 'START'; meterStart: number } | { kind: 'DIESEL'; litres: number } | Finish;
+interface Broken {
+  kind: 'BREAKDOWN';
+  machineId: number;
+  wrong: Problem;
+  /** The whole field goes to another machine. */
+  nothingDone: boolean;
+}
+type What =
+  { kind: 'START'; meterStart: number } | { kind: 'DIESEL'; litres: number } | Broken | Finish;
 export type Step = Written & What;
 
 function newKey() {
@@ -96,6 +104,10 @@ async function send(step: Step) {
       litres: step.litres,
       secondsAgo: secondsAgo(),
     });
+  if (step.kind === 'BREAKDOWN') {
+    const { machineId, wrong, nothingDone } = step;
+    return api.post(`${at}/breakdown`, { machineId, problem: wrong, nothingDone });
+  }
   const upload = (path: string, bytes: ArrayBuffer) =>
     api.post<{ id: number }>(path, new Blob([bytes])).then((file) => file.id);
   step.photoFileId ??= await upload('/my/photos', step.photo);

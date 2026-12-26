@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Footprints, MicVocal, Phone, PhoneMissed } from 'lucide-react';
+import { Footprints, MicVocal, Phone, PhoneMissed, Smartphone } from 'lucide-react';
 import { minutesSince, phoneNumber, timeAgo } from '@shared/format.ts';
 import { SOURCES, type Source } from '@shared/labels.ts';
 import { api } from '../lib/api.ts';
@@ -7,7 +7,13 @@ import type { RequestRow } from '../lib/types.ts';
 import { ReasonDialog } from './ReasonDialog.tsx';
 import { Button, ButtonLink, Tag } from './ui.tsx';
 
-const ICONS = { CALL: Phone, MISSED_CALL: PhoneMissed, VOICE_NOTE: MicVocal, WALK_IN: Footprints };
+const ICONS = {
+  CALL: Phone,
+  MISSED_CALL: PhoneMissed,
+  VOICE_NOTE: MicVocal,
+  WALK_IN: Footprints,
+  FARMER_PAGE: Smartphone,
+};
 const LONG_WAIT_MINUTES = 120;
 
 export function RequestItem({ request }: { request: RequestRow }) {
@@ -48,7 +54,7 @@ export function RequestItem({ request }: { request: RequestRow }) {
         <>
           <Tag tone={waitedLong ? 'bad' : 'wait'}>{timeAgo(request.received_at)}</Tag>
           <div className="flex gap-2">
-            <ButtonLink to={`/bookings/new?request=${request.id}`}>Book</ButtonLink>
+            <ButtonLink to={`/book?request=${request.id}`}>Book</ButtonLink>
             <Button look="plain" onClick={() => setClosing(true)}>
               Close
             </Button>
@@ -56,8 +62,8 @@ export function RequestItem({ request }: { request: RequestRow }) {
         </>
       ) : (
         <p className="text-soft text-sm">
-          {request.status === 'BOOKED' ? 'Booked' : 'Closed'} by {request.handled_by},{' '}
-          {timeAgo(request.handled_at!)}
+          {request.status === 'BOOKED' ? 'Booked' : 'Closed'} by{' '}
+          {request.handled_by ?? 'the farmer'},{timeAgo(request.handled_at!)}
         </p>
       )}
       {closing && (

@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { acres, count, day, dayAndTime, hours, phoneNumber, rupees } from '@shared/format.ts';
-import { ANSWERS, RENTAL_UNITS } from '@shared/labels.ts';
+import { ANSWERS } from '@shared/labels.ts';
 import { BackLink, ButtonLink, Empty, Loaded, PageHeader, Pager } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import type { Bill, BillList, HeldJob } from '../lib/types.ts';
@@ -25,7 +25,7 @@ export function BillsPage() {
     <>
       <PageHeader
         title="Bills"
-        note="Made from what the operator recorded and the farmer signed. Nobody types an amount."
+        note="Made from what was recorded on the job or when a tool came back. Nobody types an amount."
       />
       {!!held.data?.length && (
         <section className="mb-8">
@@ -57,7 +57,7 @@ export function BillsPage() {
                         {bill.village}, bill {bill.id}
                       </span>
                       <span className="text-soft text-right">
-                        {count(bill.jobs, 'job')}, {bill.season}
+                        {count(bill.entries, 'entry', 'entries')}, {bill.season}
                       </span>
                     </Link>
                   </li>
@@ -67,7 +67,7 @@ export function BillsPage() {
             </section>
           ) : (
             <Empty title="No bills yet.">
-              A bill appears when an operator finishes a job and the farmer signs.
+              A bill appears when a farmer signs for a job or brings a tool back.
             </Empty>
           )
         }
@@ -95,7 +95,7 @@ const HeldRow = ({ job }: { job: HeldJob }) => (
   </li>
 );
 
-/** One farmer's bill for one season, a line for each job. */
+/** One farmer's bill for one season, a line for each job and each tool. */
 export function BillPage() {
   const { id } = useParams();
   const bill = useQuery({
@@ -131,37 +131,86 @@ export function BillPage() {
   );
 }
 
-function BillLine({ line }: { line: Bill['lines'][number] }) {
-  const byHour = line.unit === 'HOUR';
-  return (
-    <li className="grid grid-cols-[1fr_auto] gap-x-4 py-3">
-      <div>
-        <p className="font-medium">
-          {line.rental}, {line.field}
+type Line = Bill['lines'][number];
+
+const BillLine = ({ line }: { line: Line }) => (
+  <li className="grid grid-cols-[1fr_auto] gap-x-4 py-3">
+    {line.kind === 'JOB' ? <JobFacts line={line} /> : <ToolFacts line={line} />}
+    <div className="text-right tabular-nums">
+      <p className="font-semibold">{rupees(line.amount_paise)}</p>
+      <p className="text-soft">{howMany(line)}</p>
+    </div>
+  </li>
+);
+
+/** "2.5 hours × ₹1,200", the sum behind the amount. */
+function howMany({ unit, quantity, rate_paise }: Line) {
+  if (unit === 'ONCE') return '';
+  const size =
+    unit === 'HOUR' ? hours(quantity) : unit === 'ACRE' ? acres(quantity) : count(quantity, 'day');
+  return `${size} × ${rupees(rate_paise)}`;
+}
+
+const JobFacts = ({ line }: { line: Line }) => (
+  <div>
+    <p className="font-medium">
+      {line.rental}, {line.field}
+    </p>
+    <p className="text-soft">
+      {day(line.finished_at!)}. Engine ran {hours(line.engine_hours!)}, {acres(line.area_acres!)}
+    </p>
+    {!!line.stuck_hours && (
+      <p>
+        Stuck for {hours(line.stuck_hours)}
+        {line.unit === 'HOUR' ? ', not charged' : ''}
+      </p>
+    )}
+    <Link
+      to={`/jobs/${line.job_id}`}
+      className="text-leaf inline-flex min-h-8 items-center font-medium"
+    >
+      Photo and signature
+    </Link>
+  </div>
+);
+
+const TOOL_LINES = {
+  TOOL_RENT: '',
+  TOOL_LATE: ', late',
+  TOOL_DAMAGE: ', damage above the deposit',
+};
+
+const ToolFacts = ({ line }: { line: Line }) => (
+  <div>
+    <p className="font-medium">
+      {line.rental} {line.tag}
+      {TOOL_LINES[line.kind as keyof typeof TOOL_LINES]}
+    </p>
+    {line.kind === 'TOOL_RENT' && (
+      <>
+        <p className="text-soft">
+          {day(line.out_at!)} to {day(line.returned_at!)}, due {day(line.due_on!)}
         </p>
         <p className="text-soft">
-          {day(line.finished_at!)}. Engine ran {hours(line.engine_hours)}, {acres(line.area_acres!)}
+          Deposit: {rupees(line.refund_paise ?? 0)} given back
+          {!!line.deposit_used_paise && `, ${rupees(line.deposit_used_paise)} kept for damage`}
         </p>
-        {!!line.stuck_hours && (
+        {line.damage_note && (
           <p>
-            Stuck for {hours(line.stuck_hours)}
-            {byHour ? ', not charged' : ''}
+            {line.damage_note}, {rupees(line.damage_paise ?? 0)}.{' '}
+            {line.damage_photo_id && (
+              <a
+                href={`/api/files/${line.damage_photo_id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-leaf font-medium"
+              >
+                Photo
+              </a>
+            )}
           </p>
         )}
-        <Link
-          to={`/jobs/${line.job_id}`}
-          className="text-leaf inline-flex min-h-8 items-center font-medium"
-        >
-          Photo and signature
-        </Link>
-      </div>
-      <div className="text-right tabular-nums">
-        <p className="font-semibold">{rupees(line.amount_paise)}</p>
-        <p className="text-soft">
-          {byHour ? hours(line.quantity) : acres(line.quantity)} × {rupees(line.rate_paise)}
-        </p>
-        <p className="sr-only">per {RENTAL_UNITS[line.unit]}</p>
-      </div>
-    </li>
-  );
-}
+      </>
+    )}
+  </div>
+);

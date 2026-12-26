@@ -1,5 +1,5 @@
 // Job sums, used by the operator's phone and by the server, so the farmer signs what the bill says.
-import type { RentalUnit } from './labels.ts';
+import type { Crop, RentalUnit } from './labels.ts';
 
 export interface Recorded {
   unit: RentalUnit;
@@ -45,7 +45,8 @@ const LARGEST_JUMP = 100;
 export function meterProblem(reading: number, last: number | null) {
   if (last === null) return null;
   if (reading < last) return `The last reading was ${last}. It cannot go down`;
-  if (reading > last + LARGEST_JUMP) return `The last reading was ${last}. Check the meter again`;
+  if (reading > last + LARGEST_JUMP)
+    return `The last reading was ${last}. Check the hour meter again`;
   return null;
 }
 
@@ -56,3 +57,6 @@ export function seasonOf(day: string) {
   const sown = month >= 11 ? year : year - 1;
   return `Rabi ${sown}-${String(sown + 1).slice(2)}`;
 }
+/** What most fields have now, filled in first so staff only change the few that differ. */
+export const usualCrop = (day: string): Crop =>
+  seasonOf(day).startsWith('Rabi') ? 'WHEAT' : 'SOYBEAN';

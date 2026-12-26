@@ -15,11 +15,13 @@ export const PHONES: Record<Role, string> = {
   MANAGER: '9000000002',
   OPERATOR: '9000000003',
   MECHANIC: '9000000004',
+  FARMER: '9000000005',
 };
+export const PIN = '2580';
 
 let address = '';
 let server: Server;
-const passwordHash = hashPassword(PASSWORD);
+const hashes = Promise.all([hashPassword(PASSWORD), hashPassword(PIN)]);
 
 /** Runs the real app on a free port, with the same small set of people and land before each test. */
 export function useApp() {
@@ -36,18 +38,15 @@ export function useApp() {
 }
 
 async function resetData() {
-  await sql`TRUNCATE users, login_attempts, districts, machines, rental_types, files, requests, activity_log
-    RESTART IDENTITY CASCADE`.execute(db);
-  const password_hash = await passwordHash;
+  await sql`TRUNCATE users, login_attempts, districts, machines, rental_types, files, requests, activity_log,
+    spare_parts RESTART IDENTITY CASCADE`.execute(db);
+  const [password_hash] = await hashes;
   await db
     .insertInto('users')
     .values(
-      (Object.keys(PHONES) as Role[]).map((role) => ({
-        name: `Test ${role}`,
-        phone: PHONES[role],
-        role,
-        password_hash,
-      })),
+      (Object.keys(PHONES) as Role[])
+        .filter((role) => role !== 'FARMER')
+        .map((role) => ({ name: `Test ${role}`, phone: PHONES[role], role, password_hash })),
     )
     .execute();
   await addFleetAndRentals();
@@ -116,8 +115,18 @@ export async function send(
 }
 
 /** Logs in and returns a sender that acts as that person. */
-export async function logInAs(role: Role) {
-  const login = await send('POST', '/login', { phone: PHONES[role], password: PASSWORD });
+export const logInAs = (role: Exclude<Role, 'FARMER'>) => logInWith(PHONES[role], PASSWORD);
+
+/** A farmer who has a PIN and a field, logged in on their own phone. */
+export async function logInAsFarmer(as: Person, name = 'Test FARMER', phone = PHONES.FARMER) {
+  const family = await addFarmer(as, name, phone);
+  const [, pin_hash] = await hashes;
+  await db.updateTable('farmers').set({ pin_hash }).where('id', '=', family.farmerId).execute();
+  return { ...family, farmer: await logInWith(phone, PIN) };
+}
+
+export async function logInWith(phone: string, password: string) {
+  const login = await send('POST', '/login', { phone, password });
   if (login.status !== 200) throw new Error(`Could not log in: ${login.body.message}`);
   const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
   return (method: string, path: string, body?: unknown) => send(method, path, body, { cookie });
@@ -139,7 +148,13 @@ export const seedDrill = (family: { farmerId: number; fieldId: number }, extra: 
   ...family,
   rentalTypeId: RENTAL.SEED_DRILL,
   crop: 'WHEAT',
-  wantedFrom: inDays(1),
-  wantedTo: inDays(3),
+  day: inDays(1),
   ...extra,
 });
+
+/** Takes the time of a booking out again, for tests that write their own into the calendar. */
+export async function dropTime(bookingId: number) {
+  await sql`DELETE FROM calendar_blocks USING jobs j
+    WHERE j.id = job_id AND j.booking_id = ${bookingId}`.execute(db);
+  await db.deleteFrom('jobs').where('booking_id', '=', bookingId).execute();
+}

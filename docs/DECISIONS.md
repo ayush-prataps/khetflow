@@ -1,6 +1,6 @@
 # Decisions
 
-**All approved by Ayush on 26 December.** The stack (D1) is his choice. D7, D12, D19, D20, D21 and D22 were changed after his review. Format: what, why, what else we could have done, likely evaluator question.
+**D1 to D27 were approved by Ayush on 26 December.** The stack (D1) is his choice. After his mentor's feedback that evening, D5, D6, D7, D16, D20, D21 and D23 were rewritten and D28 to D32 added, from Ayush's answers. Points marked "our addition" still need his OK. Format: what, why, what else we could have done, likely evaluator question.
 
 ## D1. React app, Express API, PostgreSQL
 - **What:** Ayush's choice. TypeScript in both, one repository, input checks shared.
@@ -15,9 +15,9 @@
 - **Q: Why no ORM?** Our key rules live in the database, so we wanted the schema readable as SQL.
 
 ## D3. One calendar for every reason to be busy
-- **What:** jobs, leave, servicing and breakdowns are all rows in `calendar_blocks`.
+- **What:** jobs, leave, rain and repairs are all rows in `calendar_blocks`.
 - **Why:** one rule then covers everything. A person on leave cannot be booked for the same reason a busy one cannot.
-- **Instead of:** separate tables for leave and servicing, where the database could not compare one with another.
+- **Instead of:** separate tables for leave and repairs, where the database could not compare one with another.
 - **Q: What if two staff press save together?** The database accepts one and refuses the other. We tried 30 at once and 1 got through.
 
 ## D4. Drive time checked by the database
@@ -26,31 +26,27 @@
 - **Instead of:** adding a fixed 30 minutes to every job, which wastes time in the same village and is too short across the district. Or a maps service, which needs internet and payment.
 - **Q: How accurate is the drive time?** It is an estimate: straight-line distance plus 30% at tractor speed. It works offline.
 
-## D5. Fair order: whoever asked first picks first
-- **Why:** a farmer understands it in one sentence, and it cannot be bent quietly. A missed call counts from the time it rang.
-- **Instead of:** a points system (small farmers, distance, crop), which may be cleverer but nobody can check it. Or grouping by village to save diesel, which makes early callers wait.
-- **Q: What about the sarpanch's cousin?** He gets the turn of his own call. Staff have no button to move anyone up, and the order is on a page anyone can open without a login.
-- **Q: Why did you drop "out of turn with a reason"?** The statement asks for a fair order everyone can see. An exception, even with a reason, is what the cousin wants.
-- **Q: A rang first and we missed it. B then called and got a time. Who goes first?** B keeps that time, because we already promised it. A goes ahead of everyone who has no time yet and gets the earliest free one.
+## D5. Fair order: whoever books first chooses first
+- **What:** a booking gets the first free time at once, or a later day the farmer prefers. Nobody already booked is ever moved for someone else.
+- **Why:** a farmer understands it in one sentence, and it cannot be bent quietly.
+- **Instead of:** collecting bookings and giving all times together (our first version). It was a little fairer when many calls wait, but it needed a preview, a second step and a phone call to every farmer. Or a points system, which nobody can check.
+- **Q: What about the sarpanch's cousin?** He gets the first free time after everyone already booked. There is no button to move anyone, and `/free` shows everyone who comes when.
+- **Q: A rang first and we missed it. B then called and got a time. Is that fair?** B keeps the time, because we promised it. Missed calls stand in the order they rang, longest wait first, so A is the next one called back.
+- **Q: What if two people press Book on the same time?** One gets it. The other sees "just taken" and the next free times. We tried ten at once.
 
-## D6. Twenty families are twenty places in the queue
-- **Why:** each family gets its own field, job and bill. All twenty carry the time of the sarpanch's call.
+## D6. Twenty families are twenty bookings
+- **Why:** each family gets its own field, time, job and bill.
 - **Instead of:** one big booking, which cannot be split across machines or billed per family.
-- **Q: Doesn't that block everyone behind them?** They asked first. With 5 seed drills, twenty small fields take about a day.
+- **Q: Doesn't that block everyone behind them?** They asked first. With 5 seed drills, twenty small fields take about a day. If they do not all fit within 7 days, nothing is saved and the screen says so.
 
-## D7. One flow for the queue, rain and leave; breakdown joins it in slice 4
-- **Built now:** staff see the new plan, then save exactly that plan or nothing. If anything changed in between, saving is refused and the new plan is shown.
-- **Q: Two managers save at the same moment?** One is saved. The other is told something changed and sees the new plan.
-- **Q: Why does staff phone the farmers?** Ayush's choice: one Hindi message, as the statement asks. After saving, the page lists each farmer with phone number and new time.
-- **Q: What happens to rained-off farmers?** They keep their place, so earlier callers go first on the next dry day.
-
-For breakdowns (slice 4):
-- **What:** lock the machine or operator, stop the running job at the real time, call off only the jobs inside the repair time, block the calendar, tell the mechanic and those farmers. One transaction. Then the manager picks new times, with the other harvester offered first.
-- **Why:** all causes mean "these jobs need a new time". The order matters: a machine with jobs on it cannot be blocked, so the jobs must go first.
-- **Instead of:** switching the clash rule off for breakdowns, which would leave farmers promised a broken machine.
-- **Q: What if someone books the machine while the breakdown is being saved?** The lock makes one wait for the other. We tried it on 15 machines at once: every breakdown was saved and no job was left on a broken machine.
-- **Q: Why not move farmers to the other harvester automatically?** It may be far away or need an operator. The offer is worked out already, so the manager only has to agree.
-- **Q: How long is the repair?** The rest of today until the mechanic says otherwise. Changing it re-checks which jobs are affected.
+## D7. Rain, an operator away and a breakdown are one flow
+- **What:** close the days, move only the jobs in them. Each goes to a free machine or operator at the same time, else to the first free time within 7 days. If there is none, the booking is cancelled and the farmer is told.
+- **Why:** Ayush's rule: one bad day must not upset everyone else. One press, one message, nobody else notices.
+- **Instead of:** pushing every later job back by a day (our first version), which kept the old order but changed everyone's promise. Or a preview page, which is one more step and still ends in the same button.
+- **Q: Isn't it unfair that a rained-off farmer comes after someone who called later?** That person already has a promise. Among the rained-off farmers, whoever asked first gets the first free time.
+- **Q: Why cancel after 7 days?** A field cannot wait forever. An honest "no" today lets the farmer look elsewhere. The message says that nothing is charged and asks for a call to choose another day.
+- **Q: What if someone books the machine while the breakdown is being saved?** Both use the same lock, so one waits for the other.
+- **Q: How long is a repair?** Until the next morning, unless the mechanic says "Needs more time". Then the same flow runs again for the added days.
 
 ## D8. The bill comes from the job record
 - **What:** quantity comes from the meter or the area, the rate was fixed at booking, and the database refuses any other amount.
@@ -61,7 +57,7 @@ For breakdowns (slice 4):
 ## D9. The khata is one list of entries that are never edited
 - **Why:** charges and payments in one history, and the balance is their sum. Same idea as journal items in accounting software.
 - **Instead of:** a balance column, which can drift from the truth and cannot explain itself.
-- **Q: Is it slow to add up every time?** No. 1,200 farmers with a few entries each is small, and the column is indexed.
+- **Q: Is it slow to add up every time?** No. Even 1,200 farmers with a few entries each is small, and the column is indexed.
 
 ## D10. One bill per farmer per season
 - **Why:** the statement asks for "one clear bill with each job, acre and hour on it", and farmers settle after selling the crop.
@@ -100,7 +96,8 @@ For breakdowns (slice 4):
 - **Before real use:** raise the scrypt cost. Ours is N=2^15, and OWASP's minimum is N=2^17. Changing it means setting every password again.
 
 ## D16. Messages go to an outbox, saved with the booking
-- **Why:** both are saved in one step, so a booking without its confirmation cannot exist.
+- **What:** a farmer gets a message when something about their work is decided: booked, new time, cancelled, rest of the field booked, straw reaper booked, tool late.
+- **Why:** both are saved in one step, so a booking without its confirmation cannot exist. A message with the new time replaces a phone call to every farmer after rain.
 - **Instead of:** pretending to send real SMS.
 - **Q: Is it real?** The text and the outbox are real, the sending is simulated. A provider would replace one file.
 
@@ -122,16 +119,19 @@ For breakdowns (slice 4):
 - **Q: What about the next farmer?** Their job keeps its time, and the operator can start it only after finishing the first. The manager sees "Working now" on the plan and phones the farmer. A "Running late" button that moves the next jobs was designed and left out, because the statement does not ask for it.
 
 ## D20. A deposit is the farmer's money, not income
-- **What:** deposits have their own list: taken, used for damage, returned. Rent and late days go to the khata. Damage uses the deposit first; anything above it goes to the khata.
+- **What:** the deposit, the damage and the refund stand on the rental. Rent and late days go on the bill. Damage uses the deposit first; anything above it goes on the bill.
 - **Why:** counting ₹1,000 as income would make every sprayer look profitable on the day it goes out.
-- **Instead of:** putting the deposit in the khata as a payment, which would make the farmer look ₹1,000 in credit.
-- **Q: How do you know nothing went missing?** Each returned tool's deposit list must add up to zero, and the owner sees the total held.
+- **Instead of:** a separate list of deposit entries (our first design). The rental already says everything: taken when it went out, given back when it returned.
+- **Q: How do you know nothing went missing?** The Tools page shows the total held, which is the deposits of all tools now with farmers. The refund is worked out by the database, never typed.
+- **Q: What if the tool comes back early?** Only the days it was kept are charged, at least one.
+- **Q: What stops a farmer who does not return tools?** Each late day is charged, a reminder can go out once a day, and a farmer with a late tool gets no second one (our addition).
 
 ## D21. A spare part costs the machine that used it
-- **What:** buying records what was paid. Using it stores the average cost at that moment on the machine's repair, rounded to the nearest paisa. The last part takes what is left.
-- **Why:** running cost per machine is wrong without parts, and parts on the shelf are not yet anyone's cost.
-- **Instead of:** the last price paid, which does not add up to what was spent when prices change.
-- **Q: Two belts at ₹800 and two at ₹900?** Each used belt costs ₹850. After two are used, ₹1,700 is on the machine and ₹1,700 is on the shelf.
+- **What:** each use stores the last price paid. "The belt cost ₹850, so the repair cost ₹850."
+- **Why:** running cost per machine is wrong without parts, and this fits in one sentence.
+- **Instead of:** the average price of what is on the shelf. It is exact to the paisa, but nobody can check it in their head.
+- **Limit:** when prices change, the total on the machines can differ a little from what was spent.
+- **Q: Can someone type a wrong stock?** There is no box for it. Stock is bought minus used, and the database refuses to go below zero.
 
 ## D22. The phone uses plain HTTP, and offline starts with a trusted address
 - **What:** operator screens use only features that work on `http://` over Wi-Fi. If offline is chosen, we first get a trusted address on Ayush's iPhone, using our own certificate.
@@ -139,13 +139,13 @@ For breakdowns (slice 4):
 - **Instead of:** HTTPS from the start, which costs setup on every phone before anything can be shown. Or a tunnel, which needs internet.
 - **Q: Is plain HTTP safe?** Not for real use, because others on the Wi-Fi could read it. For the demo we use our own hotspot. Real use needs HTTPS, and the app has a setting ready for it.
 
-## D23. The screens follow the manager's morning
-- **What:** Today is three steps in order: call people back, give bookings a time, see today's jobs. Saving a booking leads to "Give a time". The plan has one row per tractor or harvester, with the operator and drill on it.
-- **Why:** the rules worked, but nothing on screen said what to do next, and one seed drill job showed in three places.
-- **Instead of:** a page of figures and charts, which says how things are but not what to do. Or one row for every machine and operator, which is complete but has to be pieced together.
-- **Q: Where do I see whether a drill or an operator is free?** One line above the plan says what is free. "When each drill, reaper and operator is free" opens the exact hours.
-- **Q: Why does an operator stay with one tractor?** Changing tractors at midday means someone has to bring them together. Each farmer still gets the earliest time free when their turn comes; the pair only decides between machines free at that same time.
-- **Q: Why does a farmer needing a harvester in March have no time yet?** Times are given 7 days ahead, because rain moves plans. Those bookings are under "For later" and keep their turn.
+## D23. Three steps instead of five: call, book, calendar
+- **What:** Today lists what needs doing, one button each. Booking is one page, gives the time and puts the job in the calendar with its machine and operator. After "Book" the calendar opens at that day with the new job marked. "Plan" is now "Calendar", one row per tractor or harvester with its operator and drill.
+- **Why:** the rules worked, but staff had to book, give times, check, save and phone. Now the farmer hears the time while still on the phone.
+- **Instead of:** a page of figures and charts, which says how things are but not what to do.
+- **Q: Who chooses the machine and the operator?** The app: the first ones free on that day with enough time to drive there. The manager sees them before pressing Book, and only chooses the day.
+- **Q: Why does an operator stay with one tractor?** Changing tractors at midday means someone has to bring them together. Each farmer still gets the first free time.
+- **Q: Can I book the harvester for March now?** Yes. Choose the date and the seven days from there appear.
 
 ## D24. Farmer groups are managed on the Farmers page
 - **What:** a group has a name, a village, its families and a head. The office adds and changes groups. Only the owner deletes one or changes its rates.
@@ -172,8 +172,37 @@ For breakdowns (slice 4):
 - **Q: Who changed a price?** The activity log keeps the person, the time, and the old and new price.
 
 ## D27. Diesel is noted against the machine and the job
-- **What:** the operator adds diesel from the job sheet, so the machine and the job come by themselves. The office sees every fill, and litres per engine hour for each machine over 7 days.
+- **What:** the operator adds diesel from the job sheet, so the machine and the job come by themselves. The office sees litres per engine hour for each machine over 7 days, what is normal, and under each machine its jobs with every fill.
 - **Why:** "the tank was filled twice this week, and nobody knows where the diesel went". A list of fills alone does not answer that. Litres next to engine hours does.
 - **Instead of:** a separate diesel book, where someone has to remember which machine and which job it was for.
 - **Q: How do you spot a leak or theft?** A machine that uses about 5 litres an hour like the others is fine. One at 11 is worth a look, and every fill names the operator, the job and the time.
 - **Limit:** one tank lasts more than one job, so we compare a week, not a single job.
+
+## D28. Farmers have their own page, with a phone number and a PIN
+- **What:** one page in Hindi or English: my work, what is free, book, my bill, my messages. The office can do all of it for farmers who prefer to call.
+- **Why:** fewer calls for the office, and the farmer can look up the time instead of asking. Our mentor suggested it.
+- **Instead of:** a private link, which a whole family could pass around. Or a one-time code by SMS, which costs money and needs a network.
+- **Q: Is 4 digits safe?** Five wrong tries lock that number for 15 minutes, and after ten in a day only a new PIN from the office helps. The PIN is stored hashed, like a password. A farmer page can only see and book that farmer's own things.
+- **Q: What if a family shares one phone?** Each farmer has a different PIN, and the PIN decides whose page opens.
+- **Q: What if the PIN is forgotten?** The office presses "New PIN" and reads it out. The old one stops at once.
+- **Q: Can a farmer who cannot read use it?** Messages have a "Listen" button that reads the Hindi aloud, if the phone has a Hindi voice.
+
+## D29. What is free is open to everyone
+- **What:** `/free` shows the first free time of each machine, how many tools are left, and who comes when. No login.
+- **Why:** a farmer can check before calling, and the order is visible to all.
+- **Q: Isn't that private?** It shows name, village and time, as a list on the office wall would. No phone numbers.
+
+## D30. What follows a job books itself
+- **What:** after a harvest, the straw reaper. After a half-finished field, the acres left, with the turn of the first call.
+- **Why:** both are easy to forget on a busy day. The straw reaper message says what burning stubble costs: Kisan Samman Nidhi and MSP sales for a year.
+- **Q: What if the farmer does not want the straw reaper?** Cancel it, by phone or on the farmer's page. The time is free again at once.
+
+## D31. Service by engine hours
+- **What:** each tractor and harvester is due 250 hours after its last service. The page says "80 hours over" or "Service by Mon 28 Dec", worked out from the jobs already booked.
+- **Why:** hours wear a machine, not months. The meter is already written down on every job, so nobody keeps a second list.
+- **Left out:** servicing does not block the calendar. The mechanic does it between jobs and records it. Blocking days can be added, because a repair already does the same.
+
+## D32. The owner manages machines
+- **What:** add, rename, remove, bring back. A machine with jobs left cannot be removed.
+- **Why:** a business buys and sells machines. Without this, only a programmer could.
+- **Instead of:** deleting, which would break past jobs and bills that name the machine.

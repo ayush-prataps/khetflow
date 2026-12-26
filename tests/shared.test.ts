@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { z } from 'zod';
 import { toAcres } from '../shared/area.ts';
 import { rupees } from '../shared/format.ts';
-import { atHour, freeTimes } from '../shared/plan.ts';
+import { daysBetween } from '../shared/days.ts';
+import { toolCharge } from '../shared/tool.ts';
 import * as schemas from '../shared/schemas.ts';
 
 describe('field size', () => {
@@ -46,8 +47,7 @@ test('whatever the browser check produces, the server check accepts unchanged', 
   const booking = {
     rentalTypeId: '2',
     crop: 'WHEAT',
-    wantedFrom: '2026-12-27',
-    wantedTo: '2026-12-29',
+    day: '2026-12-27',
   };
   const field = { name: 'Big field', size: '12', unit: 'BIGHA' };
   const farmer = {
@@ -56,7 +56,13 @@ test('whatever the browser check produces, the server check accepts unchanged', 
     villageId: '1',
     groupId: null,
   };
-  const work = { meterStart: '1200', meterEnd: '1203.5', acres: '3', stuckHours: '1' };
+  const work = {
+    meterStart: '1200',
+    meterEnd: '1203.5',
+    acres: '3',
+    stuckHours: '1',
+    leftAcres: '0.5',
+  };
   const forms: [z.ZodType, object][] = [
     [schemas.loginInput, { phone: '70001 00002', password: 'x' }],
     [
@@ -75,13 +81,34 @@ test('whatever the browser check produces, the server check accepts unchanged', 
     [schemas.farmerInput, farmer],
     [schemas.newFarmerInput, { ...farmer, field }],
     [schemas.fieldInput, { ...field, villageId: '1' }],
-    [schemas.bookingInput, { ...booking, farmerId: 1, fieldId: null, requestId: undefined }],
+    [
+      schemas.bookingInput,
+      { ...booking, farmerId: 1, fieldId: 1, start: '2026-12-27T02:30:00.000Z', until: null },
+    ],
+    [schemas.ownBookingInput, { rentalTypeId: 5, day: '2026-12-27', until: '2026-12-29' }],
     [
       schemas.groupBookingInput,
       { ...booking, callerPhone: '7000200006', families: [{ farmerId: 1, fieldId: 1 }] },
     ],
-    [schemas.planChange, { kind: 'RAIN', from: '2026-12-27', until: '2026-12-28' }],
-    [schemas.planChange, { kind: 'LEAVE', operatorId: '4', from: '2026-12-27', to: '2026-12-27' }],
+    [schemas.rainInput, { from: '2026-12-27', until: '2026-12-28' }],
+    [schemas.awayInput, { operatorId: '4', from: '2026-12-27', to: '2026-12-27' }],
+    [schemas.breakdownInput, { machineId: '4', problem: 'BELT', note: '' }],
+    [schemas.repairInput, { parts: [{ partId: 1, quantity: 2 }], shopRupees: '350.50' }],
+    [schemas.serviceInput, { meterReading: '1204.5', parts: [], labourRupees: 0, note: '' }],
+    [schemas.partInput, { name: 'Fan belt', machineType: 'TRACTOR', minStock: '2', rupees: '450' }],
+    [schemas.boughtInput, { quantity: '4', rupees: '450' }],
+    [schemas.newMachineInput, { type: 'TRACTOR', name: 'Swaraj 744' }],
+    [schemas.giveToolInput, { bookingId: 1, toolId: '3', condition: 'GOOD', dueOn: '2026-12-29' }],
+    [
+      schemas.takeBackInput,
+      {
+        condition: 'DAMAGED',
+        damageRupees: '600',
+        damageNote: 'Broken hose',
+        damagePhotoId: null,
+        shownPaise: 60_000,
+      },
+    ],
     [schemas.groupInput, { name: 'Samuh', villageId: '1', memberIds: [1, 2], headFarmerId: '2' }],
     [schemas.groupRateInput, { groupId: 1, rentalTypeId: 2, rupees: '850.50' }],
     [schemas.groupRateInput, { groupId: 1, rentalTypeId: 2, rupees: '' }],
@@ -102,27 +129,45 @@ test('whatever the browser check produces, the server check accepts unchanged', 
   }
 });
 
-test('the last day cannot be before the first', () => {
-  const result = schemas.bookingInput.safeParse({
-    farmerId: 1,
-    rentalTypeId: 1,
-    wantedFrom: '2026-12-29',
-    wantedTo: '2026-12-27',
-  });
-  expect(result.error?.issues[0]?.path).toEqual(['wantedTo']);
+test('a tool comes back at least one day later, and only a damaged one has a repair cost', () => {
+  const tool = { farmerId: 1, rentalTypeId: 5, day: '2026-12-29', until: '2026-12-29' };
+  expect(schemas.bookingInput.safeParse(tool).error?.issues[0]?.path).toEqual(['until']);
+  const back = { condition: 'GOOD', damageRupees: '500', damageNote: '', shownPaise: 0 };
+  expect(schemas.takeBackInput.safeParse(back).error?.issues[0]?.path).toEqual(['damageRupees']);
 });
 
-test('free time leaves out jobs, the drive to them and gaps too short to use', () => {
-  const day = '2026-12-27';
-  const at = (hour: number) => atHour(day, hour);
-  const busy = [
-    { from: at(11), to: at(13), driveMinutes: 60 },
-    { from: at(6), to: at(8), driveMinutes: 0 },
-    { from: at(13.75), to: at(15), driveMinutes: 30 },
-  ];
-  expect(freeTimes(busy, at(6), at(19))).toEqual([
-    { from: at(8), to: at(10) },
-    { from: at(15), to: at(19) },
-  ]);
-  expect(freeTimes([{ from: at(0), to: at(24), driveMinutes: 0 }], at(6), at(19))).toEqual([]);
+describe('what a tool costs', () => {
+  const tool = { ratePaise: 30_000, depositPaise: 100_000, damagePaise: 0, out: '2026-12-30' };
+  const sums = (extra: object) =>
+    toolCharge({ ...tool, due: '2027-01-02', back: '2027-01-02', ...extra });
+
+  test('is counted in days, also over the new year', () => {
+    expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3);
+    expect(sums({})).toMatchObject({ days: 3, lateDays: 0, onBillPaise: 90_000 });
+  });
+  test('early costs only the days it was kept, and never less than one', () => {
+    expect(sums({ back: '2026-12-31' })).toMatchObject({ days: 1, onBillPaise: 30_000 });
+    expect(sums({ back: '2026-12-30' })).toMatchObject({ days: 1, onBillPaise: 30_000 });
+  });
+  test('late days are charged on their own line', () => {
+    expect(sums({ back: '2027-01-04' })).toMatchObject({
+      days: 3,
+      lateDays: 2,
+      rentPaise: 90_000,
+      latePaise: 60_000,
+      refundPaise: 100_000,
+    });
+  });
+  test('damage comes out of the deposit first, and only the rest goes on the bill', () => {
+    expect(sums({ damagePaise: 60_000 })).toMatchObject({
+      refundPaise: 40_000,
+      extraDamagePaise: 0,
+      onBillPaise: 90_000,
+    });
+    expect(sums({ damagePaise: 130_000 })).toMatchObject({
+      refundPaise: 0,
+      extraDamagePaise: 30_000,
+      onBillPaise: 120_000,
+    });
+  });
 });

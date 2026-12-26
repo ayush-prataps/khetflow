@@ -1,21 +1,8 @@
 import { rupees } from '@shared/format.ts';
-import { CROPS, RENTAL_UNITS, type Crop, type RentalUnit } from '@shared/labels.ts';
+import { RENTAL_UNITS, type RentalUnit } from '@shared/labels.ts';
 import { dayFromToday, useLookups } from '../lib/hooks.ts';
 import type { AgreedRate, RentalType } from '../lib/types.ts';
-import { Choices, TextBox } from './form.tsx';
-
-export interface WhatAndWhenValues {
-  rentalTypeId: number | null;
-  crop: Crop | null;
-  wantedFrom: string;
-  wantedTo: string;
-}
-export const startingValues = (): WhatAndWhenValues => ({
-  rentalTypeId: null,
-  crop: null,
-  wantedFrom: dayFromToday(1),
-  wantedTo: dayFromToday(3),
-});
+import { TextBox } from './form.tsx';
 
 export const useRental = (id: number | null) =>
   useLookups().data?.rentalTypes.find((type) => type.id === id);
@@ -66,48 +53,33 @@ export function RentalPicker(props: {
   );
 }
 
-export function CropAndDates(props: {
-  values: WhatAndWhenValues;
-  showCrop: boolean;
+/** A tool goes home for whole days, so it needs two days and no time. */
+export function ToolDays(props: {
+  day: string;
+  until: string;
   errors: Record<string, string>;
-  onChange: (changes: Partial<WhatAndWhenValues>) => void;
+  words?: { collect: string; back: string };
+  onChange: (changes: { day?: string; until?: string }) => void;
 }) {
-  const { values, errors, onChange } = props;
+  const { day, until, errors, onChange, words } = props;
   return (
-    <div className="space-y-5">
-      {props.showCrop && (
-        <Choices
-          label="Which crop?"
-          value={values.crop}
-          options={CROPS}
-          onChange={(crop) => onChange({ crop })}
-          error={errors.crop}
-        />
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextBox
-          label="Needed from"
-          type="date"
-          min={dayFromToday()}
-          value={values.wantedFrom}
-          onChange={(event) => {
-            const wantedFrom = event.target.value;
-            onChange({
-              wantedFrom,
-              wantedTo: values.wantedTo < wantedFrom ? wantedFrom : values.wantedTo,
-            });
-          }}
-          error={errors.wantedFrom}
-        />
-        <TextBox
-          label={props.showCrop ? 'Latest day that works' : 'Will bring it back on'}
-          type="date"
-          min={values.wantedFrom}
-          value={values.wantedTo}
-          onChange={(event) => onChange({ wantedTo: event.target.value })}
-          error={errors.wantedTo}
-        />
-      </div>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <TextBox
+        label={words?.collect ?? 'Collects it on'}
+        type="date"
+        min={dayFromToday()}
+        value={day}
+        onChange={(event) => onChange({ day: event.target.value })}
+        error={errors.day}
+      />
+      <TextBox
+        label={words?.back ?? 'Brings it back on'}
+        type="date"
+        min={day}
+        value={until}
+        onChange={(event) => onChange({ until: event.target.value })}
+        error={errors.until}
+      />
     </div>
   );
 }

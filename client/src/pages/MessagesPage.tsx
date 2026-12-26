@@ -24,7 +24,7 @@ export function MessagesPage() {
     <>
       <PageHeader
         title="Messages"
-        note="The Hindi confirmation sent for each booking. Sending is simulated, so nothing reaches a real phone."
+        note="Every message to farmers and to the mechanic. Sending is simulated, so nothing reaches a real phone."
       />
       <Loaded query={messages}>
         {({ rows, total, pageSize }) =>
@@ -44,11 +44,9 @@ export function MessagesPage() {
                             {message.farmer}
                           </Link>
                         ) : (
-                          <p className="font-medium">{phoneNumber(message.to_phone)}</p>
+                          <p className="font-medium">Mechanic</p>
                         )}
-                        {message.farmer_id && (
-                          <p className="text-soft tabular-nums">{phoneNumber(message.to_phone)}</p>
-                        )}
+                        <p className="text-soft tabular-nums">{phoneNumber(message.to_phone)}</p>
                         <p className="text-soft mb-1">{dayAndTime(message.created_at)}</p>
                         <Tag tone={tone}>{label}</Tag>
                       </div>

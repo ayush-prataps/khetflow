@@ -86,7 +86,7 @@ export function PasswordBox(props: ComponentProps<'input'> & Shared) {
           checked={visible}
           onChange={(event) => setVisible(event.target.checked)}
         />
-        Show password
+        Show what I type
       </label>
     </div>
   );
@@ -122,11 +122,13 @@ export function Choices<Value extends string>(props: {
   options: Record<Value, string>;
   onChange: (value: Value) => void;
   error?: string;
+  hint?: string;
 }) {
   const name = useId();
   return (
     <fieldset>
       <legend className="mb-1 font-medium">{props.label}</legend>
+      {props.hint && <p className="text-soft mb-2 text-sm">{props.hint}</p>}
       <div className="flex flex-wrap gap-2">
         {(Object.entries(props.options) as [Value, string][]).map(([value, text]) => (
           <label
