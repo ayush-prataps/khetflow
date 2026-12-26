@@ -1,6 +1,6 @@
 # Database schema
 
-Status: **approved by Ayush on 26 December.** 37 small tables in total. Each slice adds only the ones it needs.
+Status: **approved by Ayush on 26 December.** 36 small tables in total. Each slice adds only the ones it needs.
 
 ## Draw this first: the main story (12 boxes)
 
@@ -48,13 +48,13 @@ Why a booking can have several jobs: **a job is one promise.** If rain or a brea
 | Table | What it holds | Main columns |
 |---|---|---|
 | rental_types | What we hire out | name, unit (hour, acre, day), rate_paise, minutes_per_acre |
-| rental_type_machines | Machines each rental needs | rental_type_id, machine_type, income_share_pct |
-| group_rates | Agreed rates | group_id, rental_type_id, rate_paise, valid_from, valid_to |
+| rental_type_machines | Machines each rental needs | rental_type_id, machine_type, income_share_pct (slice 5) |
+| group_rates | Agreed rates | group_id, rental_type_id, rate_paise |
 | seasons | Kharif, Rabi | name, starts_on, ends_on |
 | **requests** | Every call, missed call, voice note | source, phone, note, audio_file_id, received_at, times_called, status, closed_reason, handled_by, handled_at |
-| **bookings** | One rental for one farmer | token_no, request_id, farmer_id, field_id, rental_type_id, crop, acres, wanted_from, wanted_to, **asked_at**, unit, rate_paise, status, cancelled_reason, follow_up_of, out_of_turn_reason |
+| **bookings** | One rental for one farmer | token_no, request_id, farmer_id, field_id, rental_type_id, crop, acres, wanted_from, wanted_to, **asked_at**, unit, rate_paise, status, cancelled_reason, follow_up_of |
 | **jobs** | One visit to a field | booking_id, **planned_start, planned_end** (the promise), **started_at, finished_at** (what happened), status, called_off_reason, meter_start, meter_end, area_acres, lost_hours, lost_reason, photo_file_id |
-| **calendar_blocks** | What each machine or person is held for | machine_id or operator_id, reason (job, leave, service, breakdown), job_id, starts_at, ends_at |
+| **calendar_blocks** | What each machine or person is held for | machine_id or operator_id, reason (job, leave, rain; later service, breakdown), job_id, starts_at, ends_at |
 | job_confirmations | What the farmer agreed to, never edited | job_id, answer (agreed, not right, not present), signer_name, signer_relation, signature_file_id, farmer_said_acres, shown_hours, shown_lost_hours, shown_acres, shown_amount_paise, answered_at |
 | diesel_fills | Every fill | machine_id, job_id, litres, cost_paise, meter_reading |
 | files | Photos and voice notes | kind, type, size, path, uploaded_by |
@@ -122,7 +122,6 @@ Diesel + operator pay + servicing labour + repair shop + parts used on it.
 |---|---|
 | messages | Hindi outbox: phone, text, about what, status |
 | activity_log | Who did what, when and why |
-| settings | Working hours and similar choices |
 
 ## Rules the database itself enforces
 
@@ -133,10 +132,10 @@ These hold even if our code has a bug. The ones marked "tested" were tried in a 
 | A machine cannot be in two places at once | Exclusion constraint on `machine_id` + time range | Yes: 30 saves at once, 1 succeeded |
 | An operator cannot either; leave counts as busy | Same constraint on `operator_id` | Yes |
 | There must be time to drive from the previous job and to the next one | Trigger that locks the machine or operator, then compares the gap with the drive time | Yes: 15 pairs saved at once, 0 double promises |
-| A breakdown never leaves a job promised on the broken machine | Lock the machine, call off its jobs, then block it, all in one transaction | Yes: 15 breakdowns against 15 new bookings at the same instant, 0 left promised |
-| A breakdown calls off only jobs inside the repair time | The same transaction compares each job with the expected ready time | Yes: next day's job stayed until the repair was extended |
-| A machine or operator on an overdue, unfinished job takes no new jobs that day | Trigger | Yes: same day refused, next day accepted |
-| "Running late" holds the machine even if someone books at the same instant | Lock, move the next jobs, stretch the hold | Yes: 15 pairs at once, all 15 held |
+| A breakdown never leaves a job promised on the broken machine (slice 4) | Lock the machine, call off its jobs, then block it, all in one transaction | Yes: 15 breakdowns against 15 new bookings at the same instant, 0 left promised |
+| A breakdown calls off only jobs inside the repair time (slice 4) | The same transaction compares each job with the expected ready time | Yes: next day's job stayed until the repair was extended |
+| A machine or operator on an overdue, unfinished job takes no new jobs that day (slice 3) | Trigger | Yes: same day refused, next day accepted |
+| "Running late" holds the machine even if someone books at the same instant (slice 3) | Lock, move the next jobs, stretch the hold | Yes: 15 pairs at once, all 15 held |
 | Part costs add up to what was paid | Total stored on every row, part locked while used | Yes: 3,000 random buys and uses, difference 0 paise |
 | A real end time is always accepted | Real times sit on the job, outside the clash rule | Yes |
 | Deposit used and refund are never typed | Generated columns | Yes: damage of ₹0, ₹600 and ₹1,400 |
@@ -147,22 +146,29 @@ These hold even if our code has a bug. The ones marked "tested" were tried in a 
 | A job is charged once | Unique index on job charges | |
 | One bill per farmer per season | Unique constraint | |
 | Ringing again keeps one line on the list, at the first time | Unique index on open missed calls per phone | Yes: 10 calls at once, 1 line |
-| A field is not booked twice for the same machine | Unique index on waiting bookings | Yes: 8 saves at once, 1 booking |
+| A field is not booked twice for the same machine | Unique index on waiting and planned bookings | Yes: 8 saves at once, 1 booking |
 | A booking's field belongs to its farmer | Foreign key on field + farmer | Yes |
 | One straw reaper follow-up per harvest | Unique constraint on `follow_up_of` | |
+| A booking has one planned time at most | Unique index on planned jobs per booking | Yes: two managers save one plan, 1 accepted |
 | End meter is not below start meter | Check constraint | |
 
-One thing the database does not check: that a job's machine and operator are held for the same hours. One function writes both, and a test covers it.
+One thing the database does not check: that a job's machine and operator are held for the same hours. One function writes both (`store` in `server/rules/plan.ts`).
 
 **Why the drive-time rule needs a lock:** two people can save neighbouring jobs in the same instant, and neither sees the other. We tested without the lock and all 15 pairs were wrongly accepted.
 
 ## Built so far
 
-Slice 1 added 16 of the tables, in `db/migrations/001` to `003`. Small differences from the first plan:
+20 of the tables, in `db/migrations/001` to `004`. The clash, drive-time and "one planned time per booking" rules above are now in the app, with tests that fail when a guard is removed.
+
+Small differences from the first plan:
 - **requests** has no farmer_id. Two families can share a phone, so the farmer is looked up by number and staff pick the right one.
 - **requests** counts repeat calls (times_called) and says who dealt with it and when.
 - **bookings** keeps the reason when cancelled.
-- Columns that later slices need, such as minutes_per_acre, arrive with those slices.
+- **bookings** has no out_of_turn_reason, because nobody can be moved up at all.
+- **group_rates** has no dates. A booking copies its rate, so changing or removing a rate never touches earlier bookings.
+- **calendar_blocks** also holds rain, on every machine, so the same rule keeps jobs off wet days.
+- No settings table. Working hours are in one file, `shared/plan.ts`.
+- **jobs** has only the planned times so far. Real times, meter, area and photo arrive in slice 3.
 
 ## Conventions
 

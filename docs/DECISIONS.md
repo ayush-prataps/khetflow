@@ -29,21 +29,27 @@
 ## D5. Fair order: whoever asked first picks first
 - **Why:** a farmer understands it in one sentence, and it cannot be bent quietly. A missed call counts from the time it rang.
 - **Instead of:** a points system (small farmers, distance, crop), which may be cleverer but nobody can check it. Or grouping by village to save diesel, which makes early callers wait.
-- **Q: What about the sarpanch's cousin?** Staff can serve someone out of turn only with a reason, and it shows on the public queue with that reason.
+- **Q: What about the sarpanch's cousin?** He gets the turn of his own call. Staff have no button to move anyone up, and the order is on a page anyone can open without a login.
+- **Q: Why did you drop "out of turn with a reason"?** The statement asks for a fair order everyone can see. An exception, even with a reason, is what the cousin wants.
 
 ## D6. Twenty families are twenty places in the queue
 - **Why:** each family gets its own field, job and bill. All twenty carry the time of the sarpanch's call.
 - **Instead of:** one big booking, which cannot be split across machines or billed per family.
 - **Q: Doesn't that block everyone behind them?** They asked first. With 5 seed drills, twenty small fields take about a day.
 
-## D7. One flow for rain, leave and breakdown
+## D7. One flow for the queue, rain and leave; breakdown joins it in slice 4
+- **Built now:** staff see the new plan, then save exactly that plan or nothing. If anything changed in between, saving is refused and the new plan is shown.
+- **Q: Two managers save at the same moment?** One is saved. The other is told something changed and sees the new plan.
+- **Q: Why does staff phone the farmers?** Ayush's choice: one Hindi message, as the statement asks. After saving, the page lists each farmer with phone number and new time.
+- **Q: What happens to rained-off farmers?** They keep their place, so earlier callers go first on the next dry day.
+
+For breakdowns (slice 4):
 - **What:** lock the machine or operator, stop the running job at the real time, call off only the jobs inside the repair time, block the calendar, tell the mechanic and those farmers. One transaction. Then the manager picks new times, with the other harvester offered first.
 - **Why:** all causes mean "these jobs need a new time". The order matters: a machine with jobs on it cannot be blocked, so the jobs must go first.
 - **Instead of:** switching the clash rule off for breakdowns, which would leave farmers promised a broken machine.
 - **Q: What if someone books the machine while the breakdown is being saved?** The lock makes one wait for the other. We tried it on 15 machines at once: every breakdown was saved and no job was left on a broken machine.
 - **Q: Why not move farmers to the other harvester automatically?** It may be far away or need an operator. The offer is worked out already, so the manager only has to agree.
 - **Q: How long is the repair?** The rest of today until the mechanic says otherwise. Changing it re-checks which jobs are affected.
-- **Q: What happens to rained-off farmers?** They keep their place, so they go first on the next dry day.
 
 ## D8. The bill comes from the job record
 - **What:** quantity comes from the meter or the area, the rate was fixed at booking, and the database refuses any other amount.
