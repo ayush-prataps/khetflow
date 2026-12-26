@@ -17,6 +17,8 @@ import {
 import { api } from '../lib/api.ts';
 import type { FarmerDetail, FarmerField } from '../lib/types.ts';
 
+const BOOKING_TONES = { WAITING: 'wait', SCHEDULED: 'good', CANCELLED: 'calm' } as const;
+
 export function FarmerPage() {
   const { id } = useParams();
   const [editing, setEditing] = useState<'farmer' | 'new field' | FarmerField | null>(null);
@@ -90,10 +92,12 @@ export function FarmerPage() {
                           </p>
                           <p className="text-soft">
                             {booking.field && `${booking.field}, ${acres(booking.acres!)}. `}
-                            Needed {dayRange(booking.wanted_from, booking.wanted_to)}
+                            {booking.planned_start
+                              ? `Planned for ${dayAndTime(booking.planned_start)}`
+                              : `Needed ${dayRange(booking.wanted_from, booking.wanted_to)}`}
                           </p>
                         </div>
-                        <Tag tone={booking.status === 'WAITING' ? 'wait' : 'calm'}>
+                        <Tag tone={BOOKING_TONES[booking.status as BookingStatus]}>
                           {BOOKING_STATUS[booking.status as BookingStatus]}
                         </Tag>
                       </li>
