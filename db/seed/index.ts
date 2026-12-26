@@ -9,9 +9,10 @@ import { config } from '../../server/config.ts';
 import { db } from '../../server/db.ts';
 import { createBookings } from '../../server/rules/bookings.ts';
 import { planAsOf } from '../../server/rules/plan.ts';
-import { saveVoiceNote } from '../../server/rules/files.ts';
+import { saveFile } from '../../server/rules/files.ts';
 import type { CurrentUser } from '../../server/rules/login.ts';
 import { hashPassword } from '../../server/rules/passwords.ts';
+import { bookLastDays, finishPastJobs } from './finished.ts';
 import { FIRST_NAMES, LAST_NAMES, STAFF } from './people.ts';
 import { DISTRICTS, VILLAGES } from './places.ts';
 
@@ -50,9 +51,11 @@ export async function seed() {
   await addVillages();
   await addFarmers();
   await addGroups();
+  await bookLastDays(manager);
   await addBookings(manager);
   await addOpenRequests(manager);
   await sendOperatorHome(manager);
+  await finishPastJobs();
   console.log(`Demo data is ready: ${FARMERS} farmers in ${VILLAGES.length} villages.`);
 }
 
@@ -371,8 +374,9 @@ async function sendOperatorHome(manager: CurrentUser) {
 
 /** Calls still waiting for someone to pick up. */
 async function addOpenRequests(manager: CurrentUser) {
-  const audio = await saveVoiceNote(
+  const audio = await saveFile(
     manager,
+    'VOICE_NOTE',
     readFileSync(new URL('./voice-note.m4a', import.meta.url)),
   );
   const farmers = await db

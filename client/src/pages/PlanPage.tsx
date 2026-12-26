@@ -4,12 +4,26 @@ import { ChevronLeft, ChevronRight, CloudRain, UserMinus } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { z } from 'zod';
 import { acres, count, day as dayText, phoneNumber, time, weekday } from '@shared/format.ts';
-import { DRIVEN, MACHINE_TYPES, type MachineType } from '@shared/labels.ts';
+import {
+  DRIVEN,
+  JOB_STATUS,
+  MACHINE_TYPES,
+  type JobStatus,
+  type MachineType,
+} from '@shared/labels.ts';
 import { addDays, atHour, DAY_STARTS, dayOf, DAYS_SHOWN } from '@shared/plan.ts';
 import { planChange } from '@shared/schemas.ts';
 import { DayTrack, HourMarks, TrackLegend, whenFree, workLeft } from '../components/DayTrack.tsx';
 import { Dialog, SelectBox, TextBox } from '../components/form.tsx';
-import { Button, ButtonLink, Empty, ErrorNote, Loaded, PageHeader } from '../components/ui.tsx';
+import {
+  Button,
+  ButtonLink,
+  Empty,
+  ErrorNote,
+  Facts,
+  Loaded,
+  PageHeader,
+} from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { dayFromToday, GIVE_TIMES, useForm, useSave } from '../lib/hooks.ts';
 import type { PlanBlock, PlanDay, PlanRow } from '../lib/types.ts';
@@ -255,11 +269,14 @@ function DrivenRow(props: {
         <DayTrack
           {...{ day, now, onOpen }}
           blocks={machine.blocks}
-          detail={(block) =>
-            block.machines.filter((code) => code !== machine.code).join(', ') ||
-            // The row is the tractor already, so "Tractor + Rotavator" needs only its last part.
-            (block.rental ?? '').split(' + ').at(-1)!
-          }
+          detail={(block) => {
+            const pulls =
+              block.machines.filter((code) => code !== machine.code).join(', ') ||
+              // The row is the tractor already, so "Tractor + Rotavator" needs only its last part.
+              (block.rental ?? '').split(' + ').at(-1)!;
+            const status = block.status as JobStatus;
+            return status === 'PLANNED' ? pulls : `${JOB_STATUS[status]}, ${pulls}`;
+          }}
         />
       </div>
     </li>
@@ -469,26 +486,25 @@ function BlockDialog(props: {
       </Dialog>
     );
   }
+  const status = block.status as JobStatus;
   const lines: [string, string][] = [
     ['When', `${dayText(dayOf(block.from))}, ${time(block.from)} to ${time(block.to)}`],
     ['Where', `${block.field}, ${block.village}, ${acres(block.acres ?? 0)}`],
     ['Machine', block.machines.join(' and ')],
     ['Operator', block.operator ?? ''],
+    ['Drive before', block.driveMinutes ? `${block.driveMinutes} min` : ''],
+    ['Phone', phoneNumber(block.phone ?? '')],
+    ['Now', JOB_STATUS[status]],
   ];
-  if (block.driveMinutes) lines.push(['Drive before', `${block.driveMinutes} min`]);
   return (
     <Dialog title={`${block.rental} for ${block.farmer}`} onClose={onClose}>
-      <dl className="grid grid-cols-[7rem_1fr] gap-y-2">
-        {lines.map(([name, value]) => (
-          <div key={name} className="contents">
-            <dt className="text-soft">{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-        <dt className="text-soft">Phone</dt>
-        <dd>{phoneNumber(block.phone ?? '')}</dd>
-      </dl>
-      <p className="mt-4">
+      <Facts rows={lines} />
+      <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+        {status !== 'PLANNED' && (
+          <Link to={`/jobs/${block.job_id}`} className="text-leaf font-medium">
+            See what was recorded
+          </Link>
+        )}
         <Link to={`/farmers/${block.farmer_id}`} className="text-leaf font-medium">
           Open {block.farmer}, booking {block.token_no}
         </Link>

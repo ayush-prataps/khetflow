@@ -56,6 +56,7 @@ test('whatever the browser check produces, the server check accepts unchanged', 
     villageId: '1',
     groupId: null,
   };
+  const work = { meterStart: '1200', meterEnd: '1203.5', acres: '3', stuckHours: '1' };
   const forms: [z.ZodType, object][] = [
     [schemas.loginInput, { phone: '70001 00002', password: 'x' }],
     [
@@ -86,6 +87,14 @@ test('whatever the browser check produces, the server check accepts unchanged', 
     [schemas.groupRateInput, { groupId: 1, rentalTypeId: 2, rupees: '' }],
     [schemas.priceInput, { rupees: '1250.50' }],
     [schemas.bighaInput, { acresPerBigha: '0.2755' }],
+    [schemas.startInput, { meterStart: '1204.5' }],
+    [schemas.dieselInput, { entryId: '7d0c1f0e-2f5b-4c8e-9a55-0c4c3f5b6a71', litres: '25.5' }],
+    [schemas.workInput, work],
+    [
+      schemas.finishInput,
+      { ...work, photoFileId: 1, answer: 'NOT_HERE', shownAmountPaise: 250000, secondsAgo: 12.5 },
+    ],
+    [schemas.settleInput, { acres: '3', stuckHours: '1', note: ' Agreed ' }],
   ];
   for (const [schema, typed] of forms) {
     const sent = schema.parse(typed);

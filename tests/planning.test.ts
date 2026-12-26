@@ -181,7 +181,7 @@ describe('planning the queue', () => {
     }
     expect(await brokenPromises()).toBe(0);
     const { totals } = (await manager('GET', '/bookings')).body;
-    expect(totals).toEqual({ NEEDS_TIME: 0, LATER: 0, HAS_TIME: 20 });
+    expect(totals).toEqual({ NEEDS_TIME: 0, LATER: 0, HAS_TIME: 20, DONE: 0 });
   });
 
   test('an operator stays with the same tractor all day', async () => {
@@ -272,6 +272,7 @@ describe('what to do next', () => {
       NEEDS_TIME: 2,
       LATER: 1,
       HAS_TIME: 0,
+      DONE: 0,
     });
     // The later booking keeps the turn its message gave, though it is alone on its list.
     expect((await manager('GET', '/bookings?list=LATER')).body.rows[0].turn).toBe(3);
@@ -281,6 +282,7 @@ describe('what to do next', () => {
       NEEDS_TIME: 0,
       LATER: 1,
       HAS_TIME: 2,
+      DONE: 0,
     });
     const tools = await manager('GET', `/bookings?rentalTypeId=${RENTAL.SPRAYER}`);
     expect(tools.body.total).toBe(1);

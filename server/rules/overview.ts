@@ -45,7 +45,7 @@ export async function lookups() {
 /** The day's work in the order it is done: call people back, give bookings a time, do the jobs. */
 export async function todayView() {
   const startOfToday = sql<Date>`date_trunc('day', app_now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'`;
-  const [requests, needTime, days, booked] = await Promise.all([
+  const [requests, needTime, days, held, booked] = await Promise.all([
     db
       .selectFrom('requests')
       .select((eb) => [
@@ -57,6 +57,11 @@ export async function todayView() {
     countWithoutTime(),
     daysFrom(today()),
     db
+      .selectFrom('jobs')
+      .select((eb) => eb.fn.countAll<number>().as('jobs'))
+      .where('status', '=', 'HELD')
+      .executeTakeFirstOrThrow(),
+    db
       .selectFrom('bookings')
       .select((eb) => [
         eb.fn.countAll<number>().as('bookings'),
@@ -67,7 +72,7 @@ export async function todayView() {
       .where('status', '!=', 'CANCELLED')
       .executeTakeFirstOrThrow(),
   ]);
-  return { requests, needTime, days, booked };
+  return { requests, needTime, days, held: held.jobs, booked };
 }
 
 export async function fleet() {

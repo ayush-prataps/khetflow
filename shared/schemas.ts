@@ -1,5 +1,6 @@
 // Input checks used by both the browser and the server.
 import { z } from 'zod';
+import { chargeFor } from './job.ts';
 
 // Our security header bans code made from text, so Zod must not try it.
 z.config({ jitless: true });
@@ -204,6 +205,77 @@ export const bighaInput = z.object({
     ),
 });
 
+/** A number typed into a box. An empty box is an error, not a zero. */
+const typed = (message: string) =>
+  z.preprocess(
+    (value) => (value === '' || value === null ? undefined : value),
+    z.coerce.number({ error: message }),
+  );
+const oneDecimal = (value: number) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-6;
+const reading = typed('Enter the meter reading')
+  .refine((value) => value >= 0 && value < 100_000, 'Check the reading')
+  .refine(oneDecimal, 'Use at most 1 decimal');
+const stuckHours = z.coerce
+  .number({ error: 'Choose how long' })
+  .min(0, 'Choose how long')
+  .max(12, 'Choose how long')
+  .multipleOf(0.25, 'Choose how long');
+/** How long ago the phone saved this step. Unlike a time, it is right even if the phone's clock is not. */
+const secondsAgo = z.coerce
+  .number()
+  .min(0)
+  .max(7 * 86_400)
+  .default(0);
+
+export const startInput = z.object({ meterStart: reading, secondsAgo });
+export const dieselInput = z.object({
+  entryId: z.uuid(),
+  litres: typed('Enter the litres')
+    .refine((value) => value > 0 && value <= 400, 'Enter between 1 and 400 litres')
+    .refine(oneDecimal, 'Use at most 1 decimal'),
+  secondsAgo,
+});
+
+const MOST_HOURS = 24;
+const work = z.object({ meterStart: reading, meterEnd: reading, acres: size, stuckHours });
+function checkWork(value: z.output<typeof work>, context: z.RefinementCtx) {
+  const wrong = (path: string, message: string) =>
+    context.addIssue({ code: 'custom', path: [path], message });
+  const { engineHours, workedHours } = chargeFor({ ...value, unit: 'HOUR', ratePaise: 1 });
+  if (engineHours <= 0) wrong('meterEnd', 'The end reading must be more than the start reading');
+  else if (engineHours > MOST_HOURS)
+    wrong('meterEnd', `That is ${engineHours} hours of work. Check both readings`);
+  else if (workedHours <= 0) wrong('stuckHours', `The engine ran only ${engineHours} hours in all`);
+}
+/** What the operator types when the work is over. */
+export const workInput = work.superRefine(checkWork);
+/** The same, with the photo and the farmer's answer. Saved together or not at all. */
+export const finishInput = work
+  .extend({
+    photoFileId: id('Take a photo of the finished field'),
+    answer: z.enum(['AGREED', 'NOT_RIGHT', 'NOT_HERE'], "Choose the farmer's answer"),
+    signerName: optionalText(80),
+    signatureFileId: z.coerce.number().int().positive().nullish(),
+    note: optionalText(200),
+    shownAmountPaise: z.coerce.number().int().positive(),
+    secondsAgo,
+  })
+  .superRefine(checkWork)
+  .superRefine((value, context) => {
+    const need = (path: string, message: string) =>
+      context.addIssue({ code: 'custom', path: [path], message });
+    if (value.answer === 'AGREED' && !value.signerName) need('signerName', 'Enter who is signing');
+    if (value.answer === 'AGREED' && !value.signatureFileId)
+      need('signatureFileId', 'The farmer needs to sign');
+    if (value.answer === 'NOT_RIGHT' && !value.note) need('note', 'Enter what the farmer says');
+  });
+/** The office corrects what was recorded. The amount still follows by itself. */
+export const settleInput = z.object({
+  acres: size,
+  stuckHours,
+  note: text('what was agreed', 200),
+});
+
 const page = z.coerce.number().int().positive().default(1);
 export const farmerListQuery = z.object({
   search: z.string().trim().max(80).default(''),
@@ -215,7 +287,7 @@ export const requestListQuery = z.object({
   page,
 });
 export const bookingListQuery = z.object({
-  list: z.enum(['NEEDS_TIME', 'LATER', 'HAS_TIME']).default('NEEDS_TIME'),
+  list: z.enum(['NEEDS_TIME', 'LATER', 'HAS_TIME', 'DONE']).default('NEEDS_TIME'),
   rentalTypeId: z.coerce.number().int().positive().optional(),
   page,
 });

@@ -64,13 +64,13 @@ While building, one command starts both the React app and Express. For the demo,
 
 | Role | Screens |
 |---|---|
-| Manager | Today, Requests, Bookings, Plan (day view), Farmers, Machines, Tools, Bills and dues, Messages |
-| Operator (phone) | My jobs, Job sheet, Report breakdown, My hours |
+| Manager | Today, Requests, Bookings, Plan (day view), Bills (with finished jobs to settle), Diesel, Farmers, Machines, Messages. Later: Tools, Dues |
+| Operator (phone) | My jobs, Job sheet. Later: Report breakdown, My hours |
 | Mechanic (phone) | Breakdowns, Servicing, Spare parts |
 | Owner | Every manager screen, plus: changing normal prices, the size of a bigha and the rates agreed with farmer groups, deleting a group, the Staff page (add, change, remove and bring back people), Overview, Money owed, Operator pay, Loans and subsidy |
 | Anyone, no login | Queue page (name, village, turn; no phone numbers), own bill by private link |
 
-**How the manager's screens lead on:** Today shows three steps, each with one button. Each step ends on the button for the next.
+**How the manager's screens lead on:** Today shows four steps, each with one button. The fourth is finished jobs the farmer did not confirm. Each step ends on the button for the next.
 
 ```mermaid
 flowchart LR
@@ -98,15 +98,23 @@ flowchart LR
 - The old job is called off with its reason and kept as history. The booking keeps its place.
 - The planner itself (`server/rules/planner.ts`) has no database in it: calendar in, plan out. If it ever made a mistake, the database would refuse the save.
 
+## From the field to the bill
+
+```mermaid
+flowchart LR
+  A[Start: meter] --> B[Finish: meter, acres, stuck time, photo] --> C{Farmer checks the figures}
+  C -- signs --> D[Line on the bill]
+  C -- not right, or not there --> E[Held: nothing charged] --> F[Office settles the figures with a note] --> D
+```
+
+- **One sum, two places.** `shared/job.ts` works out the amount on the phone, which the farmer signs, and again on the server, which writes the bill. If the two differ, the server refuses. The database checks quantity x rate once more.
+- **Stuck time** is taken off the engine hours. The bill names it as not charged.
+- **Settling** changes the acres or the stuck time, never the amount. What the farmer was first shown stays as it was.
+- **Real times are facts.** The plan keeps its promised times; the real start and end sit next to them and are always accepted, also when the next job was already due.
+- **Rain, operator away and cancelling** leave a started job alone. A machine still at work past its time gets no new job that day.
+- **Diesel** goes on the tractor or harvester of the job, never on the drill. The Diesel page divides 7 days of litres by 7 days of engine hours, so a machine that drinks too much stands out.
+
 ### Still to come
-
-**A job running late (slice 3, with the operator's job sheet).** The machine must not look free. A job keeps its planned and real times separately, and three things protect the machine:
-
-1. **"Running late" button** on the operator's screen: +30 minutes, +1 hour or +2 hours. In one transaction the hold on the machine and operator is stretched and the next jobs slide by just enough.
-2. **Nobody pressed it:** once the planned end passes, the operator's phone asks "Finished, or need more time?" and the manager sees the job marked late.
-3. **The database refuses** new jobs that day for a machine or operator still on an unfinished job past its time. Other days can still be booked.
-
-The real end time is always accepted, because it is a fact and not a promise.
 
 **Breakdown (slice 4, with the mechanic's screens).** The operator reports it. In one transaction the machine is locked, jobs inside the expected repair time are called off, the calendar is blocked and the mechanic is alerted. Until the mechanic gives a time, that is the rest of today. The affected farmers are told, and the manager sees each job with an offer worked out: **the other harvester at the same time**, or else whichever is free first.
 
@@ -133,13 +141,18 @@ How we keep it that way:
 
 **Honest limit:** on plain HTTP, anyone on the same Wi-Fi could read passwords. Use our own hotspot for the demo. Real use needs HTTPS.
 
-### Weak network (built in slice 3)
+### Weak network
 
-- Each operator step gets an ID on the phone. If the phone sends it twice, the server saves it once.
-- Each step carries the time it happened, not only the time it arrived.
-- Entries are kept on the phone until the server confirms them, then sent again automatically.
+All of it is in `client/src/lib/outbox.ts`.
 
-This survives the network dropping while the page is open. Opening the app with no network at all is the innovation part, and needs the step below first.
+- Start, diesel and finish are written on the phone first (IndexedDB), photo and signature included. They are sent in order and deleted only when the server has confirmed them. The page tries again every 10 seconds and when the network returns.
+- Each step can arrive twice and is saved once: a diesel fill has an ID from the phone, and a job starts and finishes only once.
+- The phone sends how long ago a step happened, not a clock time. So the real time is right even if the phone's clock is wrong.
+- If the phone cannot keep an entry within 5 seconds (a Private tab, no space), it is accepted only once the server has it. It is never shown as saved when it is not.
+- If the server says no (for example the office moved the job meanwhile), the entry stays on the phone with the reason until the operator deals with it. Logging out is blocked while anything is waiting.
+- Photos are shrunk on the phone to 1,280 pixels and always sent as JPEG.
+
+This survives the network dropping while the page is open, and closing the page after that. Opening the app with no network at all is the innovation part, and needs the step below first.
 
 ### iPhone (the phone we test and demo on)
 
@@ -195,9 +208,9 @@ Clock times assume a 9 AM start on 26 December.
 | 0 Design | 9:00 - 10:30 | These documents |
 | 1 Requests and bookings | 10:30 - 13:30 | Missed call to booking to Hindi message; sarpanch's twenty families; first "Today" page |
 | 2 Planning | 13:30 - 17:00 | Day view, clash refused, public queue, group rate, one flow for the queue, rain and leave |
-| 3 Job to payment | 17:00 - 20:30 | Operator phone job sheet, bill, part payment, khata, reminders |
+| 3 Job sheet and bill | 17:00 - 20:30 | Operator phone job sheet, signature, bill, disputes, diesel |
 | 4 Tools and upkeep | 20:30 - 23:00 | Tool return with damage, service by engine hours, spares, breakdown and mechanic alert, straw reaper follow-up |
-| 5 Owner | 23:00 - 1:00 | Machine earnings, idle time, dues by village, pay, EMIs, subsidy, sharing |
+| 5 Owner | 23:00 - 1:00 | Part payment, khata, reminders, machine earnings, idle time, dues by village, pay, EMIs, subsidy, sharing |
 | Audit | 1:00 - 3:00 | Every requirement checked |
 | Innovation | 3:00 - 6:00 | Only if the audit passes and you choose it |
 | Freeze and video | 6:00 - 9:00 | Fixes, video |
@@ -207,4 +220,4 @@ Changes from the brief:
 - Moving jobs when an operator is away is in slice 2, because it is the same code as rain.
 - The "Today" page starts in slice 1 and grows, so the owner's view is never missing when evaluators visit.
 
-**Each slice builds only what its section of the statement asks** (Ayush, 26 December). So there is one Hindi message, the booking confirmation. Breakdowns went back to slice 4 and running late to slice 3, where their sections are.
+**Each slice builds only what its section of the statement asks** (Ayush, 26 December). So there is one Hindi message, the booking confirmation. Breakdowns went back to slice 4. Payments, khata and reminders went to slice 5, because the statement asks for them in "The owner, after the wheat is sold". The "Running late" button is left out, because no section asks for it.

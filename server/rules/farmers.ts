@@ -114,9 +114,9 @@ export async function getFarmer(id: number) {
         'b.unit',
       ])
       .leftJoin('jobs as j', (join) =>
-        join.onRef('j.booking_id', '=', 'b.id').on('j.status', '=', 'PLANNED'),
+        join.onRef('j.booking_id', '=', 'b.id').on('j.status', '<>', 'CALLED_OFF'),
       )
-      .select(['r.name as rental', 'x.name as field', 'j.planned_start'])
+      .select(['r.name as rental', 'x.name as field', 'j.planned_start', 'j.id as job_id'])
       .where('b.farmer_id', '=', id)
       .orderBy('b.id', 'desc')
       .limit(50)

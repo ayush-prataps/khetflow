@@ -91,11 +91,16 @@ async function lockPerson(tx: Db, id: number) {
 
 async function stopIfJobsLeft(tx: Db, person: { id: number; name: string }) {
   const { jobs, last } = await tx
-    .selectFrom('calendar_blocks')
-    .select((eb) => [eb.fn.countAll<number>().as('jobs'), eb.fn.max('starts_at').as('last')])
-    .where('operator_id', '=', person.id)
-    .where('reason', '=', 'JOB')
-    .where('ends_at', '>', sql<Date>`app_now()`)
+    .selectFrom('calendar_blocks as c')
+    .innerJoin('jobs as j', 'j.id', 'c.job_id')
+    .select((eb) => [eb.fn.countAll<number>().as('jobs'), eb.fn.max('c.starts_at').as('last')])
+    .where('c.operator_id', '=', person.id)
+    .where((eb) =>
+      eb.or([
+        eb('j.status', '=', 'STARTED'),
+        eb('j.status', '=', 'PLANNED').and('c.ends_at', '>', sql<Date>`app_now()`),
+      ]),
+    )
     .executeTakeFirstOrThrow();
   if (jobs)
     throw new AppError(

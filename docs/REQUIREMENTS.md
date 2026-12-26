@@ -46,17 +46,17 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R29 | The real start and end of a job are always saved | A job ending 40 minutes late is saved even if the next one was due | 3 | - |
-| R30 | Operator works from a phone | Whole job sheet usable at 375 px width with large buttons | 3 | - |
-| R31 | Start and end hour meter readings are recorded | End below start, or start below the machine's last reading, is refused | 3 | - |
-| R32 | Area covered is recorded | Job cannot finish without it | 3 | - |
-| R33 | A photo of the finished field is recorded | Job cannot finish without it; non-images refused | 3 | - |
-| R34 | The farmer confirms on the screen, or says it is wrong | Signature is saved with the exact figures shown; "not right" or "not present" holds the charge until the manager settles it | 3 | - |
-| R35 | What the farmer said and what was measured are both kept | Job shows both figures side by side | 3 | - |
-| R36 | Stuck time is recorded and settled by a rule, not an argument | Shown on the bill as not charged | 3 | - |
-| R37 | The bill follows from what was recorded | No screen has a box for a total; the database refuses a wrong amount | 3 | - |
-| R38 | Every diesel fill is noted against the machine and the job | Fill needs both; machine page shows litres per hour | 3 | - |
-| R39 | A late job warns the next farmers early and keeps its machine | Pressing "Running late" messages the next farmers; booking that machine meanwhile is refused | 3 | - |
+| R29 | The real start and end of a job are always saved | A job ending 40 minutes late is saved even if the next one was due | 3 | D |
+| R30 | Operator works from a phone | Whole job sheet usable at 375 px width with large buttons | 3 | D |
+| R31 | Start and end hour meter readings are recorded | End below start, or start below the machine's last reading, is refused | 3 | D |
+| R32 | Area covered is recorded | Job cannot finish without it | 3 | D |
+| R33 | A photo of the finished field is recorded | Job cannot finish without it; non-images refused | 3 | D |
+| R34 | The farmer confirms on the screen, or says it is wrong | Signature is saved with the exact figures shown; "not right" or "not present" holds the charge until the manager settles it | 3 | D |
+| R35 | What the farmer said and what was measured are both kept | Job shows both figures side by side | 3 | D |
+| R36 | Stuck time is recorded and settled by a rule, not an argument | Shown on the bill as not charged | 3 | D |
+| R37 | The bill follows from what was recorded | No screen has a box for a total; the database refuses a wrong amount | 3 | D |
+| R38 | Every diesel fill is noted against the machine and the job | A fill needs both; the Diesel page shows litres per engine hour for each machine | 3 | D |
+| R39 | A late job keeps its machine | A machine still at work past its time gets no new job that day. The "Running late" button is left out: the statement does not ask for it | 3 | D |
 
 ## 5. Whitefly in August
 
@@ -89,12 +89,12 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R60 | One clear bill per farmer with each job, acre and hour | Two jobs in a season appear on one bill | 3 | - |
-| R61 | Cash, UPI and part payments | Pay ₹2,000 of ₹5,400; ₹3,400 is left | 3 | - |
-| R62 | Farmers may pay after the mandi sale | A promised date is saved and shown | 3 | - |
-| R63 | A reminder goes out until the bill is paid | Reminders repeat, then stop at zero balance | 3 | - |
-| R64 | No GST on machine hire | Bill states it; there is no tax field | 3 | - |
-| R65 | The khata is a history; the balance is calculated | Editing or deleting an entry is refused by the database | 3 | - |
+| R60 | One clear bill per farmer with each job, acre and hour | Two jobs in a season appear on one bill | 5 | - |
+| R61 | Cash, UPI and part payments | Pay ₹2,000 of ₹5,400; ₹3,400 is left | 5 | - |
+| R62 | Farmers may pay after the mandi sale | A promised date is saved and shown | 5 | - |
+| R63 | A reminder goes out until the bill is paid | Reminders repeat, then stop at zero balance | 5 | - |
+| R64 | No GST on machine hire | Bill states it; there is no tax field | 5 | - |
+| R65 | The khata is a history; the balance is calculated | Editing or deleting an entry is refused by the database | 5 | - |
 | R70 | Income and running cost per machine | Matches a hand-calculated example in the tests | 5 | - |
 | R71 | How busy each machine is, and which sat idle | Hours worked against hours available | 5 | - |
 | R72 | Money owed by village and by farmer | Village totals add up to the total owed | 5 | - |
@@ -139,7 +139,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 |---|---|---|---|
 | A1 | What is a fair order? | Whoever asked first picks first. A missed call counts from the time it rang | Agreed |
 | A2 | Does a group of twenty count as one place or twenty? | Twenty places, all at the time the sarpanch called | Agreed |
-| A3 | Can an earlier request take a time already promised to someone else? | No. Promised times move only for rain or an operator away (later also a breakdown or a job running late) | |
+| A3 | Can an earlier request take a time already promised to someone else? | No. Promised times move only for rain or an operator away (later also a breakdown) | |
 | A4 | Who pays for the stuck hour? | The farmer does not. The operator is still paid. The owner sees it as lost time | Agreed |
 | A5 | Straw reaper price is not given | ₹1,200 per acre. The owner can change it, like every normal price, on the Machines page | Agreed |
 | A6 | A drill job uses two machines. Which one earned the money? | Split 50/50 between tractor and drill (same for straw reaper) | Agreed |

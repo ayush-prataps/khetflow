@@ -35,6 +35,7 @@ const DATABASE_RULES: Record<string, string> = {
   enough_drive_time:
     'There is not enough time to drive there from the job before or to the next one.',
   one_promise_per_booking: 'This booking already has a time.',
+  job_charged_once: 'This job is already on the bill.',
   field_belongs_to_farmer: 'That field belongs to a different farmer.',
   users_phone_key:
     'This number already belongs to someone on the staff. Look under removed staff too.',

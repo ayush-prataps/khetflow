@@ -7,7 +7,7 @@ useApp();
 
 const OPEN_TO_ALL = ['/login', '/logout', '/me', '/queue'];
 // Read from the app itself, so a new address cannot be forgotten here.
-const officeAddresses = api.stack
+const addresses = api.stack
   .flatMap(({ route }) =>
     route && !OPEN_TO_ALL.includes(route.path)
       ? route.stack.map((layer) => [layer.method.toUpperCase(), route.path] as const)
@@ -18,11 +18,13 @@ const officeAddresses = api.stack
     ([method, path]) =>
       [method, path.replace(/:phone/, PHONES.OWNER).replace(/:\w+/g, '1')] as const,
   );
+const isJobSheet = ([, path]: readonly [string, string]) => path.startsWith('/my/');
+const officeAddresses = addresses.filter((one) => !isJobSheet(one));
 
 describe('who can open what', () => {
-  test('every office address refuses people who are not logged in', async () => {
+  test('every address refuses people who are not logged in', async () => {
     expect(officeAddresses.length).toBeGreaterThan(20);
-    for (const [method, path] of officeAddresses) {
+    for (const [method, path] of addresses) {
       expect([method, path, (await send(method, path)).status]).toEqual([method, path, 401]);
     }
   });
@@ -31,6 +33,17 @@ describe('who can open what', () => {
     async (role) => {
       const person = await logInAs(role);
       for (const [method, path] of officeAddresses) {
+        expect([method, path, (await person(method, path)).status]).toEqual([method, path, 403]);
+      }
+    },
+  );
+  test.each(['OWNER', 'MANAGER', 'MECHANIC'] as const)(
+    'the job sheet refuses the %s',
+    async (role) => {
+      const person = await logInAs(role);
+      const jobSheet = addresses.filter(isJobSheet);
+      expect(jobSheet.length).toBeGreaterThan(5);
+      for (const [method, path] of jobSheet) {
         expect([method, path, (await person(method, path)).status]).toEqual([method, path, 403]);
       }
     },
@@ -46,6 +59,9 @@ describe('who can open what', () => {
         '/messages',
         '/fleet',
         '/lookups',
+        '/jobs/held',
+        '/bills',
+        '/diesel',
       ]) {
         expect((await person('GET', path)).status).toBe(200);
       }

@@ -9,6 +9,10 @@ export const rupees = (paise: number) =>
 
 export const acres = (value: number) => `${value} ${value === 1 ? 'acre' : 'acres'}`;
 
+export const hours = (value: number) => `${value} ${value === 1 ? 'hour' : 'hours'}`;
+
+export const litres = (value: number) => `${value} ${value === 1 ? 'litre' : 'litres'}`;
+
 export const phoneNumber = (phone: string) => `${phone.slice(0, 5)} ${phone.slice(5)}`;
 
 /** Accepts 'YYYY-MM-DD' or a full timestamp. */

@@ -55,7 +55,8 @@ For breakdowns (slice 4):
 ## D8. The bill comes from the job record
 - **What:** quantity comes from the meter or the area, the rate was fixed at booking, and the database refuses any other amount.
 - **Instead of:** letting staff edit the total, which is how arguments start.
-- **Q: What if the operator recorded it wrong?** The manager corrects the job record with a reason. The old charge is reversed and a new one added; both stay visible.
+- **Q: What if the operator recorded it wrong?** The farmer sees the figures before signing and can say "not right". Then the manager corrects the acres or the stuck time with a note, and the amount follows.
+- **Limit:** a job that was signed and billed cannot be changed on a screen yet.
 
 ## D9. The khata is one list of entries that are never edited
 - **Why:** charges and payments in one history, and the balance is their sum. Same idea as journal items in accounting software.
@@ -65,20 +66,20 @@ For breakdowns (slice 4):
 ## D10. One bill per farmer per season
 - **Why:** the statement asks for "one clear bill with each job, acre and hour on it", and farmers settle after selling the crop.
 - **Instead of:** a bill per job, which leaves the farmer with a pile of papers.
-- **Q: What does the farmer get on the day?** A Hindi message with that job's hours or acres, the charge and the total due.
+- **Q: What does the farmer see on the day?** The hours, acres, stuck time and amount in large figures on the operator's phone, before signing. No message is sent; the statement does not ask for one.
 
 ## D11. Stuck time is recorded and not charged
-- **Why:** the farmer sees it on the bill as "not charged", the operator is still paid, and the owner sees what mud costs.
+- **Why:** the farmer sees it on the bill as "not charged", and the operator's hours stay on record.
 - **Instead of:** charging half, which still leaves something to argue about.
-- **Q: Can an operator misuse this?** The owner sees lost hours per operator and per machine.
+- **Q: Can an operator misuse this?** Stuck time must be shorter than the engine hours, it is on the bill, and it stays on the job with the operator's name.
 
 ## D12. The farmer signs, and we keep exactly what was signed
-- **What:** the operator's screen shows hours, stuck time, acres and amount. The farmer signs with a finger. We save the signature with those figures, the signer's name and relation, the time, and what the farmer said the size was. The record cannot be edited.
-- **Why:** a time stamp alone only proves that someone pressed a button. The signature is tied to the figures, and the same figures go to the farmer's own phone in Hindi at once.
+- **What:** the operator's screen shows hours, stuck time, acres and amount. The farmer signs with a finger. We save the signature with those figures, the signer's name and the time. The size the farmer gave when booking is shown next to the measured one. The record cannot be edited.
+- **Why:** a time stamp alone only proves that someone pressed a button. The signature is tied to the figures.
 - **Instead of:** a tap only (our first idea, too weak in a dispute), or a one-time code, which fails on a weak network.
-- **Limit:** a finger signature can be forged. The message to the farmer's phone and the field photo are what expose that.
+- **Limit:** a finger signature can be forged. The field photo, the meter readings and the operator's name are what back it up.
 - **Q: What if the farmer disagrees or is not there?** The charge is held. The manager sees both sizes and the photo, or calls the farmer, and settles it with a note.
-- **Q: What if the record is corrected later?** The old signature stays with the old figures, and the farmer signs again.
+- **Q: What if the office settles on other figures?** What the farmer was shown first stays on record, next to the new figures, the note and who settled it.
 
 ## D13. Income shared between the tractor and what it pulls
 - **What:** 50/50 for seed drill and straw reaper jobs. Changeable.
@@ -117,8 +118,8 @@ For breakdowns (slice 4):
 - **What:** the plan is a promise, so the clash rule applies. The real time is a fact, so it is always accepted.
 - **Why:** a tractor stuck in mud finishes when it finishes. Refusing the true time would push operators to type a false one.
 - **Instead of:** one pair of times, which either loses the promise or refuses the truth.
-- **Q: Can someone book a machine that is running late?** No. "Running late" stretches the hold. If nobody pressed it, the database refuses new jobs that day until the job is finished or given a new end.
-- **Q: What about the next farmer?** In the same step, the next jobs slide by just enough and those farmers are told. If a job no longer fits, the manager gets it.
+- **Q: Can someone book a machine that is running late?** Not for that day. The planner gives a machine that is still at work no new job until the next day.
+- **Q: What about the next farmer?** Their job keeps its time, and the operator can start it only after finishing the first. The manager sees "Working now" on the plan and phones the farmer. A "Running late" button that moves the next jobs was designed and left out, because the statement does not ask for it.
 
 ## D20. A deposit is the farmer's money, not income
 - **What:** deposits have their own list: taken, used for damage, returned. Rent and late days go to the khata. Damage uses the deposit first; anything above it goes to the khata.
@@ -169,3 +170,10 @@ For breakdowns (slice 4):
 - **Q: Does a new price change old bookings?** No. Each booking copies its price when it is made.
 - **Q: Does a new bigha size change saved fields?** No. A field stores its acres. If someone later edits that field in bigha, the form shows the new acres before saving.
 - **Q: Who changed a price?** The activity log keeps the person, the time, and the old and new price.
+
+## D27. Diesel is noted against the machine and the job
+- **What:** the operator adds diesel from the job sheet, so the machine and the job come by themselves. The office sees every fill, and litres per engine hour for each machine over 7 days.
+- **Why:** "the tank was filled twice this week, and nobody knows where the diesel went". A list of fills alone does not answer that. Litres next to engine hours does.
+- **Instead of:** a separate diesel book, where someone has to remember which machine and which job it was for.
+- **Q: How do you spot a leak or theft?** A machine that uses about 5 litres an hour like the others is fine. One at 11 is worth a look, and every fill names the operator, the job and the time.
+- **Limit:** one tank lasts more than one job, so we compare a week, not a single job.

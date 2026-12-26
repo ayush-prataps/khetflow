@@ -3,7 +3,7 @@ import { Brand, logOut } from '../components/Shell.tsx';
 import { Button, Empty, PageHeader } from '../components/ui.tsx';
 import type { User } from '../lib/types.ts';
 
-/** What operators and mechanics see until the job sheet is built in slice 3. */
+/** What the mechanic sees until servicing and repairs are built in slice 4. */
 export function StaffHomePage({ user }: { user: User }) {
   return (
     <>

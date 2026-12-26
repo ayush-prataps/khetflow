@@ -30,7 +30,7 @@ export async function publicQueue(rentalTypeId?: number) {
     .innerJoin('farmers as f', 'f.id', 'b.farmer_id')
     .innerJoin('villages as v', 'v.id', 'f.village_id')
     .leftJoin('jobs as j', (join) =>
-      join.onRef('j.booking_id', '=', 'b.id').on('j.status', '=', 'PLANNED'),
+      join.onRef('j.booking_id', '=', 'b.id').on('j.status', '<>', 'CALLED_OFF'),
     )
     .select(['b.token_no', 'b.asked_at', 'f.name as farmer', 'v.name as village'])
     .select(['b.turn', 'b.wanted_from', 'b.wanted_to', 'j.planned_start'])

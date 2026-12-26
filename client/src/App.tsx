@@ -2,14 +2,18 @@ import { Route, Routes } from 'react-router';
 import { Shell } from './components/Shell.tsx';
 import { ButtonLink, Empty, Loaded } from './components/ui.tsx';
 import { useUser } from './lib/hooks.ts';
+import { BillPage, BillsPage } from './pages/BillsPage.tsx';
 import { BookingsPage } from './pages/BookingsPage.tsx';
+import { DieselPage } from './pages/DieselPage.tsx';
 import { FarmerPage } from './pages/FarmerPage.tsx';
 import { FarmersPage } from './pages/FarmersPage.tsx';
 import { GroupBookingPage } from './pages/GroupBookingPage.tsx';
+import { JobPage } from './pages/JobPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { MachinesPage } from './pages/MachinesPage.tsx';
 import { MessagesPage } from './pages/MessagesPage.tsx';
 import { NewBookingPage } from './pages/NewBookingPage.tsx';
+import { OperatorApp } from './pages/OperatorApp.tsx';
 import { PlanChangePage } from './pages/PlanChangePage.tsx';
 import { PlanPage } from './pages/PlanPage.tsx';
 import { QueuePage } from './pages/QueuePage.tsx';
@@ -32,7 +36,8 @@ function StaffApp() {
     <Loaded query={user}>
       {(me) => {
         if (!me) return <LoginPage />;
-        if (me.role === 'OPERATOR' || me.role === 'MECHANIC') return <StaffHomePage user={me} />;
+        if (me.role === 'OPERATOR') return <OperatorApp user={me} />;
+        if (me.role === 'MECHANIC') return <StaffHomePage user={me} />;
         return (
           <Routes>
             <Route element={<Shell user={me} />}>
@@ -43,6 +48,10 @@ function StaffApp() {
               <Route path="bookings/group" element={<GroupBookingPage />} />
               <Route path="plan" element={<PlanPage />} />
               <Route path="plan/change" element={<PlanChangePage />} />
+              <Route path="jobs/:id" element={<JobPage />} />
+              <Route path="bills" element={<BillsPage />} />
+              <Route path="bills/:id" element={<BillPage />} />
+              <Route path="diesel" element={<DieselPage />} />
               <Route path="farmers" element={<FarmersPage />} />
               <Route path="farmers/:id" element={<FarmerPage />} />
               <Route path="machines" element={<MachinesPage />} />
