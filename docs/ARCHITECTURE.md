@@ -39,9 +39,10 @@ db/migrations/     numbered SQL files: the schema
 db/seed/           repeatable demo data
 client/            React app: pages, and shared buttons, tables, forms
 server/routes/     Express routes: login, role and input checks
-server/rules/      business rules, one folder per area (bookings, planning, khata, tools ...)
+server/rules/      business rules, one file per area (bookings, queue, farmers, login ...)
+server/messaging/  the Hindi texts, and the simulated sender behind one small interface
 shared/            input checks and formatting used by both client and server
-tests/             money, planning and permission tests on a real test database
+tests/             run the real app against a real test database
 ```
 
 ## Stack

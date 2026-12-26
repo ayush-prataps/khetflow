@@ -1,0 +1,39 @@
+// What the API returns, taken straight from the server's own functions so the two cannot disagree.
+import type { createBookings, listBookings } from '../../../server/rules/bookings.ts';
+import type {
+  families,
+  farmersByPhone,
+  getFarmer,
+  listFarmers,
+} from '../../../server/rules/farmers.ts';
+import type { CurrentUser } from '../../../server/rules/login.ts';
+import type { listMessages } from '../../../server/rules/messages.ts';
+import type { fleet, lookups, todayView } from '../../../server/rules/overview.ts';
+import type { getRequest, listRequests } from '../../../server/rules/requests.ts';
+
+// Dates travel as text.
+type Json<T> = T extends Date
+  ? string
+  : T extends (infer Item)[]
+    ? Json<Item>[]
+    : T extends object
+      ? { [Key in keyof T]: Json<T[Key]> }
+      : T;
+type Result<F extends (...args: never[]) => Promise<unknown>> = Json<Awaited<ReturnType<F>>>;
+
+export type User = CurrentUser;
+export type TodayView = Result<typeof todayView>;
+export type Lookups = Result<typeof lookups>;
+export type Fleet = Result<typeof fleet>;
+export type RequestList = Result<typeof listRequests>;
+export type RequestRow = Result<typeof getRequest>;
+export type FarmerList = Result<typeof listFarmers>;
+export type Farmer = Result<typeof farmersByPhone>[number];
+export type FarmerDetail = Result<typeof getFarmer>;
+export type FarmerField = Farmer['fields'][number];
+export type Family = Result<typeof families>[number];
+export type BookingList = Result<typeof listBookings>;
+export type BookingRow = BookingList['rows'][number];
+export type BookingSaved = Result<typeof createBookings>[number];
+export type MessageList = Result<typeof listMessages>;
+export type RentalType = Lookups['rentalTypes'][number];

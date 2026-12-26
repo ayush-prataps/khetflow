@@ -1,0 +1,127 @@
+// Input checks used by both the browser and the server.
+import { z } from 'zod';
+
+const text = (label: string, max: number) =>
+  z
+    .string({ error: `Enter ${label}` })
+    .trim()
+    .min(1, `Enter ${label}`)
+    .max(max, `Keep it under ${max} letters`);
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Keep it under ${max} letters`)
+    .nullish()
+    .transform((value) => value || null);
+const id = (message: string) => z.coerce.number({ error: message }).int(message).positive(message);
+const date = (message: string) => z.iso.date(message);
+
+/** Takes a number typed any usual way: 98765 43210, 098765-43210, +91 9876543210. */
+export const phone = z
+  .string({ error: 'Enter a 10-digit mobile number' })
+  .transform((value) => value.replace(/[\s()-]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, ''))
+  .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit mobile number'));
+
+const source = z.enum(
+  ['CALL', 'MISSED_CALL', 'VOICE_NOTE', 'WALK_IN'],
+  'Choose how they reached us',
+);
+
+export const loginInput = z.object({
+  phone,
+  password: z.string().min(1, 'Enter your password').max(200),
+});
+
+export const newRequestInput = z.object({
+  source,
+  phone,
+  note: optionalText(500),
+  audioFileId: z.coerce.number().int().positive().nullish(),
+});
+
+export const reasonInput = z.object({ reason: text('a reason', 200) });
+
+const size = z.coerce
+  .number({ error: 'Enter the size' })
+  .positive('Size must be more than 0')
+  .max(500, 'That is too large for one field')
+  .refine(
+    (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
+    'Use at most 2 decimals',
+  );
+
+export const fieldInput = z.object({
+  name: text('a name for the field', 60),
+  villageId: id('Choose the village'),
+  size,
+  unit: z.enum(['BIGHA', 'ACRE'], 'Choose bigha or acre'),
+});
+
+export const farmerInput = z.object({
+  name: text("the farmer's name", 80),
+  nameHi: optionalText(80),
+  phone,
+  villageId: id('Choose the village'),
+  groupId: z.coerce.number().int().positive().nullish(),
+});
+
+/** sharedPhone is sent after staff confirm that two families really use one number. */
+export const newFarmerInput = farmerInput.extend({
+  field: fieldInput.omit({ villageId: true }).nullish(),
+  sharedPhone: z.boolean().default(false),
+});
+
+const bookingBasics = z.object({
+  requestId: z.coerce.number().int().positive().nullish(),
+  source: source.default('CALL'),
+  rentalTypeId: id('Choose what they need'),
+  crop: z.enum(['WHEAT', 'SOYBEAN', 'OTHER'], 'Choose the crop').nullish(),
+  wantedFrom: date('Choose the first day'),
+  wantedTo: date('Choose the last day'),
+});
+const datesInOrder = <T extends { wantedFrom: string; wantedTo: string }>(value: T) =>
+  value.wantedTo >= value.wantedFrom;
+const datesError = { path: ['wantedTo'], message: 'The last day cannot be before the first' };
+
+export const bookingInput = bookingBasics
+  .extend({
+    farmerId: id('Choose the farmer'),
+    fieldId: z.coerce.number().int().positive().nullish(),
+  })
+  .refine(datesInOrder, datesError);
+
+export const groupBookingInput = bookingBasics
+  .extend({
+    callerPhone: phone,
+    families: z
+      .array(z.object({ farmerId: id('Choose the farmer'), fieldId: id('Choose the field') }))
+      .min(1, 'Choose at least one family')
+      .max(60, 'Book at most 60 families at a time'),
+  })
+  .refine(datesInOrder, datesError);
+
+const page = z.coerce.number().int().positive().default(1);
+export const farmerListQuery = z.object({
+  search: z.string().trim().max(80).default(''),
+  villageId: z.coerce.number().int().positive().optional(),
+  page,
+});
+export const requestListQuery = z.object({
+  status: z.enum(['NEW', 'BOOKED', 'CLOSED']).default('NEW'),
+  page,
+});
+export const bookingListQuery = z.object({
+  status: z.enum(['WAITING', 'CANCELLED']).default('WAITING'),
+  rentalTypeId: z.coerce.number().int().positive().optional(),
+  page,
+});
+export const familiesQuery = z
+  .object({
+    villageId: z.coerce.number().int().positive().optional(),
+    groupId: z.coerce.number().int().positive().optional(),
+  })
+  .refine((value) => value.villageId || value.groupId, 'Choose a village or a group');
+export const pageQuery = z.object({ page });
+export const idParam = z.object({ id: z.coerce.number().int().positive() });
+export const phoneParam = z.object({ phone });

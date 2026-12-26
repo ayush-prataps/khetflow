@@ -1,0 +1,145 @@
+import type { AddressInfo } from 'node:net';
+import type { Server } from 'node:http';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { addFleetAndRentals } from '../db/seed/index.ts';
+import type { Role } from '../shared/labels.ts';
+import { createApp } from '../server/app.ts';
+import { today } from '../server/clock.ts';
+import { db } from '../server/db.ts';
+import { hashPassword } from '../server/rules/passwords.ts';
+
+export const PASSWORD = 'only-for-tests';
+export const PHONES: Record<Role, string> = {
+  OWNER: '9000000001',
+  MANAGER: '9000000002',
+  OPERATOR: '9000000003',
+  MECHANIC: '9000000004',
+};
+
+let address = '';
+let server: Server;
+const passwordHash = hashPassword(PASSWORD);
+
+/** Runs the real app on a free port, with the same small set of people and land before each test. */
+export function useApp() {
+  beforeAll(async () => {
+    server = createApp().listen(0);
+    await new Promise((ready) => server.once('listening', ready));
+    address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  beforeEach(resetData);
+  afterAll(async () => {
+    await new Promise((closed) => server.close(closed));
+    await db.destroy();
+  });
+}
+
+async function resetData() {
+  await sql`TRUNCATE users, login_attempts, districts, machines, rental_types, files, requests, activity_log
+    RESTART IDENTITY CASCADE`.execute(db);
+  const password_hash = await passwordHash;
+  await db
+    .insertInto('users')
+    .values(
+      (Object.keys(PHONES) as Role[]).map((role) => ({
+        name: `Test ${role}`,
+        phone: PHONES[role],
+        role,
+        password_hash,
+      })),
+    )
+    .execute();
+  await addFleetAndRentals();
+  await db
+    .insertInto('districts')
+    .values([
+      { name: 'Indore', name_hi: 'इंदौर', acres_per_bigha: 0.2755 },
+      { name: 'Dewas', name_hi: 'देवास', acres_per_bigha: 0.3444 },
+    ])
+    .execute();
+  await db
+    .insertInto('villages')
+    .values([
+      { district_id: 1, name: 'Sanwer', name_hi: 'सांवेर', lat: 22.974, lng: 75.827 },
+      { district_id: 2, name: 'Barotha', name_hi: 'बरोठा', lat: 22.892, lng: 76.176 },
+    ])
+    .execute();
+}
+
+export const SANWER = 1;
+export const BAROTHA = 2;
+export const RENTAL = {
+  ROTAVATOR: 1,
+  SEED_DRILL: 2,
+  HARVESTER: 3,
+  STRAW_REAPER: 4,
+  SPRAYER: 5,
+  WATER_PUMP: 6,
+};
+
+/** A day counted from today, as 'YYYY-MM-DD'. */
+export const inDays = (days: number) =>
+  new Date(Date.parse(today()) + days * 86_400_000).toISOString().slice(0, 10);
+
+interface Answer {
+  status: number;
+  // Answers differ by address, and each test states what it expects.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  body: any;
+  headers: Headers;
+}
+
+export async function send(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Answer> {
+  const raw = body instanceof Uint8Array;
+  const response = await fetch(`${address}/api${path}`, {
+    method,
+    headers: { ...(body && !raw ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    body: raw
+      ? new Blob([body as Uint8Array<ArrayBuffer>])
+      : body === undefined
+        ? undefined
+        : JSON.stringify(body),
+  });
+  const text = await response.text();
+  const isJson = response.headers.get('content-type')?.includes('json');
+  return {
+    status: response.status,
+    body: isJson ? JSON.parse(text) : text,
+    headers: response.headers,
+  };
+}
+
+/** Logs in and returns a sender that acts as that person. */
+export async function logInAs(role: Role) {
+  const login = await send('POST', '/login', { phone: PHONES[role], password: PASSWORD });
+  if (login.status !== 200) throw new Error(`Could not log in: ${login.body.message}`);
+  const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
+  return (method: string, path: string, body?: unknown) => send(method, path, body, { cookie });
+}
+export type Person = Awaited<ReturnType<typeof logInAs>>;
+
+export async function addFarmer(as: Person, name: string, phone: string, bigha = 12) {
+  const { body } = await as('POST', '/farmers', {
+    name,
+    phone,
+    villageId: SANWER,
+    field: { name: 'Roadside field', size: bigha, unit: 'BIGHA' },
+  });
+  const farmer = await as('GET', `/farmers/${body.id}`);
+  return { farmerId: body.id as number, fieldId: farmer.body.fields[0].id as number };
+}
+
+export const seedDrill = (family: { farmerId: number; fieldId: number }, extra: object = {}) => ({
+  ...family,
+  rentalTypeId: RENTAL.SEED_DRILL,
+  crop: 'WHEAT',
+  wantedFrom: inDays(1),
+  wantedTo: inDays(3),
+  ...extra,
+});

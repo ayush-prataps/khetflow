@@ -1,6 +1,4 @@
 node_modules/
-.next/
-next-env.d.ts
 *.tsbuildinfo
 .env
 .env.*
@@ -11,3 +9,5 @@ coverage/
 *.log
 *.pem
 *.key
+dist/
+.claude/

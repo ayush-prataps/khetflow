@@ -1,0 +1,52 @@
+import { Route, Routes } from 'react-router';
+import { Shell } from './components/Shell.tsx';
+import { ButtonLink, Empty, Loaded } from './components/ui.tsx';
+import { useUser } from './lib/hooks.ts';
+import { BookingsPage } from './pages/BookingsPage.tsx';
+import { FarmerPage } from './pages/FarmerPage.tsx';
+import { FarmersPage } from './pages/FarmersPage.tsx';
+import { GroupBookingPage } from './pages/GroupBookingPage.tsx';
+import { LoginPage } from './pages/LoginPage.tsx';
+import { MachinesPage } from './pages/MachinesPage.tsx';
+import { MessagesPage } from './pages/MessagesPage.tsx';
+import { NewBookingPage } from './pages/NewBookingPage.tsx';
+import { RequestsPage } from './pages/RequestsPage.tsx';
+import { StaffHomePage } from './pages/StaffHomePage.tsx';
+import { TodayPage } from './pages/TodayPage.tsx';
+
+export function App() {
+  const user = useUser();
+  return (
+    <Loaded query={user}>
+      {(me) => {
+        if (!me) return <LoginPage />;
+        if (me.role === 'OPERATOR' || me.role === 'MECHANIC') return <StaffHomePage user={me} />;
+        return (
+          <Routes>
+            <Route element={<Shell user={me} />}>
+              <Route index element={<TodayPage />} />
+              <Route path="requests" element={<RequestsPage />} />
+              <Route path="bookings" element={<BookingsPage />} />
+              <Route path="bookings/new" element={<NewBookingPage />} />
+              <Route path="bookings/group" element={<GroupBookingPage />} />
+              <Route path="farmers" element={<FarmersPage />} />
+              <Route path="farmers/:id" element={<FarmerPage />} />
+              <Route path="machines" element={<MachinesPage />} />
+              <Route path="messages" element={<MessagesPage />} />
+              <Route
+                path="*"
+                element={
+                  <Empty title="This page does not exist.">
+                    <ButtonLink to="/" look="quiet">
+                      Go to Today
+                    </ButtonLink>
+                  </Empty>
+                }
+              />
+            </Route>
+          </Routes>
+        );
+      }}
+    </Loaded>
+  );
+}

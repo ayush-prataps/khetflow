@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Mukta', 'Noto Sans Devanagari', system-ui, sans-serif;
+
+  /* Wheat-leaf green for actions, mustard for "needs attention", brick for problems. */
+  --color-ink: #17211b;
+  --color-soft: #55635a;
+  --color-line: #dde4dd;
+  --color-page: #ffffff;
+  --color-shade: #f2f6f1;
+  --color-leaf: #1f5a37;
+  --color-leaf-dark: #174529;
+  --color-leaf-light: #e2efe4;
+  --color-mustard: #8a5a00;
+  --color-mustard-light: #fdf0cf;
+  --color-brick: #a5301f;
+  --color-brick-light: #fbe9e5;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink text-base antialiased;
+  }
+  /* 16 px or more, or Safari on iPhone zooms in when a box is tapped. */
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    @apply outline-leaf outline-2 outline-offset-2;
+  }
+  h1 {
+    @apply text-2xl leading-tight font-semibold;
+  }
+  h2 {
+    @apply text-lg leading-snug font-semibold;
+  }
+  dialog::backdrop {
+    background: rgb(23 33 27 / 0.45);
+  }
+}
