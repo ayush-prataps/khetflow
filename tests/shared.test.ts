@@ -59,6 +59,14 @@ test('whatever the browser check produces, the server check accepts unchanged', 
   const forms: [z.ZodType, object][] = [
     [schemas.loginInput, { phone: '70001 00002', password: 'x' }],
     [
+      schemas.newStaffInput,
+      { name: 'Asha', phone: '70001 00050', role: 'MANAGER', password: 'a long one' },
+    ],
+    [
+      schemas.changeStaffInput,
+      { name: 'Asha', phone: '70001 00050', role: 'MECHANIC', password: '' },
+    ],
+    [
       schemas.newRequestInput,
       { source: 'CALL', phone: '70002 00001', note: '', audioFileId: null },
     ],

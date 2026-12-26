@@ -4,6 +4,7 @@ import {
   CalendarPlus,
   Ellipsis,
   House,
+  IdCard,
   ListOrdered,
   LogOut,
   MessageSquareText,
@@ -30,6 +31,7 @@ const LINKS = [
 ];
 const ON_PHONE = LINKS.slice(0, 4);
 const UNDER_MORE = LINKS.slice(4);
+const FOR_OWNER = [{ to: '/staff', label: 'Staff', icon: IdCard }];
 
 /** Loads the page fresh, so nothing of this person's stays in the browser for the next one. */
 export const logOut = () => void api.post('/logout').finally(() => window.location.assign('/'));
@@ -45,6 +47,7 @@ export const Brand = () => (
 export function Shell({ user }: { user: User }) {
   const [more, setMore] = useState(false);
   const today = useToday().data;
+  const extra = user.role === 'OWNER' ? FOR_OWNER : [];
   const toDo: Record<string, number | undefined> = {
     '/requests': today?.requests.open,
     '/bookings': today?.needTime.now,
@@ -58,7 +61,7 @@ export function Shell({ user }: { user: User }) {
           <CalendarPlus className="size-5" aria-hidden /> New booking
         </ButtonLink>
         <nav aria-label="Main" className="mt-6 space-y-1">
-          {LINKS.map(({ to, label, icon: Icon }) => (
+          {[...LINKS, ...extra].map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -134,7 +137,7 @@ export function Shell({ user }: { user: User }) {
       {more && (
         <Dialog title={`${user.name}, ${ROLES[user.role]}`} onClose={() => setMore(false)}>
           <div className="space-y-1">
-            {UNDER_MORE.map(({ to, label, icon: Icon }) => (
+            {[...UNDER_MORE, ...extra].map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}

@@ -3,6 +3,7 @@ import {
   backInput,
   bookingInput,
   bookingListQuery,
+  changeStaffInput,
   dayQuery,
   familiesQuery,
   farmerInput,
@@ -15,6 +16,7 @@ import {
   loginInput,
   newFarmerInput,
   newRequestInput,
+  newStaffInput,
   pageQuery,
   phoneParam,
   planChange,
@@ -36,6 +38,7 @@ import * as plan from '../rules/plan.ts';
 import { publicQueue } from '../rules/queue.ts';
 import { setGroupRate } from '../rules/rates.ts';
 import * as requests from '../rules/requests.ts';
+import * as staff from '../rules/staff.ts';
 
 const office = allow('OWNER', 'MANAGER');
 const owner = allow('OWNER');
@@ -189,6 +192,26 @@ api.post('/plan/rain-over', office, async (req, res) => {
 api.post('/plan/operator-back', office, async (req, res) => {
   const { operatorId, day } = parse(backInput, req.body);
   await plan.endLeave(req.user!, operatorId, day);
+  res.json({ ok: true });
+});
+
+// Staff accounts, for the owner only
+api.get('/staff', owner, async (_req, res) => {
+  res.json(await staff.listStaff());
+});
+api.post('/staff', owner, async (req, res) => {
+  res.status(201).json(await staff.addStaff(req.user!, parse(newStaffInput, req.body)));
+});
+api.put('/staff/:id', owner, async (req, res) => {
+  await staff.changeStaff(req.user!, id(req.params), parse(changeStaffInput, req.body));
+  res.json({ ok: true });
+});
+api.delete('/staff/:id', owner, async (req, res) => {
+  await staff.setStaffActive(req.user!, id(req.params), false);
+  res.json({ ok: true });
+});
+api.post('/staff/:id/bring-back', owner, async (req, res) => {
+  await staff.setStaffActive(req.user!, id(req.params), true);
   res.json({ ok: true });
 });
 

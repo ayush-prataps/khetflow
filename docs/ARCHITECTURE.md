@@ -67,7 +67,7 @@ While building, one command starts both the React app and Express. For the demo,
 | Manager | Today, Requests, Bookings, Plan (day view), Farmers, Machines, Tools, Bills and dues, Messages |
 | Operator (phone) | My jobs, Job sheet, Report breakdown, My hours |
 | Mechanic (phone) | Breakdowns, Servicing, Spare parts |
-| Owner | Every manager screen, plus: changing the rates agreed with farmer groups, deleting a group, Overview, Money owed, Operator pay, Loans and subsidy |
+| Owner | Every manager screen, plus: changing the rates agreed with farmer groups, deleting a group, the Staff page (add, change, remove and bring back people), Overview, Money owed, Operator pay, Loans and subsidy |
 | Anyone, no login | Queue page (name, village, turn; no phone numbers), own bill by private link |
 
 **How the manager's screens lead on:** Today shows three steps, each with one button. Each step ends on the button for the next.
