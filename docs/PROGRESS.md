@@ -24,10 +24,10 @@ Design documents are on branch `phase-0-design`. Ayush agreed the seven business
 ## Facts worth knowing
 - Machine: macOS, Node 22, PostgreSQL 17 on port 5432 with `btree_gist` available. The same server holds other projects' databases: only touch `khetflow` and `khetflow_test`.
 - The rules marked "tested" in [SCHEMA.md](SCHEMA.md#rules-the-database-itself-enforces) were tried in a throwaway database, since dropped. The drive-time trigger must lock the machine or operator row first; without the lock it fails.
-- On a phone over plain `http://`, browsers switch off some features. The tested list is in [ARCHITECTURE.md](ARCHITECTURE.md#the-operators-phone). Two silent traps: the "Secure" cookie flag and the `upgrade-insecure-requests` header. This was tested in desktop Chrome, not yet on a real phone.
+- On a phone over plain `http://`, browsers switch off some features. The tested list is in [ARCHITECTURE.md](ARCHITECTURE.md#the-operators-phone). Two silent traps: the "Secure" cookie flag and the `upgrade-insecure-requests` header. Tested in desktop Chrome and on the real iPhone.
 - The test and demo phone is an iPhone, so Safari is what counts. This Mac has no Xcode, so there is no iPhone simulator: phone checks happen on the real phone.
 - Fonts must be bundled in the project. Loading them from Google needs internet.
 - All "now" and "today" values must come from one clock function, so tests and the demo can set the date.
 
 ## Known problems
-None yet.
+- Saving a photo in the iPhone's own storage (IndexedDB) timed out in the first phone test. Cause unknown until the second test. It affects slice 3 only.

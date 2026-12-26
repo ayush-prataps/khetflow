@@ -102,13 +102,13 @@ The real end time is always accepted, because it is a fact and not a promise. A 
 
 ## The operator's phone
 
-The phone opens the laptop's address over plain HTTP, for example `http://192.168.1.5:4000`. Browsers call that "not secure" and switch some features off. We opened a test page in Chrome on this laptop both ways to see which (26 December):
+The phone opens the laptop's address over plain HTTP, for example `http://192.168.1.5:4000`. Browsers call that "not secure" and switch some features off. We tested this on 26 December, in Chrome on the laptop and in Safari on Ayush's iPhone:
 
 | Works on the LAN address, so we use it | Switched off there, so we never depend on it |
 |---|---|
 | Taking a photo through a normal file button | Live camera view inside the page |
 | Shrinking the photo, drawing a signature | Location (GPS) |
-| Saving entries on the phone (IndexedDB) | Opening the app with no network (service worker) |
+| Saving entries on the phone (IndexedDB): works in Chrome, **not yet proven on the iPhone**, see below | Opening the app with no network (service worker) |
 | Random IDs from `crypto.getRandomValues` | `crypto.randomUUID`, `crypto.subtle` |
 | Login cookie without the "Secure" flag | Login cookie with it: silently dropped, so login fails |
 | | Clipboard, share button, keeping the screen awake |
@@ -132,6 +132,10 @@ How we keep it that way:
 This survives the network dropping while the page is open. Opening the app with no network at all is the innovation part, and needs the step below first.
 
 ### iPhone (the phone we test and demo on)
+
+**Checked on the iPhone over plain HTTP:** taking a photo (3,021 KB shrunk to a 433 KB JPEG), drawing, the login cookie, and reaching the laptop by its name all work.
+
+**Open problem:** saving a photo in the phone's own storage gave no answer within 4 seconds. A second test looks for the cause. The weak-network design in slice 3 waits for that result.
 
 Every iPhone browser uses Safari's engine, so Safari is what counts.
 
