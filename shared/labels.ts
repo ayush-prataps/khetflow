@@ -32,3 +32,5 @@ export const MACHINE_TYPES = {
   STRAW_REAPER: 'Straw reapers',
 };
 export type MachineType = keyof typeof MACHINE_TYPES;
+/** An operator drives these. A tractor pulls the others. */
+export const DRIVEN: MachineType[] = ['TRACTOR', 'HARVESTER'];

@@ -188,6 +188,21 @@ describe('planning the queue', () => {
     expect([waiting, planned]).toEqual([0, 20]);
   });
 
+  test('an operator stays with the same tractor all day', async () => {
+    await operators(['Bhagwan', 'Chetan', 'Deepak']);
+    for (let i = 1; i <= 24; i++) await book(i, {}, i % 3 ? SANWER : BAROTHA);
+    await apply({ kind: 'QUEUE' });
+    const { rows } = await sql<{ jobs: number; operators: number }>`
+      SELECT count(*)::int AS jobs, count(DISTINCT o.operator_id)::int AS operators
+      FROM calendar_blocks t
+        JOIN machines m ON m.id = t.machine_id AND m.type = 'TRACTOR'
+        JOIN calendar_blocks o ON o.job_id = t.job_id AND o.operator_id IS NOT NULL
+      GROUP BY t.machine_id, (t.starts_at AT TIME ZONE 'Asia/Kolkata')::date`.execute(db);
+    expect(rows.some((day) => day.jobs > 1)).toBe(true);
+    expect(rows.every((day) => day.operators === 1)).toBe(true);
+    expect(await brokenPromises()).toBe(0);
+  });
+
   test('planning later calls never moves a time already promised', async () => {
     const promised = await book(5);
     await apply({ kind: 'QUEUE' });

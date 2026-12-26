@@ -140,7 +140,7 @@ async function workOut(tx: Db, change: PlanChange, asOf: Date) {
       .leftJoin('bookings as b', 'b.id', 'j.booking_id')
       .leftJoin('fields as x', 'x.id', 'b.field_id')
       .select(['c.machine_id', 'c.operator_id', 'c.reason', 'c.job_id', 'c.starts_at', 'c.ends_at'])
-      .select('x.village_id')
+      .select(['x.village_id', 'j.booking_id'])
       .where('c.ends_at', '>', atHour(dayOf(asOf), 0))
       .orderBy('c.id')
       .execute(),
@@ -167,6 +167,7 @@ async function workOut(tx: Db, change: PlanChange, asOf: Date) {
         from: +block.starts_at,
         to: +block.ends_at,
         village: block.village_id,
+        bookingId: block.booking_id,
       }));
   const calendar: Calendar = {
     machines: machines.map(({ id, type }) => ({
@@ -195,7 +196,7 @@ async function workOut(tx: Db, change: PlanChange, asOf: Date) {
         throw invalid({ from: `${operator?.name} is already away on one of these days` });
       const from = Math.max(starts, ...one.blocks.filter((b) => b.from < starts).map((b) => b.to));
       if (from >= ends) continue;
-      one.blocks.push({ from, to: ends, village: null });
+      one.blocks.push({ from, to: ends, village: null, bookingId: null });
       const who = change.kind === 'RAIN' ? { machineId: one.id } : { operatorId: one.id };
       closed.push({ ...who, from: new Date(from), to: new Date(ends) });
     }
