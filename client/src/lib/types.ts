@@ -42,6 +42,7 @@ export type BookingSaved = Result<typeof createBookings>[number];
 export type MessageList = Result<typeof listMessages>;
 export type Group = Lookups['groups'][number];
 export type RentalType = Lookups['rentalTypes'][number];
+export type District = Lookups['districts'][number];
 export type AgreedRate = Group['rates'][number];
 export type PlanDay = Result<typeof planDay>;
 export type PlanRow = PlanDay['machines'][number] | PlanDay['operators'][number];

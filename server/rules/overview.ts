@@ -6,13 +6,14 @@ import { countWithoutTime, daysFrom } from './plan.ts';
 
 /** Choices used by the forms. */
 export async function lookups() {
-  const [villages, rentalTypes, groups] = await Promise.all([
+  const [villages, districts, rentalTypes, groups] = await Promise.all([
     db
       .selectFrom('villages as v')
       .innerJoin('districts as d', 'd.id', 'v.district_id')
       .select(['v.id', 'v.name', 'd.name as district', 'd.acres_per_bigha'])
       .orderBy('v.name')
       .execute(),
+    db.selectFrom('districts').select(['id', 'name', 'acres_per_bigha']).orderBy('id').execute(),
     db
       .selectFrom('rental_types')
       .select(['id', 'code', 'name', 'unit', 'rate_paise'])
@@ -38,7 +39,7 @@ export async function lookups() {
       .orderBy('g.name')
       .execute(),
   ]);
-  return { villages, rentalTypes, groups };
+  return { villages, districts, rentalTypes, groups };
 }
 
 /** The day's work in the order it is done: call people back, give bookings a time, do the jobs. */

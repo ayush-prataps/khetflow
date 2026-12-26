@@ -23,7 +23,7 @@ export const needsField = (rental?: RentalType) => !!rental && rental.unit !== '
 /** What a farmer group has agreed to pay for this, if anything. */
 export const rateOf = (group: { rates: AgreedRate[] }, rental: RentalType) =>
   group.rates.find((rate) => rate.rental_type_id === rental.id)?.rate_paise;
-/** A farmer group's agreed rate if there is one, or else the normal rate. */
+/** A farmer group's agreed rate if there is one, or else the normal price. */
 export function price(rental: RentalType, agreed: AgreedRate[] = []) {
   const own = rateOf({ rates: agreed }, rental);
   const text = `${rupees(own ?? rental.rate_paise)} per ${RENTAL_UNITS[rental.unit as RentalUnit]}`;

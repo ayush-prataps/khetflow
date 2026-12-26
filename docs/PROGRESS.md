@@ -32,6 +32,7 @@ Slice 3, job to payment ("Stuck in the black soil" and the billing part of "The 
 - **Booking order:** `/queue` opens without a login. Names, villages and turns, no phone numbers. Nobody can be moved up.
 - **Farmer groups:** Farmers, "Groups" tab. The office adds a group or changes its name, village, families and head. Only the owner deletes one, because its agreed rates go with it. A head cannot leave the group until another head is chosen.
 - **Agreed rates:** a group member's booking uses the group's rate by itself. The owner changes rates under Machines.
+- **Normal prices and bigha sizes:** shown under Machines, changed only by the owner. A new price is for new bookings, and a new bigha size is for sizes entered from then on. Old and new values are kept in the activity log.
 - **Today:** the day's work as three steps, each with one button: people to call back, bookings that need a time, jobs today. "New call" is on the same page.
 
 ## Facts worth knowing

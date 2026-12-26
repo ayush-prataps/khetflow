@@ -50,7 +50,7 @@ export function GroupList() {
                           {rental.name} {price({ ...rental, rate_paise: rateOf(group, rental)! })}
                         </p>
                       ))}
-                      {!agreed.length && <p>Pays the normal rates</p>}
+                      {!agreed.length && <p>Pays the normal prices</p>}
                     </div>
                     <div className="-ml-4 flex flex-wrap lg:-mr-4 lg:ml-0">
                       <Button look="quiet" onClick={() => setOpen({ group, to: 'change' })}>

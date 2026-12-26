@@ -444,6 +444,29 @@ describe('the agreed rate of a farmer group', () => {
     expect(await rate(third)).toBe(90_000);
   });
 
+  test('stays the same when the owner changes the normal price, which only new bookings use', async () => {
+    const owner = await logInAs('OWNER');
+    const member = await addFarmer(manager, 'Member', '7000200001');
+    const other = await addFarmer(manager, 'Other', '7000200002');
+    const later = await addFarmer(manager, 'Later', '7000200003');
+    const agreed = { groupId: await group(member.farmerId), rentalTypeId: RENTAL.SEED_DRILL };
+    await owner('PUT', '/group-rates', { ...agreed, rupees: 850 });
+    const before = (await manager('POST', '/bookings', seedDrill(other))).body.id;
+
+    const drill = `/rentals/${RENTAL.SEED_DRILL}/price`;
+    expect((await manager('PUT', drill, { rupees: 1 })).status).toBe(403);
+    for (const rupees of ['', 0, -5, 950.555, 200_000, 'free'])
+      expect((await owner('PUT', drill, { rupees })).status).toBe(400);
+    expect((await owner('PUT', '/rentals/99/price', { rupees: 950 })).status).toBe(404);
+    expect((await owner('PUT', drill, { rupees: '950.50' })).status).toBe(200);
+
+    const forMember = (await manager('POST', '/bookings', seedDrill(member))).body.id;
+    const after = (await manager('POST', '/bookings', seedDrill(later))).body.id;
+    expect([await rate(before), await rate(forMember), await rate(after)]).toEqual([
+      90_000, 85_000, 95_050,
+    ]);
+  });
+
   test('only the owner can change it, and the amount must make sense', async () => {
     const owner = await logInAs('OWNER');
     const { farmerId } = await addFarmer(manager, 'Member', '7000200001');

@@ -175,23 +175,32 @@ export const groupInput = z
     message: 'The head must be one of the chosen families',
   });
 
-/** In rupees as people say it. Empty means the normal rate. */
+/** In rupees as people say it. */
+const rate = z.coerce
+  .number({ error: 'Enter the rate' })
+  .min(1, 'Enter a rate between ₹1 and ₹1,00,000')
+  .max(100_000, 'Enter a rate between ₹1 and ₹1,00,000')
+  .refine(
+    (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
+    'Use at most 2 decimals',
+  );
+export const priceInput = z.object({ rupees: rate });
+/** Empty means the normal price. */
 export const groupRateInput = z.object({
   groupId: id('Choose the group'),
   rentalTypeId: id('Choose the machine'),
-  rupees: z
-    .union([
-      z.literal('').transform(() => null),
-      z.null(),
-      z.coerce.number({ error: 'Enter the rate' }),
-    ])
+  rupees: z.union([z.literal('').transform(() => null), z.null(), rate]),
+});
+
+const BIGHA_RULE = 'Enter a size between 0.1 and 2 acres';
+export const bighaInput = z.object({
+  acresPerBigha: z.coerce
+    .number({ error: BIGHA_RULE })
+    .min(0.1, BIGHA_RULE)
+    .max(2, BIGHA_RULE)
     .refine(
-      (value) => value === null || (value > 0 && value <= 100_000),
-      'Enter a rate between ₹1 and ₹1,00,000',
-    )
-    .refine(
-      (value) => value === null || Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
-      'Use at most 2 decimals',
+      (value) => Math.abs(value * 10_000 - Math.round(value * 10_000)) < 1e-6,
+      'Use at most 4 decimals',
     ),
 });
 

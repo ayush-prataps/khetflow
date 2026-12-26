@@ -141,9 +141,9 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | A2 | Does a group of twenty count as one place or twenty? | Twenty places, all at the time the sarpanch called | Agreed |
 | A3 | Can an earlier request take a time already promised to someone else? | No. Promised times move only for rain or an operator away (later also a breakdown or a job running late) | |
 | A4 | Who pays for the stuck hour? | The farmer does not. The operator is still paid. The owner sees it as lost time | Agreed |
-| A5 | Straw reaper price is not given | ₹1,200 per acre, changeable by the owner | Agreed |
+| A5 | Straw reaper price is not given | ₹1,200 per acre. The owner can change it, like every normal price, on the Machines page | Agreed |
 | A6 | A drill job uses two machines. Which one earned the money? | Split 50/50 between tractor and drill (same for straw reaper) | Agreed |
-| A7 | How big is a bigha? | Set per district by the owner. Indore starts at 12,000 sq ft (0.2755 acre), so 12 bigha is 3.31 acres. Values for other districts are demo values | |
+| A7 | How big is a bigha? | Set per district by the owner on the Machines page. Indore starts at 12,000 sq ft (0.2755 acre), so 12 bigha is 3.31 acres. Values for other districts are demo values | |
 | A8 | Farmer's size and measured size differ | Bill uses the measured size once the farmer confirms. The saved field size changes only if the farmer agrees | |
 | A9 | Rotavators are not in the fleet list | Each tractor has its own, so the tractor is what we schedule | |
 | A10 | Does a straw reaper need a tractor? | Yes, plus an operator | |

@@ -47,6 +47,21 @@ describe('fields', () => {
     expect(log).toMatchObject({ user_id: 2, note: '3.31 acres to 3 acres' });
     expect((await manager('GET', '/bookings')).body.rows[0].acres).toBe(3.31);
   });
+  test('the owner sets the bigha of a district. Saved fields keep their acres', async () => {
+    const owner = await logInAs('OWNER');
+    const ramesh = await addFarmer(manager, 'Ramesh Patidar', '7000200001');
+    const indore = '/districts/1/bigha';
+    expect((await manager('PUT', indore, { acresPerBigha: 0.3 })).status).toBe(403);
+    for (const acresPerBigha of ['', 0, -1, 0.05, 3, 0.27551, 'big'])
+      expect((await owner('PUT', indore, { acresPerBigha })).status).toBe(400);
+    expect((await owner('PUT', '/districts/99/bigha', { acresPerBigha: 0.3 })).status).toBe(404);
+
+    expect((await owner('PUT', indore, { acresPerBigha: '0.3' })).status).toBe(200);
+    const suresh = await addFarmer(manager, 'Suresh Patidar', '7000200002');
+    const acresOf = async (id: number) =>
+      (await manager('GET', `/farmers/${id}`)).body.fields[0].area_acres;
+    expect([await acresOf(ramesh.farmerId), await acresOf(suresh.farmerId)]).toEqual([3.31, 3.6]);
+  });
   test.each([0, -3, 501, 3.333, 'abc', '', null])('refuses %s as a size', async (size) => {
     const { farmerId } = await addFarmer(manager, 'Ramesh Patidar', '7000200001');
     const field = { name: 'Big field', size, unit: 'BIGHA', villageId: SANWER };

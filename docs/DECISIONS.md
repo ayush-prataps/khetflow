@@ -161,3 +161,11 @@ For breakdowns (slice 4):
 - **Q: What if a removed operator has jobs?** The app refuses, says how many and until when, and points to "Operator away", which gives the work to someone else first.
 - **Q: What if someone forgets their password?** The owner sets a new one. It logs them out everywhere and clears the lock from wrong tries.
 - **Q: Who manages the owner's account?** Nobody, on screen. The page never shows or changes it, so the business cannot lock itself out by mistake.
+
+## D26. The owner sets normal prices and bigha sizes
+- **What:** two lists on the Machines page: the normal price of each rental, and the size of 1 bigha in each district. The office sees them, and only the owner changes them.
+- **Why:** prices change every season, and a bigha differs by district. Most of our bigha sizes are example values, so the owner must be able to correct them without a programmer.
+- **Instead of:** fixed numbers in the code or the demo data, which only a programmer could change.
+- **Q: Does a new price change old bookings?** No. Each booking copies its price when it is made.
+- **Q: Does a new bigha size change saved fields?** No. A field stores its acres. If someone later edits that field in bigha, the form shows the new acres before saving.
+- **Q: Who changed a price?** The activity log keeps the person, the time, and the old and new price.
