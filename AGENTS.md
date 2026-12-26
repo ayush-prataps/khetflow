@@ -23,7 +23,7 @@ KhetFlow is a solo entry in a 24-hour Odoo Hackathon final. Source of truth: [do
 - Any request, even a missed call, is captured in seconds.
 - No GST on machine hire.
 - Farmers never log in. They get simple Hindi messages and sign on the operator's screen.
-- The operator screen works on a phone: big buttons, few taps, weak network.
+- The operator screen works on a phone: big buttons, few taps, weak network, **plain HTTP on a Wi-Fi address**. See the feature table in [ARCHITECTURE.md](docs/ARCHITECTURE.md#the-operators-phone) before using any browser feature.
 - Calls, WhatsApp, SMS and UPI are simulated and say so.
 - Data comes from local PostgreSQL through our own API. Everything runs without internet. No Firebase or Supabase.
 

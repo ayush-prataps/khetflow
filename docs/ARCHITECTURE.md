@@ -79,30 +79,72 @@ The planner takes waiting bookings in the order they were asked. Each gets the e
 
 ```mermaid
 flowchart LR
-  X[Rain / operator away / breakdown] --> A[Lock the machine or operator] --> B[Stop the running job at the real time] --> C[Call off its later jobs, keep their place in the queue] --> D[Block the calendar] --> E[Planner proposes new times] --> F[Farmers get Hindi messages]
+  A[Lock the machine or operator] --> B[Stop the running job at the real time] --> C[Call off only jobs inside the blocked time] --> D[Block the calendar] --> E[Tell mechanic and farmers] --> F[Manager picks from the offered times] --> G[Farmers get the new time]
 ```
 
-- **Breakdown or sudden absence:** lock, stop, call off, block, and alerting the mechanic are **one transaction**: all of it happens or none of it. The manager then checks the new times and saves them as a second step, because the mechanic should not wait for that.
-- **Rain or planned leave:** the manager sees the new plan first, and everything is saved in one transaction.
-- Rain re-plans every job from that day on in the same order, so rained-off farmers go first on the next dry day. A breakdown or absence moves only that machine's or person's jobs, to another free one at the same time if possible.
-- Farmers get a message only if their time changed.
+**Breakdown or sudden absence**
 
-**When a job runs late:** a job keeps its planned times and its real times separately.
+1. The operator reports it. Steps A to E are one transaction: all of it happens or none of it.
+2. Only jobs that overlap the expected repair time are called off. Until the mechanic gives a time, that is the rest of today. If the mechanic extends it, the newly covered jobs go through the same steps. If the machine is ready early, it is free early.
+3. Those farmers are told at once: the machine broke down, your turn is kept, a new time is coming.
+4. The manager sees the affected jobs in queue order, each with an offer already worked out: **the other harvester at the same time**, or else whichever harvester is free first, drive time included. Jobs already promised on the other harvester are not moved.
+5. Saving sends the new times. Until then these jobs stay in red at the top of the "Today" page.
 
-- The real end time is always accepted. No clash rule applies to it, because it is a fact and not a promise.
-- In the same transaction, the next jobs of that machine and operator slide by just enough, drive time included, and their farmers are told.
-- A job that no longer fits in the day, or whose other machine is taken, goes to the manager's "needs a new time" list.
-- "Running late" on the operator's screen does the same before the job ends. The planner never offers a machine whose job has not finished.
+**Rain or planned leave:** the manager sees the new plan first, then everything is saved in one transaction. Rain re-plans every job from that day on in the same order, so rained-off farmers go first on the next dry day.
 
-## Weak network and offline
+**When a job runs late,** the machine must not look free. A job keeps its planned and real times separately, and three things protect the machine:
 
-Room for offline is left from the start, because it is hard to add later. Built in slice 3:
+1. **"Running late" button** on the operator's screen: +30 minutes, +1 hour or +2 hours. In one transaction the hold on the machine and operator is stretched, the next jobs slide by just enough, and those farmers are told now, not when they are already waiting.
+2. **Nobody pressed it:** once the planned end passes, the operator's phone asks "Finished, or need more time?" and the manager sees the job marked late.
+3. **The database refuses** new jobs that day for a machine or operator still on an unfinished job past its time. Other days can still be booked. It opens again when the job is finished or given a new end.
+
+The real end time is always accepted, because it is a fact and not a promise. A later job that no longer fits in the day, or whose other machine is taken, goes to the manager's list.
+
+## The operator's phone
+
+The phone opens the laptop's address over plain HTTP, for example `http://192.168.1.5:4000`. Browsers call that "not secure" and switch some features off. We opened a test page in Chrome on this laptop both ways to see which (26 December):
+
+| Works on the LAN address, so we use it | Switched off there, so we never depend on it |
+|---|---|
+| Taking a photo through a normal file button | Live camera view inside the page |
+| Shrinking the photo, drawing a signature | Location (GPS) |
+| Saving entries on the phone (IndexedDB) | Opening the app with no network (service worker) |
+| Random IDs from `crypto.getRandomValues` | `crypto.randomUUID`, `crypto.subtle` |
+| Login cookie without the "Secure" flag | Login cookie with it: silently dropped, so login fails |
+| | Clipboard, share button, keeping the screen awake |
+
+Two traps work on the laptop and fail only on the phone: the "Secure" cookie flag, and the `upgrade-insecure-requests` header that common security packages add, which leaves a blank page. The first follows a setting that is on only with HTTPS. The second is not sent.
+
+How we keep it that way:
+
+- A lint rule fails the build if client code uses a switched-off feature.
+- The operator screens are tested through the LAN address, not only `localhost`.
+- Ayush opens the app and logs in on the real phone in slice 1, when it is cheap to fix.
+
+**Honest limit:** on plain HTTP, anyone on the same Wi-Fi could read passwords. Use our own hotspot for the demo. Real use needs HTTPS.
+
+### Weak network (built in slice 3)
 
 - Each operator step gets an ID on the phone. If the phone sends it twice, the server saves it once.
 - Each step carries the time it happened, not only the time it arrived.
-- Entries are kept on the phone until the server confirms them, then sent again automatically. Photos are shrunk first.
+- Entries are kept on the phone until the server confirms them, then sent again automatically.
 
-This survives the network dropping while the page is open. **Opening** the app with no network at all needs a browser feature that only works over HTTPS or on `localhost`. A phone on `http://192.168.x.x` does not qualify. That extra step belongs to the innovation decision.
+This survives the network dropping while the page is open. Opening the app with no network at all is the innovation part, and needs the step below first.
+
+### If offline is chosen: trusted address first, code second
+
+Limit: 30 minutes. No offline code is written until this passes on the real phone.
+
+| Way | How | Good for |
+|---|---|---|
+| **1. USB cable** (try first on Android) | `adb reverse tcp:4000 tcp:4000`, then the phone opens `http://localhost:4000`. Browsers trust `localhost`, so no certificate is needed. Pull the cable out and the phone is truly offline | Android demo |
+| **2. Our own certificate** | `mkcert` makes a certificate for the laptop's address, Express also listens on HTTPS, and Ayush installs the root certificate on the phone. On iPhone, full trust must also be switched on in Settings | iPhone, or no cable |
+
+**Test to pass:** the phone reports a secure address, and a one-page trial opens with the network off. If it fails in 30 minutes, we build the rain watch instead.
+
+With a certificate we also need to: keep key files out of Git, turn the "Secure" cookie on, make a new certificate if the laptop's address changes, send waiting entries before switching (saved data belongs to one address), and remove the root certificate from the phone afterwards.
+
+Rejected: tapping past a certificate warning (offline features stay off), and tunnels or public certificates (need internet).
 
 ## Simulated parts
 
@@ -117,7 +159,7 @@ Each sits behind one small interface, so a real provider replaces one file.
 
 ## Security
 
-Role check inside every API route, not only hidden buttons. Operators see only their own jobs. Uploads limited by size and real file type, stored outside the public folder. Login attempts limited per phone number and per device address. Private bill links use long random codes.
+Role check inside every API route, not only hidden buttons. Operators see only their own jobs. Uploads limited by size and real file type, stored outside the public folder. Login attempts limited per phone number and per device address. The "Secure" cookie flag is on whenever HTTPS is. Private bill links use long random codes.
 
 ## Slice plan
 
