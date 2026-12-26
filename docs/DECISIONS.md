@@ -54,10 +54,13 @@
 - **Q: What if the operator recorded it wrong?** The farmer sees the figures before signing and can say "not right". Then the manager corrects the acres or the stuck time with a note, and the amount follows.
 - **Limit:** a job that was signed and billed cannot be changed on a screen yet.
 
-## D9. The khata is one list of entries that are never edited
-- **Why:** charges and payments in one history, and the balance is their sum. Same idea as journal items in accounting software.
-- **Instead of:** a balance column, which can drift from the truth and cannot explain itself.
-- **Q: Is it slow to add up every time?** No. Even 1,200 farmers with a few entries each is small, and the column is indexed.
+## D9. Charges and payments are two lists that are never edited
+- **What:** what a farmer owes is all charges minus all payments. One view in the database works it out, and nothing stores it.
+- **Why:** a stored balance can drift from the truth and cannot explain itself. Two lists can always be added up again in front of the farmer.
+- **Instead of:** copying each payment into the list of charges too, which was our first plan. The same money in two places can disagree.
+- **Q: Which bill does a payment go to?** The oldest one that is not paid. A farmer brings ₹2,000, not "₹2,000 for line 3".
+- **Q: Is it slow to add up every time?** No. The owner's page adds up a whole season in about 30 milliseconds.
+- **Q: What if a payment is typed wrong?** "Undo" adds a second row that takes the same amount back. The first one stays on the bill, crossed out, with who undid it, when and why.
 
 ## D10. One bill per farmer per season
 - **Why:** the statement asks for "one clear bill with each job, acre and hour on it", and farmers settle after selling the crop.
@@ -77,11 +80,11 @@
 - **Q: What if the farmer disagrees or is not there?** The charge is held. The manager sees both sizes and the photo, or calls the farmer, and settles it with a note.
 - **Q: What if the office settles on other figures?** What the farmer was shown first stays on record, next to the new figures, the note and who settled it.
 
-## D13. Income shared between the tractor and what it pulls
-- **What:** 50/50 for seed drill and straw reaper jobs. Changeable.
-- **Why:** otherwise the tractors look idle through the sowing rush. Operator pay on those jobs is split the same way.
-- **Instead of:** giving all of it to the drill.
-- **Q: Why 50/50?** It is the owner's choice, stored as data. Totals do not change, only the split.
+## D13. Income shared equally between the tractor and what it pulls
+- **What:** 50/50 for seed drill and straw reaper jobs. Operator pay on those jobs is split the same way.
+- **Why:** otherwise the tractors look idle through the sowing rush.
+- **Instead of:** giving all of it to the drill, or a percentage to set for each rental, which nobody would know how to choose.
+- **Q: Is it fair to the drill?** The tractor carries the diesel alone, so after costs the drill still looks better. Totals do not change, only the split.
 
 ## D14. Money in whole paise
 - **Why:** computers cannot store 0.1 exactly as a decimal fraction, so rupees with decimals drift.
@@ -206,3 +209,42 @@
 - **What:** add, rename, remove, bring back. A machine with jobs left cannot be removed.
 - **Why:** a business buys and sells machines. Without this, only a programmer could.
 - **Instead of:** deleting, which would break past jobs and bills that name the machine.
+
+## D33. Money can be taken in the field, and the farmer always gets a message
+- **What:** after a signed job the operator can press "Take payment". The office uses the same box. Cash or UPI, all or a part. The farmer gets a message with the amount and what is left.
+- **Why:** "some farmers pay cash in the field". The message is the control: cash that was not saved brings no message, and the farmer will ask.
+- **Instead of:** the operator telling the office in the evening.
+- **Q: Does the app take the UPI payment?** No. The farmer pays with their own app and we save the 12-digit number. The same number is refused a second time, so one payment cannot count twice.
+- **Q: Could someone in the office take the cash and press "Undo"?** The farmer gets a message about that too, and the bill keeps the name and the reason. Operators cannot undo; they call the office.
+- **Q: Why add a row and not just delete it?** A deleted payment leaves no trace, and then nobody can say who was right. Accountants do it the same way.
+- **Q: What if two people save the same money at once?** The farmer's row is locked. The second one sees what is left and is refused if it is too much.
+
+## D34. Reminders go out by themselves
+- **What:** 15 days after the first charge, then every week, until the bill is paid. If the farmer named a day ("after the mandi sale"), nothing goes out before it. Never at night.
+- **Why:** nobody likes to ask for money, so it is forgotten. A calm message on a fixed day is easier for both sides.
+- **Instead of:** a list the manager has to work through.
+- **Q: What if the laptop was off that day?** It looks every ten minutes for bills whose day has come, so it goes out when the app runs again.
+
+## D35. The owner's page answers three questions first
+- **What:** made the most, sat idle, still owe us, in three lines. Then one sum (earned - running cost = left over), the machines and the villages. One switch: today, this week, this season.
+- **Why:** these are the owner's own words in the statement. A chart needs reading, a sentence does not.
+- **Q: How do you know the numbers are right?** One test works out a day by hand, with a rotavator job, a seed drill job, stuck time, diesel and a payment, and compares every figure.
+- **Q: Why are EMIs not in the running cost?** They are due even when a machine stands still. Mixed in, a new machine would look bad for being new. They stand beside it.
+- **Q: Is unpaid work counted as earned?** Yes, once the farmer has confirmed it. What really came in is on its own line, and what is owed on another. A job not confirmed is not counted, and the page says how many there are.
+- **Q: Why days and not a percentage of hours?** "Worked 9 of 57 days" is clear to everyone. The engine hours stand next to it.
+
+## D36. Prices are copied when something happens
+- **What:** the diesel price on each fill, the operator's pay on each job, like the rate on each booking.
+- **Why:** a new price must not change what a machine earned last month.
+- **Instead of:** one price list with dates, which needs a search for "the price on that day" in every sum.
+
+## D37. Operators, EMIs and the subsidy in one place
+- **Operators:** hour meter hours times their pay, less what they got. Stuck time is paid, because they were at work. Nobody can be paid more than is left.
+- **EMIs:** the next one for each loan, overdue ones on top, and one button to mark it. It names the day, so pressing twice does not mark two.
+- **Subsidy:** four steps in the order the government office does them, the amount (40% of the cost), and what we are waiting for.
+
+## D38. Three ways to share the numbers
+- **What:** a text to paste in WhatsApp, a spreadsheet, and print or PDF.
+- **Why:** family gets the text, the accountant the spreadsheet, the bank the paper.
+- **Instead of:** a share button. Phones switch it off without a secure address, and sending is then in the owner's hands, not ours.
+- **Q: Can a farmer's name break the spreadsheet?** No. A name that starts with "=" would run as a formula in Excel, so we put a quote in front.

@@ -1,3 +1,4 @@
+import { now } from '../clock.ts';
 import type { Db } from '../db.ts';
 
 /** Keeps who did what, and why, next to the change itself. */
@@ -18,11 +19,16 @@ export const logActivity = (
     | 'district'
     | 'machine'
     | 'part'
-    | 'tool',
+    | 'tool'
+    | 'bill'
+    | 'payment'
+    | 'loan'
+    | 'claim'
+    | 'diesel',
   entityId: number,
   note?: string,
 ) =>
   tx
     .insertInto('activity_log')
-    .values({ user_id: userId, action, entity, entity_id: entityId, note: note ?? null })
+    .values({ user_id: userId, action, entity, entity_id: entityId, note: note ?? null, at: now() })
     .execute();

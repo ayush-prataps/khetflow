@@ -68,6 +68,21 @@ export const MACHINE_KINDS: Record<MachineType, string> = {
   STRAW_REAPER: 'Straw reaper',
 };
 
+export const PAY_METHODS = { CASH: 'Cash', UPI: 'UPI' };
+export type PayMethod = keyof typeof PAY_METHODS;
+
+export const PERIODS = { TODAY: 'Today', WEEK: 'This week', SEASON: 'This season' };
+export type Period = keyof typeof PERIODS;
+
+/** The steps of a subsidy claim, in order. */
+export const CLAIM_STAGES = {
+  APPLIED: 'Applied',
+  INSPECTED: 'Machine checked',
+  APPROVED: 'Approved',
+  RECEIVED: 'Money received',
+};
+export type ClaimStage = keyof typeof CLAIM_STAGES;
+
 export const CONDITIONS = { GOOD: 'Good', WORN: 'Worn', DAMAGED: 'Damaged' };
 export type Condition = keyof typeof CONDITIONS;
 

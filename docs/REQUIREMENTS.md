@@ -7,7 +7,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R1 | One system covers request, booking, job, bill and payment | One farmer's page shows the whole chain | 1-3 | P |
+| R1 | One system covers request, booking, job, bill and payment | One farmer's page shows fields, bookings, bills, what is left to pay and every message | 1-5 | D |
 | R2 | Holds the farmers and villages of the business, growing soybean and wheat | Demo data has 500 farmers in 15 villages, by Ayush's choice: easier to show. The number is one constant in `db/seed/index.ts` | 1 | D |
 | R3 | Knows the fleet: 8 tractors, 5 seed drills, 2 harvesters, 2 straw reapers, small tools, 10 operators | Fleet list comes from the database; the owner can change it | 1, 4 | D |
 | R4 | Tractor + rotavator costs ₹1,000 per hour, operator and diesel included | Bill has one hourly line and no diesel line | 3 | D |
@@ -89,20 +89,20 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R60 | One clear bill per farmer with each job, acre and hour | Two jobs in a season appear on one bill | 5 | - |
-| R61 | Cash, UPI and part payments | Pay ₹2,000 of ₹5,400; ₹3,400 is left | 5 | - |
-| R62 | Farmers may pay after the mandi sale | A promised date is saved and shown | 5 | - |
-| R63 | A reminder goes out until the bill is paid | Reminders repeat, then stop at zero balance | 5 | - |
-| R64 | No GST on machine hire | Bill states it; there is no tax field | 5 | - |
-| R65 | The khata is a history; the balance is calculated | Editing or deleting an entry is refused by the database | 5 | - |
-| R70 | Income and running cost per machine | Matches a hand-calculated example in the tests | 5 | - |
-| R71 | How busy each machine is, and which sat idle | Hours worked against hours available | 5 | - |
-| R72 | Money owed by village and by farmer | Village totals add up to the total owed | 5 | - |
-| R73 | Figures for today, this week and this season | One switch changes all figures | 5 | - |
-| R74 | Operators are paid for their hours | Hours x pay rate, less what was already paid | 5 | - |
-| R75 | Tractor loan EMIs are in the same place | Next EMI and overdue EMIs shown | 5 | - |
-| R76 | The 40% subsidy claim is tracked | Claim shows amount, stage, dates and what is pending | 5 | - |
-| R77 | The owner can share the numbers | Print or PDF, spreadsheet file, and text to paste in WhatsApp | 5 | - |
+| R60 | One clear bill per farmer with each job, acre and hour | Two jobs in a season appear on one bill | 5 | D |
+| R61 | Cash, UPI and part payments | Pay ₹2,000 of ₹5,400; ₹3,400 is left. Taken at the office or by the operator in the field. More than is owed is refused | 5 | D |
+| R62 | Farmers may pay after the mandi sale | The promised day is saved and shown, and no reminder goes out before it | 5 | D |
+| R63 | A reminder goes out until the bill is paid | They go out by themselves, 15 days after the first charge and then each week, from 9 AM to 7 PM, and stop when nothing is left | 5 | D |
+| R64 | No GST on machine hire | Bill states it; there is no tax field | 5 | D |
+| R65 | The khata is a history; the balance is calculated | Editing or deleting a charge or a payment is refused by the database. A wrong payment is undone by a second row, and both stay visible | 5 | D |
+| R70 | Income and running cost per machine | Matches a hand-calculated example in the tests | 5 | D |
+| R71 | How busy each machine is, and which sat idle | Days worked out of the days in that time, with the engine hours. Days are easier to picture than a percentage of hours | 5 | D |
+| R72 | Money owed by village and by farmer | Village totals add up to the total owed | 5 | D |
+| R73 | Figures for today, this week and this season | One switch changes all figures | 5 | D |
+| R74 | Operators are paid for their hours | Hours x pay rate, less what was already paid | 5 | D |
+| R75 | Tractor loan EMIs are in the same place | Next EMI and overdue EMIs shown | 5 | D |
+| R76 | The 40% subsidy claim is tracked | Claim shows amount, stage, dates and what is pending | 5 | D |
+| R77 | The owner can share the numbers | Print or PDF, spreadsheet file, and text to paste in WhatsApp | 5 | D |
 
 ## 8. Quality and judging rules
 
@@ -165,11 +165,11 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | A13 | Damage above the deposit | The rest goes to the farmer's khata | |
 | A14 | How many small tools? | 25 battery sprayers and 10 water pumps | |
 | A15 | What does "one bill" cover? | One bill per farmer per season. Every job and tool rental adds lines to it | Agreed |
-| A16 | When is a reminder sent? | On the promised date (or 15 days after the first charge), then weekly until paid | |
+| A16 | When is a reminder sent? | On the promised date (or 15 days after the first charge), then weekly until paid, between 9 AM and 7 PM. The office can also press "Remind now", once a day | |
 | A17 | Season dates | Kharif 1 June to 31 October, Rabi 1 November to 31 May | |
 | A18 | Drive time | Straight-line distance x 1.3 at 20 km/h, rounded up to 5 minutes, at least 10. No map service needed | |
 | A19 | Working day | 6 AM to 7 PM, set in one place (`shared/days.ts`). The first drive of the day happens before 6 | |
-| A20 | Running cost of a machine | Diesel, operator pay, servicing, repairs. EMIs are shown beside it, not inside it | |
+| A20 | Running cost of a machine | Diesel, operator pay, servicing, repairs. EMIs are shown beside it, not inside it, because they are due even when a machine stands still | |
 | A21 | Families sharing one phone | Allowed. The same number can belong to several farmers, and staff pick from the list | |
 | A22 | Hours an operator is paid for | Hour meter hours on the job, stuck time included | |
 | A23 | Operator pay on a job with two machines | Split like the income, 50/50 | |
@@ -181,3 +181,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | A29 | How far does a job move when a day is lost? | Up to 7 days. After that the booking is cancelled and the farmer is told | Agreed |
 | A30 | How do farmers hear their time, or a change? | On the phone while booking, in the Hindi message, and on their own page | Agreed |
 | A31 | How often is a machine serviced? | Every 250 engine hours. Set per machine in the database | |
+| A32 | Which bill does a payment go to? | The oldest one. A farmer pays an amount, not a line | |
+| A33 | When is work counted as earned? | When it is on the bill, so when the farmer has confirmed it. Its diesel and pay count from the day of the work | |
+| A34 | What does an operator earn? | ₹100 an hour to start with. The owner sets it for each operator | |
+| A35 | When does a week start? | On Monday | |

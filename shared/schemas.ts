@@ -372,7 +372,70 @@ export const takeBackInput = z
     if (!value.damageNote) need('damageNote', 'Enter what is damaged');
   });
 
+/** Money that was really given or taken, so never nothing. */
+const amount = (most: number) =>
+  typed('Enter the amount in rupees')
+    .refine((value) => value > 0, 'Enter the amount in rupees')
+    .refine((value) => value <= most, 'Check the amount')
+    .refine(
+      (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
+      'Use at most 2 decimals',
+    );
+
+/** Cash or UPI from a farmer. entryId is made when the box opens, so pressing twice saves once. */
+export const paymentInput = z
+  .object({
+    entryId: z.uuid(),
+    rupees: amount(1_000_000),
+    method: z.enum(['CASH', 'UPI'], 'Choose cash or UPI'),
+    upiRef: z
+      .string()
+      .nullish()
+      .transform((value) => value?.replace(/\s/g, '') || null),
+    secondsAgo,
+  })
+  .refine((value) => value.method === 'CASH' || /^\d{12}$/.test(value.upiRef ?? ''), {
+    path: ['upiRef'],
+    message: 'Enter the 12 digits of the UPI number',
+  })
+  // Typed a UPI number, then the farmer paid in cash after all.
+  .transform((value) => (value.method === 'CASH' ? { ...value, upiRef: null } : value))
+  .transform((value) => ({ ...value, upiRef: value.method === 'UPI' ? value.upiRef : null }));
+export const promiseInput = z.object({ promisedOn: date('Choose the day') });
+
+export const payoutInput = z.object({ rupees: amount(1_000_000) });
+export const loanInput = z.object({
+  machineId: id('Choose the machine'),
+  lender: text('the name of the bank', 60),
+  rupees: amount(1_000_000),
+  firstDue: date('Choose the day of the next EMI'),
+  months: typed('Enter how many EMIs').refine(
+    (value) => Number.isInteger(value) && value >= 1 && value <= 120,
+    'Enter between 1 and 120',
+  ),
+});
+export const emiInput = z.object({ dueOn: date('Choose the EMI') });
+export const claimInput = z.object({
+  machineId: id('Choose the machine'),
+  rupees: amount(100_000_000),
+  percent: typed('Enter the percent').refine(
+    (value) => value > 0 && value <= 100 && oneDecimal(value),
+    'Enter between 1 and 100',
+  ),
+  appliedOn: date('Choose the day you applied'),
+});
+export const stageInput = z.object({
+  stage: z.enum(['APPLIED', 'INSPECTED', 'APPROVED', 'RECEIVED'], 'Choose the step'),
+});
+export const periodQuery = z.object({
+  period: z.enum(['TODAY', 'WEEK', 'SEASON']).default('WEEK'),
+});
+
 const page = z.coerce.number().int().positive().default(1);
+export const billListQuery = z.object({
+  show: z.enum(['UNPAID', 'ALL']).default('UNPAID'),
+  page,
+});
 export const farmerListQuery = z.object({
   search: z.string().trim().max(80).default(''),
   villageId: z.coerce.number().int().positive().optional(),

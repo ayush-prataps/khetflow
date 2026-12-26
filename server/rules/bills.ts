@@ -1,10 +1,13 @@
 import { sql } from 'kysely';
+import type { z } from 'zod';
 import { chargeFor, seasonOf } from '@shared/job.ts';
 import type { RentalUnit } from '@shared/labels.ts';
 import { dayOf } from '@shared/days.ts';
-import { today } from '../clock.ts';
+import type { billListQuery } from '@shared/schemas.ts';
+import { now, today } from '../clock.ts';
 import { db, type Db } from '../db.ts';
 import { notFound } from '../errors.ts';
+import { billRows, paymentsOf, remindOn } from './payments.ts';
 
 const PAGE = 50;
 
@@ -35,6 +38,7 @@ export async function addToBill(tx: Db, jobId: number) {
       unit: job.unit,
       rate_paise: job.rate_paise,
       amount_paise: amountPaise,
+      created_at: now(),
     })
     .execute();
 }
@@ -86,46 +90,50 @@ export async function addToolToBill(
         bill_id,
         tool_rental_id: tool.rentalId,
         amount_paise: line.quantity * line.rate_paise,
+        created_at: now(),
       })),
     )
     .execute();
   return bill_id;
 }
 
-const bills = () =>
-  db
-    .selectFrom('bills as i')
-    .innerJoin('farmers as f', 'f.id', 'i.farmer_id')
-    .innerJoin('villages as v', 'v.id', 'f.village_id')
-    .innerJoin('khata_entries as k', 'k.bill_id', 'i.id')
-    .select(['i.id', 'i.season', 'i.farmer_id', 'f.name as farmer', 'f.phone', 'v.name as village'])
-    .select((eb) => [
-      eb.fn.countAll<number>().as('entries'),
-      eb.fn.sum<number>('k.amount_paise').as('total_paise'),
-      eb.fn.max('k.created_at').as('changed_at'),
-    ])
-    .groupBy(['i.id', 'f.id', 'v.id']);
-
-/** The bill that changed last comes first. */
-export async function listBills(page: number) {
-  const [rows, { total }] = await Promise.all([
-    bills()
-      .orderBy('changed_at', 'desc')
+/** Bills still to pay, the biggest first, or every bill, the newest first. */
+export async function listBills({ show, page }: z.output<typeof billListQuery>) {
+  const query = billRows(db);
+  const [rows, sums] = await Promise.all([
+    (show === 'UNPAID'
+      ? query.where('d.owed_paise', '>', 0).orderBy('d.owed_paise', 'desc')
+      : query
+    )
       .orderBy('i.id', 'desc')
       .limit(PAGE)
       .offset((page - 1) * PAGE)
       .execute(),
     db
-      .selectFrom('bills')
-      .select((eb) => eb.fn.countAll<number>().as('total'))
+      .selectFrom('bill_dues')
+      .select((eb) => [
+        eb.fn.countAll<number>().as('all'),
+        eb.fn.countAll<number>().filterWhere('owed_paise', '>', 0).as('unpaid'),
+        eb.fn.coalesce(eb.fn.sum<number>('owed_paise'), sql<number>`0`).as('owed_paise'),
+      ])
       .executeTakeFirstOrThrow(),
   ]);
-  return { rows, total, pageSize: PAGE };
+  return {
+    rows: rows.map((row) => ({ ...row, remind_on: row.owed_paise ? remindOn(row) : null })),
+    ...sums,
+    total: show === 'UNPAID' ? sums.unpaid : sums.all,
+    pageSize: PAGE,
+  };
 }
 
+/** One bill with its lines, what was paid, and what is left from bills before it. */
 export async function getBill(id: number) {
-  const bill = await bills().where('i.id', '=', id).executeTakeFirst();
+  const bill = await billRows(db).where('i.id', '=', id).executeTakeFirst();
   if (!bill) throw notFound('bill');
+  const [others, payments] = await Promise.all([
+    billRows(db).where('i.farmer_id', '=', bill.farmer_id).where('i.id', '<>', id).execute(),
+    paymentsOf(bill.farmer_id),
+  ]);
   const lines = await db
     .selectFrom('khata_entries as k')
     .leftJoin('jobs as j', 'j.id', 'k.job_id')
@@ -157,6 +165,16 @@ export async function getBill(id: number) {
     .orderBy(sql`coalesce(j.finished_at, o.returned_at)`)
     .orderBy('k.id')
     .execute();
-  return { ...bill, lines };
+  return {
+    ...bill,
+    remind_on: bill.owed_paise ? remindOn(bill) : null,
+    others: others.map(({ id: billId, season, owed_paise }) => ({
+      id: billId,
+      season,
+      owed_paise,
+    })),
+    payments,
+    lines,
+  };
 }
 type LineKind = 'JOB' | 'TOOL_RENT' | 'TOOL_LATE' | 'TOOL_DAMAGE';

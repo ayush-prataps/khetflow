@@ -3,6 +3,7 @@ import { Shell } from './components/Shell.tsx';
 import { ButtonLink, Empty, Loaded } from './components/ui.tsx';
 import { useUser } from './lib/hooks.ts';
 import { BillPage, BillsPage } from './pages/BillsPage.tsx';
+import { BusinessPage } from './pages/BusinessPage.tsx';
 import { CalendarPage } from './pages/CalendarPage.tsx';
 import { DieselPage } from './pages/DieselPage.tsx';
 import { FarmerApp } from './pages/FarmerApp.tsx';
@@ -56,6 +57,7 @@ function OwnApp() {
               <Route path="farmers/:id" element={<FarmerPage />} />
               <Route path="machines" element={<MachinesPage isOwner={me.role === 'OWNER'} />} />
               <Route path="messages" element={<MessagesPage />} />
+              {me.role === 'OWNER' && <Route path="business" element={<BusinessPage />} />}
               {me.role === 'OWNER' && <Route path="staff" element={<StaffPage />} />}
               <Route
                 path="*"

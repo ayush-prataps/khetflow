@@ -1,4 +1,4 @@
-import { sql } from 'kysely';
+import { now } from '../clock.ts';
 import { db, type Db } from '../db.ts';
 import { sender } from '../messaging/sender.ts';
 
@@ -7,7 +7,16 @@ const PAGE = 30;
 interface NewMessage {
   toPhone: string;
   kind:
-    'BOOKED' | 'MOVED' | 'CALLED_OFF' | 'REST_BOOKED' | 'STRAW_BOOKED' | 'TOOL_LATE' | 'BREAKDOWN';
+    | 'BOOKED'
+    | 'MOVED'
+    | 'CALLED_OFF'
+    | 'REST_BOOKED'
+    | 'STRAW_BOOKED'
+    | 'TOOL_LATE'
+    | 'BREAKDOWN'
+    | 'PAID'
+    | 'PAYMENT_UNDONE'
+    | 'BILL_DUE';
   body: string;
   farmerId?: number;
   requestId?: number;
@@ -27,6 +36,7 @@ export async function saveMessages(tx: Db, messages: NewMessage[]) {
         farmer_id: message.farmerId ?? null,
         request_id: message.requestId ?? null,
         booking_id: message.bookingId ?? null,
+        created_at: now(),
       })),
     )
     .execute();
@@ -53,7 +63,7 @@ export async function sendWaitingMessages() {
     if (sent.length)
       await tx
         .updateTable('messages')
-        .set({ status: 'SENT', sent_at: sql<Date>`app_now()` })
+        .set({ status: 'SENT', sent_at: now() })
         .where('id', 'in', sent)
         .execute();
     if (failed.length)

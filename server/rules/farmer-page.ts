@@ -1,8 +1,6 @@
 import type { z } from 'zod';
 import type { ownBookingInput, timesQuery } from '@shared/schemas.ts';
-import { seasonOf } from '@shared/job.ts';
 import type { BookingStatus } from '@shared/labels.ts';
-import { today } from '../clock.ts';
 import { db } from '../db.ts';
 import { notFound } from '../errors.ts';
 import { getBill } from './bills.ts';
@@ -15,6 +13,8 @@ import type { CurrentUser } from './login.ts';
 
 export async function farmerPage(user: CurrentUser) {
   const farmer = await getFarmer(user.id);
+  // The newest bill. It also says what is left from the ones before.
+  const [newest] = farmer.bills;
   const [free, agreed, office, times, tools, bill] = await Promise.all([
     whatIsFree(farmer.village_id),
     db
@@ -49,12 +49,7 @@ export async function farmerPage(user: CurrentUser) {
       .where('o.farmer_id', '=', user.id)
       .where('o.returned_at', 'is', null)
       .execute(),
-    db
-      .selectFrom('bills')
-      .select('id')
-      .where('farmer_id', '=', user.id)
-      .where('season', '=', seasonOf(today()))
-      .executeTakeFirst(),
+    newest ? getBill(newest.id) : null,
   ]);
   return {
     name: farmer.name,
@@ -76,7 +71,7 @@ export async function farmerPage(user: CurrentUser) {
       .sort((a, b) => +(a.planned_start ?? 0) - +(b.planned_start ?? 0)),
     messages: farmer.messages.slice(0, 3),
     tools,
-    bill: bill ? await getBill(bill.id) : null,
+    bill,
   };
 }
 

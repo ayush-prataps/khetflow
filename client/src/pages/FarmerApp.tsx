@@ -158,10 +158,7 @@ function Home({
               </li>
             ))}
           </ul>
-          <p className="flex justify-between py-2 text-xl font-semibold tabular-nums">
-            <span className="text-soft text-base font-normal">{words.billNote}</span>
-            {rupees(data.bill.total_paise)}
-          </p>
+          <Account bill={data.bill} words={words} />
         </section>
       )}
       {data.messages.length > 0 && (
@@ -177,6 +174,36 @@ function Home({
         </section>
       )}
       <CallOffice {...{ data, words }} />
+    </div>
+  );
+}
+
+/** What was charged, what was paid and what is left, so nobody has to ask. */
+function Account({ bill, words }: { bill: NonNullable<FarmerPageData['bill']>; words: Words }) {
+  const before = bill.others.reduce((sum, one) => sum + one.owed_paise, 0);
+  const owed = bill.owed_paise + before;
+  const rows = [
+    [words.total, bill.charged_paise],
+    [words.paid, bill.charged_paise - bill.owed_paise],
+    ...(before ? ([[words.before, before]] as const) : []),
+  ] as const;
+  return (
+    <div className="space-y-1 pt-2">
+      {rows.map(([name, paise]) => (
+        <p key={name} className="flex justify-between tabular-nums">
+          {name} <span>{rupees(paise)}</span>
+        </p>
+      ))}
+      <p className="flex justify-between text-xl font-semibold tabular-nums">
+        {owed ? words.leftToPay : words.allPaid} <span>{owed ? rupees(owed) : ''}</span>
+      </p>
+      {owed > 0 && (
+        <p className="text-soft">
+          {bill.promised_on && bill.promised_on >= dayFromToday()
+            ? words.promised(bill.promised_on)
+            : words.billNote}
+        </p>
+      )}
     </div>
   );
 }

@@ -27,11 +27,13 @@ const allowed = (path: string) =>
       ? ['FARMER']
       : path.startsWith('/upkeep')
         ? ['OWNER', 'MANAGER', 'MECHANIC']
-        : ['OWNER', 'MANAGER'];
+        : path.startsWith('/business')
+          ? ['OWNER']
+          : ['OWNER', 'MANAGER'];
 
 describe('who can open what', () => {
   test('every address refuses people who are not logged in', async () => {
-    expect(addresses.length).toBeGreaterThan(60);
+    expect(addresses.length).toBeGreaterThan(75);
     for (const [method, path] of addresses) {
       expect([method, path, (await send(method, path)).status]).toEqual([method, path, 401]);
     }

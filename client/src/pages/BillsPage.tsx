@@ -1,14 +1,35 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Printer } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { acres, count, day, dayAndTime, hours, phoneNumber, rupees } from '@shared/format.ts';
-import { ANSWERS } from '@shared/labels.ts';
-import { BackLink, ButtonLink, Empty, Loaded, PageHeader, Pager } from '../components/ui.tsx';
+import { ANSWERS, PAY_METHODS } from '@shared/labels.ts';
+import { promiseInput } from '@shared/schemas.ts';
+import { Dialog, TextBox } from '../components/form.tsx';
+import { PaymentDialog, type Payment } from '../components/Payment.tsx';
+import { ReasonDialog } from '../components/ReasonDialog.tsx';
+import { Tabs } from '../components/Tabs.tsx';
+import {
+  BackLink,
+  Button,
+  ButtonLink,
+  Empty,
+  ErrorNote,
+  Loaded,
+  PageHeader,
+  Pager,
+  Tag,
+} from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
+import { dayFromToday, useForm, useSave } from '../lib/hooks.ts';
 import type { Bill, BillList, HeldJob } from '../lib/types.ts';
 
-/** Finished jobs the farmer has not agreed to, then every bill. */
+type Show = 'UNPAID' | 'ALL';
+type BillRow = BillList['rows'][number];
+
+/** Finished jobs the farmer has not agreed to, then who still has to pay. */
 export function BillsPage() {
+  const [show, setShow] = useState<Show>('UNPAID');
   const [page, setPage] = useState(1);
   const held = useQuery({
     queryKey: ['held'],
@@ -16,8 +37,8 @@ export function BillsPage() {
     refetchInterval: 30_000,
   });
   const bills = useQuery({
-    queryKey: ['bills', page],
-    queryFn: () => api.get<BillList>(`/bills?page=${page}`),
+    queryKey: ['bills', show, page],
+    queryFn: () => api.get<BillList>(`/bills?show=${show}&page=${page}`),
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
@@ -25,7 +46,12 @@ export function BillsPage() {
     <>
       <PageHeader
         title="Bills"
-        note="Made from what was recorded on the job or when a tool came back. Nobody types an amount."
+        note={
+          bills.data &&
+          (bills.data.unpaid
+            ? `${rupees(bills.data.owed_paise)} still to come, on ${count(bills.data.unpaid, 'bill')}`
+            : 'Everything is paid')
+        }
       />
       {!!held.data?.length && (
         <section className="mb-8">
@@ -37,12 +63,23 @@ export function BillsPage() {
           </ul>
         </section>
       )}
+      <Tabs
+        label="Show"
+        tabs={[
+          { id: 'UNPAID', name: 'Still to pay' },
+          { id: 'ALL', name: 'All bills' },
+        ]}
+        value={show}
+        onChange={(id: Show) => {
+          setShow(id);
+          setPage(1);
+        }}
+      />
       <Loaded query={bills}>
         {({ rows, total, pageSize }) =>
           rows.length ? (
-            <section>
-              <h2>All bills</h2>
-              <ul className="border-line divide-line mt-2 divide-y border-y">
+            <>
+              <ul className="border-line divide-line divide-y border-b">
                 {rows.map((bill) => (
                   <li key={bill.id}>
                     <Link
@@ -51,20 +88,28 @@ export function BillsPage() {
                     >
                       <span className="font-medium">{bill.farmer}</span>
                       <span className="text-right font-semibold tabular-nums">
-                        {rupees(bill.total_paise)}
+                        {rupees(bill.owed_paise || bill.charged_paise)}
                       </span>
                       <span className="text-soft">
-                        {bill.village}, bill {bill.id}
+                        {bill.village}. {bill.owed_paise ? reminderNote(bill) : bill.season}
                       </span>
                       <span className="text-soft text-right">
-                        {count(bill.entries, 'entry', 'entries')}, {bill.season}
+                        {!bill.owed_paise ? (
+                          <Tag tone="good">Paid</Tag>
+                        ) : bill.owed_paise < bill.charged_paise ? (
+                          `left of ${rupees(bill.charged_paise)}`
+                        ) : (
+                          'nothing paid yet'
+                        )}
                       </span>
                     </Link>
                   </li>
                 ))}
               </ul>
               <Pager {...{ page, pageSize, total, onPage: setPage }} />
-            </section>
+            </>
+          ) : show === 'UNPAID' ? (
+            <Empty title="Nobody owes anything." />
           ) : (
             <Empty title="No bills yet.">
               A bill appears when a farmer signs for a job or brings a tool back.
@@ -74,6 +119,17 @@ export function BillsPage() {
       </Loaded>
     </>
   );
+}
+
+/** What happens next with an unpaid bill, in one sentence. */
+function reminderNote(bill: Pick<BillRow, 'promised_on' | 'reminded_at' | 'remind_on'>) {
+  if (bill.promised_on && bill.promised_on >= dayFromToday())
+    return `Will pay on ${day(bill.promised_on)}`;
+  const next =
+    bill.remind_on! <= dayFromToday()
+      ? 'Reminder goes out today'
+      : `Reminder on ${day(bill.remind_on!)}`;
+  return bill.reminded_at ? `Reminded on ${day(bill.reminded_at)}. ${next}` : next;
 }
 
 const HeldRow = ({ job }: { job: HeldJob }) => (
@@ -95,39 +151,208 @@ const HeldRow = ({ job }: { job: HeldJob }) => (
   </li>
 );
 
-/** One farmer's bill for one season, a line for each job and each tool. */
+/** One farmer's bill for one season: every job and tool, what was paid and what is left. */
 export function BillPage() {
   const { id } = useParams();
   const bill = useQuery({
     queryKey: ['bill', id],
     queryFn: () => api.get<Bill>(`/bills/${id}`),
+    refetchInterval: 30_000,
   });
   return (
     <>
-      <BackLink to="/bills">Bills</BackLink>
-      <Loaded query={bill}>
-        {(shown) => (
-          <>
-            <PageHeader
-              title={`Bill ${shown.id} for ${shown.farmer}`}
-              note={`${shown.village}, ${phoneNumber(shown.phone)}. ${shown.season}`}
-            >
-              <ButtonLink to={`/farmers/${shown.farmer_id}`} look="plain">
-                Open farmer
-              </ButtonLink>
-            </PageHeader>
-            <ul className="border-line divide-line divide-y border-y">
-              {shown.lines.map((line) => (
-                <BillLine key={line.id} line={line} />
-              ))}
-            </ul>
-            <p className="flex justify-between py-4 text-xl font-semibold">
-              Total <span className="tabular-nums">{rupees(shown.total_paise)}</span>
-            </p>
-          </>
-        )}
-      </Loaded>
+      <span className="print:hidden">
+        <BackLink to="/bills">Bills</BackLink>
+      </span>
+      <Loaded query={bill}>{(shown) => <OneBill bill={shown} />}</Loaded>
     </>
+  );
+}
+
+function OneBill({ bill }: { bill: Bill }) {
+  const [open, setOpen] = useState<'pay' | 'promise' | null>(null);
+  const [wrong, setWrong] = useState<Bill['payments'][number] | null>(null);
+  const close = () => setOpen(null);
+  const pay = useSave(
+    (payment: Payment) => api.post(`/farmers/${bill.farmer_id}/payments`, payment),
+    close,
+  );
+  const remind = useSave(() => api.post(`/bills/${bill.id}/remind`));
+  const before = bill.others.filter((one) => one.owed_paise > 0);
+  const owed = bill.owed_paise + before.reduce((sum, one) => sum + one.owed_paise, 0);
+  const paid = bill.charged_paise - bill.owed_paise;
+  return (
+    <>
+      <p className="mb-4 hidden text-lg font-semibold print:block">Dharti Agri Rentals</p>
+      <PageHeader
+        title={`Bill ${bill.id} for ${bill.farmer}`}
+        note={`${bill.village}, ${phoneNumber(bill.phone)}. ${bill.season}`}
+      >
+        <div className="flex flex-wrap gap-2 print:hidden">
+          <Button look="plain" onClick={() => window.print()}>
+            <Printer className="size-4" aria-hidden /> Print
+          </Button>
+          <ButtonLink to={`/farmers/${bill.farmer_id}`} look="plain">
+            Open farmer
+          </ButtonLink>
+          {owed > 0 && <Button onClick={() => setOpen('pay')}>Take payment</Button>}
+        </div>
+      </PageHeader>
+      <ul className="border-line divide-line divide-y border-y">
+        {bill.lines.map((line) => (
+          <BillLine key={line.id} line={line} />
+        ))}
+      </ul>
+      <dl className="mt-3 ml-auto max-w-sm space-y-1">
+        <Sum name="Total" paise={bill.charged_paise} />
+        <Sum name="Paid" paise={paid} />
+        <Sum name={bill.owed_paise ? 'Left to pay' : 'Fully paid'} paise={bill.owed_paise} big />
+        {before.map((one) => (
+          <Sum
+            key={one.id}
+            name={
+              <Link to={`/bills/${one.id}`} className="text-leaf font-medium">
+                Also left on bill {one.id}, {one.season}
+              </Link>
+            }
+            paise={one.owed_paise}
+          />
+        ))}
+      </dl>
+      <p className="text-soft mt-2 text-right">No GST is charged on hiring farm machines.</p>
+      {bill.owed_paise > 0 && (
+        <section className="bg-shade mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 print:hidden">
+          <p className="min-w-56 flex-1">
+            {reminderNote(bill)}. Reminders go out by themselves each week until this is paid.
+          </p>
+          <span className="flex flex-wrap gap-2">
+            <Button look="plain" onClick={() => setOpen('promise')}>
+              Will pay later
+            </Button>
+            <Button look="plain" busy={remind.isPending} onClick={() => remind.mutate(undefined)}>
+              Remind now
+            </Button>
+          </span>
+          {remind.error && (
+            <div className="basis-full">
+              <ErrorNote error={remind.error} />
+            </div>
+          )}
+        </section>
+      )}
+      {bill.payments.length > 0 && (
+        <section
+          className={`mt-8 ${bill.payments.every((one) => one.undone_at) ? 'print:hidden' : ''}`}
+        >
+          <h2>Payments from {bill.farmer}</h2>
+          {bill.others.length > 0 && (
+            <p className="text-soft">On all bills together. The oldest bill is paid first.</p>
+          )}
+          <ul className="border-line divide-line mt-2 divide-y border-y">
+            {bill.payments.map((one) => (
+              <PaymentRow key={one.id} payment={one} onUndo={() => setWrong(one)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {open === 'pay' && (
+        <PaymentDialog
+          farmer={bill.farmer}
+          owedPaise={owed}
+          busy={pay.isPending}
+          error={pay.error}
+          onSave={(payment, onError) => pay.mutate(payment, { onError })}
+          onClose={close}
+        />
+      )}
+      {open === 'promise' && <PromiseDialog bill={bill} onClose={close} />}
+      {wrong && (
+        <ReasonDialog
+          title={`Undo ${rupees(wrong.amount_paise)}, ${PAY_METHODS[wrong.method]}?`}
+          note={`Only for a payment that was typed wrong. It stays on the list, crossed out, and ${bill.farmer} gets a message. Then take the payment again with the right amount.`}
+          examples={['Wrong amount', 'Wrong farmer', 'Typed twice']}
+          action="Undo payment"
+          save={(reason) => api.post(`/payments/${wrong.id}/undo`, { reason })}
+          onClose={() => setWrong(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/** A payment that was undone stays in sight for the office, but not on the printed bill. */
+const PaymentRow = (props: { payment: Bill['payments'][number]; onUndo: () => void }) => {
+  const { undone_at, ...one } = props.payment;
+  return (
+    <li
+      className={`flex items-center justify-between gap-4 py-2 ${undone_at ? 'print:hidden' : ''}`}
+    >
+      <div>
+        <p className={undone_at ? 'text-soft line-through' : ''}>
+          <span className="font-medium">{PAY_METHODS[one.method]}</span>
+          <span className="text-soft">
+            , {dayAndTime(one.received_at)}, taken by {one.taken_by}
+            {one.upi_ref && `, number ${one.upi_ref}`}
+          </span>
+        </p>
+        {undone_at && (
+          <p>
+            Undone by {one.undone_by}, {dayAndTime(undone_at)}: {one.undone_because}
+          </p>
+        )}
+      </div>
+      <span className="flex items-center gap-1">
+        {!undone_at && (
+          <Button look="quiet" className="print:hidden" onClick={props.onUndo}>
+            Undo
+          </Button>
+        )}
+        <span
+          className={`min-w-20 text-right tabular-nums ${undone_at ? 'text-soft line-through' : 'font-semibold'}`}
+        >
+          {rupees(one.amount_paise)}
+        </span>
+      </span>
+    </li>
+  );
+};
+
+const Sum = (props: { name: ReactNode; paise: number; big?: boolean }) => (
+  <div className={`flex justify-between gap-6 ${props.big ? 'text-xl font-semibold' : ''}`}>
+    <dt>{props.name}</dt>
+    <dd className="tabular-nums">{rupees(props.paise)}</dd>
+  </div>
+);
+
+/** After the mandi sale is a normal answer. The reminder waits for that day. */
+function PromiseDialog({ bill, onClose }: { bill: Bill; onClose: () => void }) {
+  const { values, set, errors, setErrors, check } = useForm({
+    promisedOn: bill.promised_on ?? dayFromToday(15),
+  });
+  const save = useSave((input: object) => api.put(`/bills/${bill.id}/promise`, input), onClose);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const input = check(promiseInput);
+    if (input) save.mutate(input, { onError: (error) => setErrors(error.fields) });
+  };
+  return (
+    <Dialog title={`When will ${bill.farmer} pay?`} onClose={onClose}>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <TextBox
+          type="date"
+          label="Day"
+          min={dayFromToday()}
+          value={values.promisedOn}
+          onChange={(event) => set('promisedOn', event.target.value)}
+          error={errors.promisedOn}
+          hint="For example after the crop is sold. No reminder goes out before this day."
+        />
+        <ErrorNote error={save.error} />
+        <Button type="submit" busy={save.isPending}>
+          Save the day
+        </Button>
+      </form>
+    </Dialog>
   );
 }
 
@@ -167,7 +392,7 @@ const JobFacts = ({ line }: { line: Line }) => (
     )}
     <Link
       to={`/jobs/${line.job_id}`}
-      className="text-leaf inline-flex min-h-8 items-center font-medium"
+      className="text-leaf inline-flex min-h-8 items-center font-medium print:hidden"
     >
       Photo and signature
     </Link>

@@ -10,6 +10,7 @@ import { createBookings } from '../../server/rules/bookings.ts';
 import { saveFile } from '../../server/rules/files.ts';
 import { addDiesel, finishJob, startJob } from '../../server/rules/jobs.ts';
 import type { CurrentUser } from '../../server/rules/login.ts';
+import { operatorPay, payOperator } from '../../server/rules/money-out.ts';
 
 /** What was booked on each of the last three days, oldest first. */
 const LAST_DAYS = [
@@ -17,6 +18,25 @@ const LAST_DAYS = [
   ['SEED_DRILL', 'ROTAVATOR', 'HARVESTER', 'SEED_DRILL', 'ROTAVATOR'],
   ['ROTAVATOR', 'HARVESTER', 'SEED_DRILL', 'HARVESTER', 'ROTAVATOR'],
 ];
+/** Days ago, and what was booked for that day: the harvest at the end of October, then the sowing. */
+const SEASON: [number, string[]][] = [
+  [61, ['HARVESTER', 'HARVESTER', 'ROTAVATOR']],
+  [54, ['HARVESTER', 'ROTAVATOR', 'ROTAVATOR', 'HARVESTER']],
+  [47, ['ROTAVATOR', 'SEED_DRILL', 'ROTAVATOR', 'HARVESTER']],
+  [43, ['SEED_DRILL', 'SEED_DRILL', 'ROTAVATOR', 'SEED_DRILL', 'ROTAVATOR']],
+  [40, ['SEED_DRILL', 'ROTAVATOR', 'SEED_DRILL', 'SEED_DRILL']],
+  [36, ['SEED_DRILL', 'SEED_DRILL', 'SEED_DRILL', 'ROTAVATOR', 'HARVESTER']],
+  [33, ['SEED_DRILL', 'ROTAVATOR', 'SEED_DRILL', 'ROTAVATOR']],
+  [29, ['SEED_DRILL', 'SEED_DRILL', 'ROTAVATOR', 'HARVESTER']],
+  [25, ['ROTAVATOR', 'SEED_DRILL', 'SEED_DRILL']],
+  [20, ['SEED_DRILL', 'ROTAVATOR', 'HARVESTER', 'SEED_DRILL']],
+  [15, ['ROTAVATOR', 'SEED_DRILL', 'ROTAVATOR']],
+  [10, ['SEED_DRILL', 'HARVESTER', 'ROTAVATOR']],
+  [6, ['ROTAVATOR', 'SEED_DRILL', 'ROTAVATOR']],
+];
+/** The owner pays the operators after these days of work. */
+const PAY_AFTER = [33, 15];
+
 /** Has work left on their phone, so the job sheet can be shown. */
 const STILL_WORKING = 'Bhagwan Damor';
 
@@ -33,11 +53,18 @@ export async function asIfAt<T>(moment: Date, work: () => Promise<T>) {
   }
 }
 
-/** Bookings that were asked for before today. The first is Ramesh Patidar's, whom the demo follows. */
-export async function bookLastDays(manager: CurrentUser) {
-  const first = addDays(today(), -LAST_DAYS.length);
-  const rentals = await db.selectFrom('rental_types').select(['id', 'code']).execute();
-  const farmers = await db
+async function addCall(phone: string, received_at: Date) {
+  const call = await db
+    .insertInto('requests')
+    .values({ source: 'CALL', phone, received_at })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return call.id;
+}
+
+/** Farmers who are not in a group, with a field of a usual size. */
+const usualFarmers = () =>
+  db
     .selectFrom('farmers as f')
     .innerJoin('fields as x', 'x.farmer_id', 'f.id')
     .select(['f.id', 'f.phone', 'x.id as field_id'])
@@ -49,6 +76,41 @@ export async function bookLastDays(manager: CurrentUser) {
     .where('f.id', '>', 250)
     .orderBy('x.id')
     .execute();
+
+/** The season so far: each day booked the evening before, worked, signed and put on the bills. */
+export async function workTheSeason(manager: CurrentUser, owner: CurrentUser) {
+  const rentals = await db.selectFrom('rental_types').select(['id', 'code']).execute();
+  const farmers = await usualFarmers();
+  let next = 0;
+  for (const [ago, codes] of SEASON) {
+    const day = addDays(today(), -ago);
+    await asIfAt(atHour(addDays(day, -1), 18), async () => {
+      for (const code of codes) {
+        const farmer = farmers[(next++ * 5) % farmers.length]!;
+        await createBookings(manager, {
+          requestId: await addCall(farmer.phone, atHour(addDays(day, -1), 8 + (next % 9))),
+          source: 'CALL',
+          rentalTypeId: rentals.find((rental) => rental.code === code)!.id,
+          crop: code === 'HARVESTER' ? 'SOYBEAN' : 'WHEAT',
+          day,
+          families: [{ farmerId: farmer.id, fieldId: farmer.field_id }],
+        });
+      }
+    });
+    await asIfAt(atHour(addDays(day, 2), 5), async () => {
+      await finishPastJobs({ asPlanned: true });
+      if (!PAY_AFTER.includes(ago)) return;
+      for (const person of await operatorPay())
+        if (person.left_paise) await payOperator(owner, person.id, person.left_paise / 100);
+    });
+  }
+}
+
+/** Bookings that were asked for before today. The first is Ramesh Patidar's, whom the demo follows. */
+export async function bookLastDays(manager: CurrentUser) {
+  const first = addDays(today(), -LAST_DAYS.length);
+  const rentals = await db.selectFrom('rental_types').select(['id', 'code']).execute();
+  const farmers = await usualFarmers();
   const orders = LAST_DAYS.flatMap((codes, i) =>
     codes.map((code) => ({ code, day: addDays(first, i) })),
   );
@@ -61,17 +123,8 @@ export async function bookLastDays(manager: CurrentUser) {
       .execute();
     for (const [i, { code, day }] of orders.entries()) {
       const farmer = i === 0 ? ramesh! : farmers[(i * 7) % farmers.length]!;
-      const request = await db
-        .insertInto('requests')
-        .values({
-          source: 'CALL',
-          phone: farmer.phone,
-          received_at: atHour(addDays(first, -1), 8 + i),
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow();
       await createBookings(manager, {
-        requestId: request.id,
+        requestId: await addCall(farmer.phone, atHour(addDays(first, -1), 8 + i)),
         source: 'CALL',
         rentalTypeId: rentals.find((rental) => rental.code === code)!.id,
         crop: code === 'HARVESTER' ? 'OTHER' : 'WHEAT',
@@ -104,12 +157,14 @@ const nextPastJob = () =>
     .orderBy('j.id')
     .executeTakeFirst();
 
+/** Hour meters go on from job to job. */
+const meters = new Map<number, number>();
+
 /**
  * Every job whose time is over, recorded by its operator through the job sheet. One at a time,
  * because a finished harvest books a straw reaper, whose own time may be over by now too.
  */
-export async function finishPastJobs() {
-  const meters = new Map<number, number>();
+export async function finishPastJobs({ asPlanned = false } = {}) {
   const yesterday = addDays(today(), -1);
   let disputes = 0;
   for (let i = 0; ; i++) {
@@ -119,10 +174,12 @@ export async function finishPastJobs() {
     const operator: CurrentUser = { id: job.operator_id, name: job.operator, role: 'OPERATOR' };
     // Yesterday two farmers did not confirm: one disagreed about the stuck time, one was not there.
     const answer =
-      day === yesterday && disputes < 2
+      !asPlanned && day === yesterday && disputes < 2
         ? (['NOT_RIGHT', 'NOT_HERE'] as const)[disputes++]!
         : 'AGREED';
-    const stuckHours = answer === 'NOT_RIGHT' ? 1 : i === 4 ? 0.5 : 0;
+    /** Half an hour stuck, and later far more diesel than the engine could have used. */
+    const odd = !asPlanned && i === 4;
+    const stuckHours = answer === 'NOT_RIGHT' ? 1 : odd ? 0.5 : 0;
     const acres = Math.round(job.acres! * (i % 3 ? 0.95 : 0.9) * 10) / 10;
     const meterStart = meters.get(job.machine_id) ?? 1200 + job.machine_id * 137.5;
     const ran = Math.round(acres * (job.unit === 'HOUR' ? 0.9 : 0.6) * 10) / 10 + stuckHours;
@@ -136,8 +193,7 @@ export async function finishPastJobs() {
       await startJob(operator, job.id, { meterStart, secondsAgo: 0 });
       await fill(Math.round(ran * 5));
     });
-    // One tank was filled again the same day, far more than the engine could have used.
-    if (i === 4) await asIfAt(new Date(+started + 90 * 60_000), () => fill(45));
+    if (odd) await asIfAt(new Date(+started + 90 * 60_000), () => fill(45));
     const finished = new Date(Math.min(+started + ran * 3_600_000, +now() - 60_000));
     await asIfAt(finished, async () => {
       const agreed = answer === 'AGREED';

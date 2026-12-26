@@ -9,6 +9,7 @@ import { AppError, notFound } from '../errors.ts';
 import { logActivity } from './activity.ts';
 import { headsStay } from './groups.ts';
 import type { CurrentUser } from './login.ts';
+import { billRows } from './payments.ts';
 
 const PAGE = 30;
 
@@ -98,7 +99,7 @@ export function families(filter: { villageId?: number; groupId?: number }) {
 export async function getFarmer(id: number) {
   const farmer = await farmers().where('f.id', '=', id).executeTakeFirst();
   if (!farmer) throw notFound('farmer');
-  const [{ has_pin }, bookings, messages] = await Promise.all([
+  const [{ has_pin }, bookings, messages, bills] = await Promise.all([
     db
       .selectFrom('farmers')
       .select(sql<boolean>`pin_hash IS NOT NULL`.as('has_pin'))
@@ -141,8 +142,9 @@ export async function getFarmer(id: number) {
       .orderBy('id', 'desc')
       .limit(20)
       .execute(),
+    billRows(db).where('i.farmer_id', '=', id).orderBy('i.id', 'desc').execute(),
   ]);
-  return { ...farmer, has_pin, bookings, messages };
+  return { ...farmer, has_pin, bookings, messages, bills };
 }
 
 export async function addFarmer(user: CurrentUser, input: z.output<typeof newFarmerInput>) {

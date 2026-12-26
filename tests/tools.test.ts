@@ -125,7 +125,7 @@ describe('taking a tool back', () => {
       { kind: 'TOOL_DAMAGE', unit: 'ONCE', amount_paise: 30_000 },
     ]);
     const bill = (await manager('GET', `/bills/${body.billId}`)).body;
-    expect(bill).toMatchObject({ total_paise: 90_000 });
+    expect(bill).toMatchObject({ charged_paise: 90_000, owed_paise: 90_000 });
     expect(bill.lines[0]).toMatchObject({ tag: 'WP-01', damage_note: 'Cracked tank' });
     const { types } = (await manager('GET', '/tools')).body;
     expect(types[1].damaged).toEqual([{ id: PUMP, tag: 'WP-01' }]);

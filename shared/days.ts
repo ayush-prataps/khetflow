@@ -17,8 +17,21 @@ export const atHour = (day: string, hour: number) =>
 export const addDays = (day: string, days: number) =>
   new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
 
+/** The same date in a later month. The 31st becomes the last day of a shorter month. */
+export function addMonths(day: string, months: number) {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(date, last)))
+    .toISOString()
+    .slice(0, 10);
+}
+
 export const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/** Weeks are counted from Monday. */
+export const weekStart = (day: string) =>
+  addDays(day, -((new Date(Date.parse(day)).getUTCDay() + 6) % 7));
 
 /** The day in India that a moment falls on, as 'YYYY-MM-DD'. */
 export const dayOf = (at: string | Date) =>

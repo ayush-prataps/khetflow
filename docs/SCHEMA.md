@@ -1,6 +1,6 @@
 # Database schema
 
-Status: **approved by Ayush on 26 December.** 34 small tables in total: 29 are built, 5 come with slice 5 (one less than first planned, because deposits need no table of their own). Each slice adds only the ones it needs.
+Status: **approved by Ayush on 26 December.** 35 small tables and one view, all built. The changes for slice 5 were approved on 27 December.
 
 ## Draw this first: the main story (12 boxes)
 
@@ -17,12 +17,12 @@ erDiagram
   MACHINES ||--o{ CALENDAR_BLOCKS : "busy in"
   USERS ||--o{ CALENDAR_BLOCKS : "busy in"
   FARMERS ||--o{ BILLS : "one per season"
+  FARMERS ||--o{ PAYMENTS : pays
   BILLS ||--o{ KHATA_ENTRIES : lists
   JOBS |o--o{ KHATA_ENTRIES : charges
-  PAYMENTS |o--o{ KHATA_ENTRIES : pays
 ```
 
-Read it aloud: a **request** becomes **bookings**. A booking is done in one or more **jobs**. A job reserves machines and an operator through **calendar blocks**. A finished job adds a charge to the farmer's **bill**, and a **payment** reduces it.
+Read it aloud: a **request** becomes **bookings**. A booking is done in one or more **jobs**. A job reserves machines and an operator through **calendar blocks**. A finished job adds a charge to the farmer's **bill**, and a **payment** reduces what the farmer owes.
 
 Why a booking can have several jobs: **a job is one promise.** If rain or a breakdown breaks the promise, that job is called off with the reason, its old time stays as history, and the booking gets a new job. If work stops halfway, the finished acres are billed and the rest gets its own booking by itself.
 
@@ -48,23 +48,27 @@ Why a booking can have several jobs: **a job is one promise.** If rain or a brea
 | Table | What it holds | Main columns |
 |---|---|---|
 | rental_types | What we hire out | name, unit (hour, acre, day), rate_paise, minutes_per_acre |
-| rental_type_machines | Machines each rental needs | rental_type_id, machine_type, income_share_pct (slice 5) |
+| rental_type_machines | Machines each rental needs | rental_type_id, machine_type |
 | group_rates | Agreed rates | group_id, rental_type_id, rate_paise |
 | **requests** | Every call, missed call, voice note | source, phone, note, audio_file_id, received_at, times_called, status, closed_reason, handled_by, handled_at |
 | **bookings** | One rental for one farmer | token_no, request_id, farmer_id, field_id, rental_type_id, crop, acres, wanted_from, wanted_to (days a tool is wanted), **asked_at**, unit, rate_paise, status, cancelled_reason, follow_up_of |
-| **jobs** | One visit to a field | booking_id, **planned_start, planned_end** (the promise), **started_at, finished_at** (what happened), status, called_off_reason, meter_start, meter_end, area_acres, stuck_hours, photo_file_id |
+| **jobs** | One visit to a field | booking_id, **planned_start, planned_end** (the promise), **started_at, finished_at** (what happened), status, called_off_reason, meter_start, meter_end, area_acres, stuck_hours, photo_file_id, pay_per_hour_paise (copied from the operator) |
 | **calendar_blocks** | What each machine or person is held for | machine_id or operator_id, reason (job, leave, rain, repair), job_id, starts_at, ends_at |
 | job_confirmations | What the farmer saw and answered, never edited | job_id, answer (agreed, not right, not here), signer_name, signature_file_id, note, shown_hours, shown_stuck_hours, shown_acres, shown_amount_paise, answered_at |
-| diesel_fills | Every fill | machine_id, job_id, litres, filled_at, filled_by, entry_id |
+| diesel_fills | Every fill | machine_id, job_id, litres, paise_per_litre (copied), filled_at, filled_by, entry_id |
+| diesel_price | One row: what we pay for a litre now | paise_per_litre |
 | files | Photos of fields and damaged tools, signatures, voice notes | kind, type, size, path, uploaded_by |
 
 ### Money (slices 3 and 5)
 
 | Table | What it holds | Main columns |
 |---|---|---|
-| **bills** | One per farmer per season | farmer_id, season. Slice 5: promised_on, share_code |
-| **khata_entries** | Every charge, later also every payment, never edited | bill_id, kind (job, tool rent, tool late, tool damage), job_id or tool_rental_id, quantity, unit, rate_paise, amount_paise. Slice 5: payment_id |
-| **payments** (slice 5) | Money received | farmer_id, amount_paise, method, upi_ref, received_by, phone_entry_id |
+| **bills** | One per farmer per season | farmer_id, season, promised_on, reminded_at |
+| **khata_entries** | Every charge, never edited | bill_id, kind (job, tool rent, tool late, tool damage), job_id or tool_rental_id, quantity, unit, rate_paise, amount_paise |
+| **payments** | Money received, never edited | farmer_id, amount_paise, method (cash, UPI), upi_ref, received_by, received_at, entry_id, undoes (the payment this row takes back, with the amount below zero) |
+| bill_dues (a view, stores nothing) | What is left on each bill | charged_paise, first_charge_at, owed_paise |
+
+**Owed = charges - payments.** A payment belongs to the farmer, not to one bill, and pays the oldest bill first. `bill_dues` is the one place that works this out, so every screen, reminder and total shows the same number.
 
 ### Tools and upkeep (slice 4)
 
@@ -95,7 +99,7 @@ With ₹600 damage, ₹400 goes back to the farmer and nothing for damage is on 
 
 #### What a machine costs to run
 
-Diesel + operator pay + servicing labour + repair shop + parts used on it. The Machines page shows the last three as "spent on upkeep". Diesel and pay join in slice 5.
+Diesel + operator pay + servicing labour + repair shop + parts used on it. The Machines page shows the last three as "spent on upkeep". The owner's Business page shows all of it, for today, this week or this season.
 
 - Buying a part sets its price. It costs no machine anything yet.
 - Using a part stores that price on the row. The row cannot be edited, so later prices never change old figures.
@@ -135,7 +139,12 @@ These hold even if our code has a bug. The ones marked "tested" were tried in a 
 | Deposit used and refund are never typed | Generated columns | Yes: damage of ₹0, ₹600 and ₹1,300 |
 | A used part always belongs to a machine | Check constraint | Yes |
 | A charge equals quantity x rate | Check constraint | Yes |
-| Khata, stock and confirmation records are never changed | Trigger refuses update and delete | Yes |
+| Khata, payments, payouts, stock and confirmation records are never changed | Trigger refuses update and delete | Yes |
+| A UPI payment has its 12 digits, cash has none, and the same digits count once | Check constraint, and a trigger that locks the number first. After an undo the number may be typed again | Yes: twice at the same moment, 1 payment |
+| An undo matches its payment (farmer, amount, method), and happens once | Trigger and unique constraint | Yes: pressed twice at once, 1 undo |
+| A payment sent twice is saved once | Unique `entry_id` from the phone | Yes: twice at the same moment, 1 payment |
+| Finished work has a pay per hour | Check constraint | |
+| A machine has one loan and one subsidy claim | Unique constraint | Yes |
 | A tool is with one farmer at most | Unique index on tools not yet returned | Yes |
 | A job is charged once | Unique constraint on the job | Yes: the same finish sent 3 times at once, 1 charge |
 | One bill per farmer per season | Unique constraint | Yes |
@@ -155,7 +164,7 @@ Two things the database does not check. A machine still at work past its time ge
 
 ## Built so far
 
-29 of the tables, in `db/migrations/001` to `007`. The clash, drive-time and "one planned time per booking" rules above are now in the app, with tests that fail when a guard is removed.
+All tables, in `db/migrations/001` to `008`. The clash, drive-time and "one planned time per booking" rules above are now in the app, with tests that fail when a guard is removed.
 
 Small differences from the first plan:
 - **requests** has no farmer_id. Two families can share a phone, so the farmer is looked up by number and staff pick the right one.
@@ -168,8 +177,7 @@ Small differences from the first plan:
 - **jobs** has no reason for stuck time. The statement names one reason, wet soil.
 - **job_confirmations** has no farmer_said_acres. The booking and the field already keep what the farmer said.
 - **bills** has the season as text, worked out from the day the job was finished (`seasonOf` in `shared/job.ts`). So there is no seasons table.
-- **khata_entries** holds charges for jobs and tools. Payments join in slice 5.
-- **diesel_fills** has no cost yet. It comes with the running cost of a machine in slice 5.
+- **khata_entries** holds charges only. Payments have their own table instead of being copied into this one.
 
 **Added on 26 December, following from Ayush's answers:**
 - For the farmer login: `farmers.pin_hash`, `sessions.farmer_id`, and "farmer page" as a source of a request.
@@ -177,6 +185,11 @@ Small differences from the first plan:
 - For breakdowns on the one calendar: the reason "repair", and `breakdowns.ready_on` as a day, not an hour.
 - For tools on the bill: `khata_entries.kind` and `tool_rental_id`, and "tool photo" as a kind of file.
 - **deposit_entries** was dropped before it was built.
+
+**Approved by Ayush on 27 December for slice 5:**
+- Simpler: no `payment_id` in the khata, no `bills.share_code` (farmers have their own page), no `income_share_pct` (always equal parts).
+- Added after that, also approved: `payments.undoes`, for a payment that was typed wrong.
+- Added: `diesel_price` and a copy on each fill, `pay_per_hour_paise` on operators and a copy on each job, `bills.reminded_at`. Copies are there so that a new price never changes the past.
 
 ## Conventions
 

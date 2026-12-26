@@ -7,7 +7,7 @@ import { toolsView } from './tools.ts';
 
 /** Choices used by the forms. */
 export async function lookups() {
-  const [villages, districts, rentalTypes, groups] = await Promise.all([
+  const [villages, districts, rentalTypes, groups, diesel] = await Promise.all([
     db
       .selectFrom('villages as v')
       .innerJoin('districts as d', 'd.id', 'v.district_id')
@@ -39,8 +39,9 @@ export async function lookups() {
       )
       .orderBy('g.name')
       .execute(),
+    db.selectFrom('diesel_price').select('paise_per_litre').executeTakeFirstOrThrow(),
   ]);
-  return { villages, districts, rentalTypes, groups };
+  return { villages, districts, rentalTypes, groups, dieselPaise: diesel.paise_per_litre };
 }
 
 /** What needs someone at the office today, in the order it is done. */

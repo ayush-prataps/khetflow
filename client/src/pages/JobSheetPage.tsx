@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Check, CirclePause, Fuel, Phone, Wrench } from 'lucide-react';
+import { Check, CirclePause, Fuel, IndianRupee, Phone, Wrench } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { acres, day, hours, litres, phoneNumber, rupees, time, weekday } from '@shared/format.ts';
 import { chargeFor, meterProblem } from '@shared/job.ts';
@@ -10,6 +10,7 @@ import { dieselInput, startInput } from '@shared/schemas.ts';
 import { FarmerCheck } from '../components/FarmerCheck.tsx';
 import { FinishWork, type Work } from '../components/FinishWork.tsx';
 import { Choices, Dialog, TextBox } from '../components/form.tsx';
+import { PaymentDialog, type Payment } from '../components/Payment.tsx';
 import { BackLink, BIG, Button, ButtonLink, ErrorNote, Facts } from '../components/ui.tsx';
 import type { ApiError } from '../lib/api.ts';
 import { dayFromToday, useForm } from '../lib/hooks.ts';
@@ -56,7 +57,7 @@ export function JobSheetPage({ job, user }: Props) {
 }
 
 function Sheet({ job, user }: Props) {
-  const [open, setOpen] = useState<'diesel' | 'broken' | null>(null);
+  const [open, setOpen] = useState<'diesel' | 'broken' | 'pay' | null>(null);
   const working = job.status === 'PLANNED' || job.status === 'STARTED';
   const problem = job.steps.find((step) => step.problem)?.problem;
   const waitingDiesel = job.steps.filter(
@@ -115,7 +116,7 @@ function Sheet({ job, user }: Props) {
             Finish work
           </ButtonLink>
         ) : (
-          <Finished job={job} />
+          <Finished job={job} onPay={() => setOpen('pay')} />
         )}
         <Button look="plain" className={BIG} onClick={() => setOpen('diesel')}>
           <Fuel className="size-5" aria-hidden /> Add diesel
@@ -141,6 +142,7 @@ function Sheet({ job, user }: Props) {
       )}
       {open === 'diesel' && <DieselDialog job={job} user={user} onClose={() => setOpen(null)} />}
       {open === 'broken' && <BrokenDialog job={job} user={user} onClose={() => setOpen(null)} />}
+      {open === 'pay' && <PayDialog job={job} user={user} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -200,7 +202,25 @@ function Refused({ job, problem }: { job: JobOnPhone; problem: string }) {
   );
 }
 
-function Finished({ job }: { job: JobOnPhone }) {
+/** Cash or UPI in the field. It waits on the phone like every other step when there is no network. */
+function PayDialog({ job, user, onClose }: Props & { onClose: () => void }) {
+  const save = useMutation<void, ApiError, Payment>({
+    mutationFn: (payment) => saveStep(user.id, job.id, { kind: 'PAYMENT', ...payment }),
+    onSuccess: onClose,
+  });
+  return (
+    <PaymentDialog
+      farmer={job.farmer}
+      owedPaise={job.owed_paise}
+      busy={save.isPending}
+      error={save.error}
+      onSave={(payment, onError) => save.mutate(payment, { onError })}
+      onClose={onClose}
+    />
+  );
+}
+
+function Finished({ job, onPay }: { job: JobOnPhone; onPay: () => void }) {
   const { workedHours, amountPaise } = chargeFor({
     unit: job.unit,
     ratePaise: job.rate_paise,
@@ -223,9 +243,27 @@ function Finished({ job }: { job: JobOnPhone }) {
         {hours(workedHours)} worked, {acres(job.area_acres!)}
         {job.stuck_hours ? `, stuck for ${hours(job.stuck_hours)}` : ''}
       </p>
-      <ButtonLink to="/" className={`${BIG} mt-3`}>
-        See my jobs
-      </ButtonLink>
+      {signed && (
+        <p className="mt-1 font-medium">
+          {job.owed_paise > 0
+            ? `${job.farmer} has ${rupees(job.owed_paise)} to pay in all.`
+            : `${job.farmer} has paid everything.`}
+        </p>
+      )}
+      <div className="mt-3 space-y-3">
+        {signed && job.owed_paise > 0 && (
+          <Button className={BIG} onClick={onPay}>
+            <IndianRupee className="size-5" aria-hidden /> Take payment
+          </Button>
+        )}
+        <ButtonLink
+          to="/"
+          look={signed && job.owed_paise > 0 ? 'plain' : 'primary'}
+          className={BIG}
+        >
+          See my jobs
+        </ButtonLink>
+      </div>
     </div>
   );
 }

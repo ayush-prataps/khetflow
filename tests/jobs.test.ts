@@ -9,9 +9,12 @@ import { chargeFor, seasonOf } from '../shared/job.ts';
 import { addDays, atHour, dayOf } from '../shared/days.ts';
 import {
   addFarmer,
-  dropTime,
+  addJob,
   inDays,
+  JPEG,
   logInAs,
+  OPERATOR,
+  PNG,
   RENTAL,
   seedDrill,
   useApp,
@@ -19,56 +22,20 @@ import {
 } from './helpers.ts';
 
 useApp();
-const ME = 3;
-const TRACTOR = 1;
-const DRILL = 9;
+const ME = OPERATOR;
 const MANAGER = { id: 2, name: 'Test MANAGER', role: 'MANAGER' as const };
-const JPEG = Buffer.concat([Buffer.from('ffd8ffe0', 'hex'), Buffer.alloc(60)]);
-const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(60)]);
 
 let manager: Person;
 let operator: Person;
 let photoFileId: number;
 let signatureFileId: number;
-let phones = 0;
 beforeEach(async () => {
   [manager, operator] = await Promise.all([logInAs('MANAGER'), logInAs('OPERATOR')]);
   photoFileId = (await operator('POST', '/my/photos', JPEG)).body.id;
   signatureFileId = (await operator('POST', '/my/signatures', PNG)).body.id;
 });
 
-/** A booked job with a time, held by a tractor, a drill when needed, and the operator. */
-async function newJob({
-  rental = RENTAL.ROTAVATOR,
-  day = today(),
-  from = 6,
-  to = 8,
-  operatorId = ME,
-  machine = TRACTOR,
-  farmer = undefined as { farmerId: number; fieldId: number } | undefined,
-} = {}) {
-  const family =
-    farmer ?? (await addFarmer(manager, 'Ramesh Patidar', `70002${10_000 + ++phones}`));
-  const booked = await manager('POST', '/bookings', seedDrill(family, { rentalTypeId: rental }));
-  // Tests need exact times, also in the past, so the time from booking is replaced.
-  await dropTime(booked.body.id);
-  const time = { from: atHour(day, from), to: atHour(day, to) };
-  const { id } = await db
-    .insertInto('jobs')
-    .values({ booking_id: booked.body.id, planned_start: time.from, planned_end: time.to })
-    .returning('id')
-    .executeTakeFirstOrThrow();
-  const held = { reason: 'JOB', job_id: id, starts_at: time.from, ends_at: time.to };
-  await db
-    .insertInto('calendar_blocks')
-    .values([
-      { ...held, machine_id: machine },
-      ...(rental === RENTAL.SEED_DRILL ? [{ ...held, machine_id: DRILL }] : []),
-      { ...held, operator_id: operatorId },
-    ])
-    .execute();
-  return { ...family, id, bookingId: booked.body.id as number };
-}
+const newJob = (options?: Parameters<typeof addJob>[1]) => addJob(manager, options);
 const start = (job: { id: number }, meterStart: unknown = 1200) =>
   operator('POST', `/my/jobs/${job.id}/start`, { meterStart });
 /** 3.5 engine hours with 1 stuck, at ₹1,000 an hour. */
@@ -166,7 +133,7 @@ describe('the job sheet', () => {
     });
     expect(done.body).toEqual({ ok: true });
     const { rows } = (await manager('GET', '/bills')).body;
-    expect(rows).toMatchObject([{ id: 2001, entries: 2, total_paise: 520_000 }]);
+    expect(rows).toMatchObject([{ id: 2001, charged_paise: 520_000, owed_paise: 520_000 }]);
     const bill = (await manager('GET', '/bills/2001')).body;
     expect(bill.lines).toMatchObject([
       { rental: 'Tractor + Rotavator', engine_hours: 3.5, stuck_hours: 1, amount_paise: 250_000 },

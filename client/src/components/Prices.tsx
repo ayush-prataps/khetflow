@@ -19,7 +19,7 @@ const asRupees = (paise?: number) => (paise ? String(paise / 100) : '');
 /** What everyone pays unless their group has agreed something else. */
 export function NormalPrices() {
   const lookups = useLookups();
-  const [changing, setChanging] = useState<RentalType | null>(null);
+  const [changing, setChanging] = useState<RentalType | 'diesel' | null>(null);
   return (
     <section>
       <h2>Normal prices</h2>
@@ -27,18 +27,38 @@ export function NormalPrices() {
         A new price is for new bookings. Bookings already made keep theirs.
       </p>
       <Loaded query={lookups}>
-        {({ rentalTypes }) => (
+        {({ rentalTypes, dieselPaise }) => (
           <NumberList
-            rows={rentalTypes.map((rental) => ({
-              id: rental.id,
-              name: rental.name,
-              text: price(rental),
-              change: () => setChanging(rental),
-            }))}
+            rows={[
+              ...rentalTypes.map((rental) => ({
+                id: rental.id,
+                name: rental.name,
+                text: price(rental),
+                change: () => setChanging(rental),
+              })),
+              {
+                id: 0,
+                name: 'Diesel we buy',
+                text: `${rupees(dieselPaise)} per litre`,
+                change: () => setChanging('diesel'),
+              },
+            ]}
           />
         )}
       </Loaded>
-      {changing && (
+      {changing === 'diesel' && (
+        <ChangeNumber
+          title="Price of diesel"
+          label="Price in rupees per litre"
+          hint="Used for the running cost of each machine. Diesel already filled keeps its price."
+          name="rupees"
+          start={asRupees(lookups.data?.dieselPaise)}
+          schema={priceInput}
+          path="/business/diesel-price"
+          onClose={() => setChanging(null)}
+        />
+      )}
+      {changing && changing !== 'diesel' && (
         <ChangeNumber
           title={`Price of ${changing.name}`}
           label={`Normal price in ${rupeesPer(changing)}`}
