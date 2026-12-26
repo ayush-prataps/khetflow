@@ -124,7 +124,7 @@
 - **Q: Two belts at ₹800 and two at ₹900?** Each used belt costs ₹850. After two are used, ₹1,700 is on the machine and ₹1,700 is on the shelf.
 
 ## D22. The phone uses plain HTTP, and offline starts with a trusted address
-- **What:** operator screens use only features that work on `http://` over Wi-Fi. If offline is chosen, we first get a trusted address on the real phone: a USB cable with `localhost` on Android, or our own certificate.
+- **What:** operator screens use only features that work on `http://` over Wi-Fi. If offline is chosen, we first get a trusted address on Ayush's iPhone, using our own certificate.
 - **Why:** everything works on the laptop and then fails on the phone if this is ignored. We tested both addresses side by side.
 - **Instead of:** HTTPS from the start, which costs setup on every phone before anything can be shown. Or a tunnel, which needs internet.
 - **Q: Is plain HTTP safe?** Not for real use, because others on the Wi-Fi could read it. For the demo we use our own hotspot. Real use needs HTTPS, and the app has a setting ready for it.

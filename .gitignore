@@ -9,3 +9,5 @@ uploads/
 coverage/
 .DS_Store
 *.log
+*.pem
+*.key

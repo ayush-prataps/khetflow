@@ -131,20 +131,27 @@ How we keep it that way:
 
 This survives the network dropping while the page is open. Opening the app with no network at all is the innovation part, and needs the step below first.
 
+### iPhone (the phone we test and demo on)
+
+Every iPhone browser uses Safari's engine, so Safari is what counts.
+
+- Text boxes use letters of at least 16 px. Smaller ones make Safari zoom in when tapped.
+- iPhone photos can arrive in Apple's HEIC format. The phone turns them into JPEG while shrinking them.
+- Safari cannot send waiting entries in the background. They go out when the page is open or opened again, and the screen says how many are waiting.
+- Many venue networks stop devices from seeing each other. If the phone cannot reach the laptop, connect the laptop to the iPhone's own hotspot.
+
 ### If offline is chosen: trusted address first, code second
 
-Limit: 30 minutes. No offline code is written until this passes on the real phone.
+Limit: 30 minutes. No offline code is written until this passes on the iPhone.
 
-| Way | How | Good for |
-|---|---|---|
-| **1. USB cable** (try first on Android) | `adb reverse tcp:4000 tcp:4000`, then the phone opens `http://localhost:4000`. Browsers trust `localhost`, so no certificate is needed. Pull the cable out and the phone is truly offline | Android demo |
-| **2. Our own certificate** | `mkcert` makes a certificate for the laptop's address, Express also listens on HTTPS, and Ayush installs the root certificate on the phone. On iPhone, full trust must also be switched on in Settings | iPhone, or no cable |
+1. Make a certificate on the laptop with `mkcert`, for the laptop's name (`<laptop-name>.local`) and its current address. The name stays the same when the Wi-Fi changes, so the certificate keeps working.
+2. Express also listens on HTTPS. Plain HTTP stays on for everything else.
+3. Ayush sends the root certificate (never its key) to the iPhone by AirDrop, installs it under Settings > General > VPN & Device Management, then switches on full trust under Settings > General > About > Certificate Trust Settings.
+4. **Test to pass:** Safari opens the HTTPS address without a warning, and a one-page trial still opens in airplane mode. If not, we build the rain watch instead.
 
-**Test to pass:** the phone reports a secure address, and a one-page trial opens with the network off. If it fails in 30 minutes, we build the rain watch instead.
+We also need to keep key files out of Git, turn the "Secure" cookie on, and send waiting entries before switching (saved data belongs to one address). Remove the certificate from the iPhone after the event, because anyone holding its key could imitate websites to that phone.
 
-With a certificate we also need to: keep key files out of Git, turn the "Secure" cookie on, make a new certificate if the laptop's address changes, send waiting entries before switching (saved data belongs to one address), and remove the root certificate from the phone afterwards.
-
-Rejected: tapping past a certificate warning (offline features stay off), and tunnels or public certificates (need internet).
+Rejected: the Android trick of using `localhost` over a USB cable (iPhones have no equivalent), tapping past a certificate warning (offline features stay off), and tunnels or public certificates (need internet).
 
 ## Simulated parts
 
