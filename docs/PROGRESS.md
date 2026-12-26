@@ -29,6 +29,7 @@ Slice 2, planning: day view of machines and operators, clash and drive-time guar
 
 ## Facts worth knowing
 - Machine: macOS, Node 22, PostgreSQL 17 on port 5432 with `btree_gist` available. The same server holds other projects' databases: only touch `khetflow` and `khetflow_test`.
+- Ayush's choice: names on screen are in English only. Hindi appears only in the messages farmers receive. Farmers added in the app have no Hindi name, so their message greets them by the name as typed. Renaming a farmer clears the old Hindi name.
 - The message on booking gives the turn. The message with date and time comes with planning, in slice 2.
 - TypeScript stays on 6.0 until typescript-eslint supports 7.
 - The API port setting is `API_PORT`, not `PORT`, because preview tools set `PORT` for whatever they start.

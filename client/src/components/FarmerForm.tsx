@@ -18,7 +18,6 @@ export function FarmerForm(props: {
   const [field, setField] = useState<FieldValues>(EMPTY_FIELD);
   const { values, set, errors, setErrors, check } = useForm({
     name: farmer?.name ?? '',
-    nameHi: farmer?.name_hi ?? '',
     phone: farmer?.phone ?? props.phone ?? '',
     villageId: String(farmer?.village_id ?? ''),
     groupId: farmer?.group_id ? String(farmer.group_id) : null,
@@ -46,14 +45,6 @@ export function FarmerForm(props: {
           value={values.name}
           onChange={(event) => set('name', event.target.value)}
           error={errors.name}
-        />
-        <TextBox
-          label="Name in Hindi"
-          lang="hi"
-          value={values.nameHi}
-          onChange={(event) => set('nameHi', event.target.value)}
-          error={errors.nameHi}
-          hint="Used in messages. Can be left empty"
         />
         <PhoneBox
           value={values.phone}
