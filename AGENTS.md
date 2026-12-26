@@ -22,12 +22,13 @@ KhetFlow is a solo entry in a 24-hour Odoo Hackathon final. Source of truth: [do
 - Rain is a normal workflow, not one-by-one editing.
 - Any request, even a missed call, is captured in seconds.
 - No GST on machine hire.
-- Farmers never log in. They get simple Hindi messages and confirm on the operator's screen.
+- Farmers never log in. They get simple Hindi messages and sign on the operator's screen.
 - The operator screen works on a phone: big buttons, few taps, weak network.
 - Calls, WhatsApp, SMS and UPI are simulated and say so.
 - Data comes from local PostgreSQL through our own API. Everything runs without internet. No Firebase or Supabase.
 
 ## Code
+- Stack chosen by Ayush: React, Express, PostgreSQL, all in TypeScript.
 - Typed, modular, simple enough to explain. One place per business rule. No dead code. Few dependencies.
 - Central error handling, SQL migrations, repeatable seed, lint and format.
 - Input checked in the browser and on the server. Roles enforced on the server.
@@ -40,6 +41,7 @@ Works end to end in the browser on seeded data; money, planning and permission t
 ## Git
 - One branch per slice, merged into `main` with a merge commit only after tests pass. `main` always runs.
 - Small conventional commits (feat, fix, test, docs, refactor). Push often.
+- Never add Claude or any AI as co-author.
 - Never rewrite history. Never commit secrets; only `.env.example`.
 
 ## Running it

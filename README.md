@@ -4,7 +4,7 @@ Runs a farm machinery rental business from the farmer's first call to the last p
 
 **Status:** design stage. Setup steps arrive with the first slice.
 
-You will need Node 22 and PostgreSQL 17. No internet or paid service is needed to run it.
+Built with React, Express and PostgreSQL. You will need Node 22 and PostgreSQL 17. No internet or paid service is needed to run it.
 
 Phone calls, SMS, WhatsApp and UPI are simulated and marked so on screen.
 
