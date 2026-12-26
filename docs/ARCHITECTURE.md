@@ -112,7 +112,7 @@ flowchart LR
 - **Settling** changes the acres or the stuck time, never the amount. What the farmer was first shown stays as it was.
 - **Real times are facts.** The plan keeps its promised times; the real start and end sit next to them and are always accepted, also when the next job was already due.
 - **Rain, operator away and cancelling** leave a started job alone. A machine still at work past its time gets no new job that day.
-- **Diesel** goes on the tractor or harvester of the job, never on the drill. The Diesel page divides 7 days of litres by 7 days of engine hours, so a machine that drinks too much stands out.
+- **Diesel** goes on the tractor or harvester of the job, never on the drill. The Diesel page divides 7 days of litres by the engine hours of the same jobs. Normal is the middle figure of the machines of that kind; a machine using more than 1.5 times that is marked "Check" and shown first, with its jobs and fills.
 
 ### Still to come
 

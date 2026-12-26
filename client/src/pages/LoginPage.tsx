@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
 import { loginInput } from '@shared/schemas.ts';
@@ -9,11 +8,11 @@ import { api } from '../lib/api.ts';
 import { useForm, useSave } from '../lib/hooks.ts';
 
 export function LoginPage() {
-  const queries = useQueryClient();
   const { values, set, errors, check } = useForm({ phone: '', password: '' });
+  // Loads the page again, so a phone left open since an earlier version gets the new screens.
   const logIn = useSave(
     (input: object) => api.post('/login', input),
-    () => void queries.invalidateQueries({ queryKey: ['me'] }),
+    () => window.location.reload(),
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();

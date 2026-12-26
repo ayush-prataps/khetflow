@@ -172,7 +172,7 @@ For breakdowns (slice 4):
 - **Q: Who changed a price?** The activity log keeps the person, the time, and the old and new price.
 
 ## D27. Diesel is noted against the machine and the job
-- **What:** the operator adds diesel from the job sheet, so the machine and the job come by themselves. The office sees every fill, and litres per engine hour for each machine over 7 days.
+- **What:** the operator adds diesel from the job sheet, so the machine and the job come by themselves. The office sees litres per engine hour for each machine over 7 days, what is normal, and under each machine its jobs with every fill.
 - **Why:** "the tank was filled twice this week, and nobody knows where the diesel went". A list of fills alone does not answer that. Litres next to engine hours does.
 - **Instead of:** a separate diesel book, where someone has to remember which machine and which job it was for.
 - **Q: How do you spot a leak or theft?** A machine that uses about 5 litres an hour like the others is fine. One at 11 is worth a look, and every fill names the operator, the job and the time.

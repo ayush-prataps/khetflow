@@ -34,6 +34,7 @@ async function newJob({
   from = 6,
   to = 8,
   operatorId = ME,
+  tractor = TRACTOR,
   farmer = undefined as { farmerId: number; fieldId: number } | undefined,
 } = {}) {
   const family =
@@ -49,7 +50,7 @@ async function newJob({
   await db
     .insertInto('calendar_blocks')
     .values([
-      { ...held, machine_id: TRACTOR },
+      { ...held, machine_id: tractor },
       ...(rental === RENTAL.SEED_DRILL ? [{ ...held, machine_id: DRILL }] : []),
       { ...held, operator_id: operatorId },
     ])
@@ -355,16 +356,46 @@ describe('the plan and work under way', () => {
     expect(moves.map((move) => dayOf(move.after!.start))).toEqual([addDays(today(), 1)]);
   });
 
-  test('diesel is counted against the machine and its engine hours', async () => {
-    const job = await newJob({ rental: RENTAL.SEED_DRILL });
+  /** A finished job of 3.5 engine hours on one tractor, with one fill. */
+  async function filledJob(tractor: number, from: number, litres: number) {
+    const job = await newJob({ tractor, from, to: from + 2 });
     await start(job);
-    await operator('POST', `/my/jobs/${job.id}/diesel`, { entryId: randomUUID(), litres: 14 });
-    await finish(job, { shownAmountPaise: 270_000 });
-    const { machines, fills } = (await manager('GET', '/diesel')).body;
-    expect(machines).toHaveLength(10);
-    expect(machines[0]).toMatchObject({ code: 'TR-1', litres: 14, fills: 1, hours: 3.5 });
-    expect(fills).toMatchObject([
-      { job_id: job.id, code: 'TR-1', litres: 14, operator: 'Test OPERATOR' },
+    await operator('POST', `/my/jobs/${job.id}/diesel`, { entryId: randomUUID(), litres });
+    await finish(job);
+    return job;
+  }
+
+  test('every fill is shown with its machine, job and operator', async () => {
+    const done = await filledJob(1, 6, 14);
+    const going = await newJob({ from: 9, to: 11 });
+    await operator('POST', `/my/jobs/${going.id}/diesel`, { entryId: randomUUID(), litres: 40 });
+    const machines = (await manager('GET', '/diesel')).body;
+    // The 40 litres are listed, but not compared: their job has no engine hours yet.
+    expect(machines).toMatchObject([
+      { code: 'TR-1', litres: 14, hours: 3.5, perHour: 4, normal: null, tooMuch: false },
+    ]);
+    expect(machines[0].work).toMatchObject([
+      { id: going.id, hours: null, fills: [{ litres: 40 }] },
+      { id: done.id, hours: 3.5, fills: [{ litres: 14, operator: 'Test OPERATOR' }] },
+    ]);
+  });
+
+  test('a tractor that uses far more than the others is marked', async () => {
+    await filledJob(1, 6, 14);
+    await filledJob(2, 9, 35);
+    await filledJob(3, 12, 14);
+    const machines = (await manager('GET', '/diesel')).body;
+    expect(machines).toMatchObject([
+      {
+        code: 'TR-2',
+        perHour: 10,
+        normal: 4,
+        needed: 14,
+        tooMuch: true,
+        work: [{ tooMuch: true }],
+      },
+      { code: 'TR-1', perHour: 4, normal: 4, tooMuch: false },
+      { code: 'TR-3', perHour: 4, normal: 4, tooMuch: false },
     ]);
   });
 });

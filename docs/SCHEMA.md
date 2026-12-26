@@ -24,7 +24,7 @@ erDiagram
 
 Read it aloud: a **request** becomes **bookings**. A booking is done in one or more **jobs**. A job reserves machines and an operator through **calendar blocks**. A finished job adds a charge to the farmer's **bill**, and a **payment** reduces it.
 
-Why a booking can have several jobs: **a job is one promise.** If rain or a breakdown breaks the promise, that job is called off with the reason, its old time stays as history, and the booking gets a new job. If work stops halfway, the finished acres are billed and the rest is a second job.
+Why a booking can have several jobs: **a job is one promise.** If rain or a breakdown breaks the promise, that job is called off with the reason, its old time stays as history, and the booking gets a new job. If work stops halfway, the finished acres are billed and staff make a new booking for the rest.
 
 ## Tables
 

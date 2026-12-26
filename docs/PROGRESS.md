@@ -1,12 +1,32 @@
 # Progress
 
-_Last updated: 26 December 2026, after slice 3._
+_Last updated: 26 December 2026, evening, after slice 3 and the fixes from Ayush's phone test._
 
 ## Now
 Slices 1, 2 and 3 work end to end and are merged. Slice 3 is only what "Stuck in the black soil" asks.
 
+**Not committed yet.** Ayush said on 26 December: do not commit anything until told. The changes are in the working folder on branch `slice-3-fixes`, tested and live in the running app:
+- logging in loads the page again, so a phone left open gets the newest screens;
+- "Meter" is now "Hour meter" on every screen;
+- "Count only the time the engine was running" under the stuck question;
+- the Diesel page compares each machine with the others and marks "Normal" or "Check";
+- the docs for these. Commit them together when Ayush agrees, and merge before slice 4 is merged.
+
 ## Next
-Slice 4, tools and upkeep ("Whitefly in August" and "The wheat harvest in March"). Build only what those sections ask. Slice 5 now also has payments, khata and reminders.
+Slice 4, tools and upkeep ("Whitefly in August" and "The wheat harvest in March"), when Ayush says so. Build only what those sections ask. Slice 5 now also has payments, khata and reminders.
+
+**Waiting for Ayush's answer:** should slice 4 also let the owner (not the manager) add, rename and remove machines on the Machines page? The statement does not ask for it. The `machines` table already has `active`, so no table changes.
+
+**To check with Ayush at the start of slice 4:**
+- R53 and R55 plan more Hindi messages (a breakdown, a new time, stubble burning). Ayush wanted only one Hindi message, the booking confirmation, but the statement says here that "waiting farmers should be told".
+- R56 says the rest of a half-finished field goes back in the queue. Today staff make a new booking for it, and SCHEMA.md says so.
+
+**Decided to leave out for now:** correcting a bill the farmer has signed. If wanted, it belongs in slice 5 as a correction line with a reason, never an edit.
+
+## How Ayush likes to work
+- Short answers in plain words, with a line to say to an evaluator. Ayush knows MERN, so comparisons with it help.
+- Few, large commits: only for big changes or features. No AI named as co-author.
+- Only what the statement's section asks. Say plainly what is our own addition.
 
 ## Slices
 | Slice | State |
@@ -36,7 +56,7 @@ Slice 4, tools and upkeep ("Whitefly in August" and "The wheat harvest in March"
 - **Job sheet (operator's phone):** my jobs, then one job from start to signature. Start and end meter, acres, stuck time, photo, diesel. A reading below the machine's last one is refused. Works while the network is down; entries wait on the phone and the screen says so.
 - **Farmer's check:** hours, stuck time, acres next to what the farmer said, price and amount in large figures. The farmer signs, or it is "not right" or "farmer not here", and then nothing is charged until the office settles it.
 - **Bills:** one per farmer per season, a line per job, made only from the job record. Finished jobs to settle are on top. Each line opens the photo, signature and readings.
-- **Diesel:** each fill with its machine, job, operator and time, and litres per engine hour for each machine over 7 days.
+- **Diesel:** each machine over 7 days: litres filled, engine hours, litres an hour, and "Normal" or "Check" next to the other machines of its kind. It opens to its jobs and every fill. Fills for a job not finished yet are shown but not compared.
 - **Today:** the day's work as four steps, each with one button: people to call back, bookings that need a time, jobs today, finished jobs to settle. "New call" is on the same page.
 
 ## Facts worth knowing
@@ -59,4 +79,4 @@ Slice 4, tools and upkeep ("Whitefly in August" and "The wheat harvest in March"
 - All "now" and "today" values come from `server/clock.ts` and `app_now()` in the database, so tests and the demo can set the date with `APP_NOW`.
 
 ## Known problems
-None open. Not yet done by Ayush: the job sheet on the real iPhone, with the camera and a finger signature, in a normal tab and a Private one.
+None open. Ayush did a whole job on the real iPhone on 26 December: readings, photo and finger signature, in a normal tab. Diesel added with the Wi-Fi off was sent when it came back. Not tried on the iPhone: a Private tab.

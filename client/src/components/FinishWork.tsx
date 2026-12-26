@@ -62,8 +62,8 @@ export function FinishWork(props: {
       <h1 className="mb-4">Finish work for {job.farmer}</h1>
       <form onSubmit={submit} noValidate className="space-y-5">
         <div className="grid grid-cols-2 items-start gap-3">
-          <TextBox label="Meter at start" {...box('meterStart')} />
-          <TextBox label="Meter now" {...box('meterEnd')} />
+          <TextBox label="Hour meter at start" {...box('meterStart')} />
+          <TextBox label="Hour meter now" {...box('meterEnd')} />
         </div>
         <TextBox
           label="Acres finished"
@@ -73,6 +73,7 @@ export function FinishWork(props: {
         />
         <Choices
           label="Was the machine stuck?"
+          hint="Count only the time the engine was running"
           value={values.stuck}
           options={STUCK_MINUTES as Record<StuckMinutes, string>}
           onChange={(minutes) => set('stuck', minutes)}

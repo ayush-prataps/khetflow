@@ -90,7 +90,7 @@ function Sheet({ job, user }: Props) {
               <Phone className="size-4" aria-hidden /> {phoneNumber(job.phone)}
             </a>,
           ],
-          ['Started', job.started_at && `${time(job.started_at)}, meter ${job.meter_start}`],
+          ['Started', job.started_at && `${time(job.started_at)}, hour meter ${job.meter_start}`],
         ]}
       />
       <div className="mt-6 space-y-3">
@@ -150,7 +150,7 @@ function StartWork({ job, user }: Props) {
   return (
     <form onSubmit={submit} noValidate className="space-y-3">
       <TextBox
-        label={`Meter reading on ${job.machines[0]?.code} now`}
+        label={`Hour meter on ${job.machines[0]?.code} now`}
         inputMode="decimal"
         autoComplete="off"
         value={values.meterStart}
@@ -158,8 +158,8 @@ function StartWork({ job, user }: Props) {
         error={errors.meterStart}
         hint={
           job.last_reading === null
-            ? 'In hours, as on the meter'
-            : `Last reading ${job.last_reading}`
+            ? 'Engine hours, as shown on the machine'
+            : `Last time it showed ${job.last_reading} hours`
         }
       />
       <ErrorNote error={save.error} />

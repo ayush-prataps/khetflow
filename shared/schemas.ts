@@ -212,7 +212,7 @@ const typed = (message: string) =>
     z.coerce.number({ error: message }),
   );
 const oneDecimal = (value: number) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-6;
-const reading = typed('Enter the meter reading')
+const reading = typed('Enter the hour meter reading')
   .refine((value) => value >= 0 && value < 100_000, 'Check the reading')
   .refine(oneDecimal, 'Use at most 1 decimal');
 const stuckHours = z.coerce

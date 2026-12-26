@@ -45,7 +45,8 @@ const LARGEST_JUMP = 100;
 export function meterProblem(reading: number, last: number | null) {
   if (last === null) return null;
   if (reading < last) return `The last reading was ${last}. It cannot go down`;
-  if (reading > last + LARGEST_JUMP) return `The last reading was ${last}. Check the meter again`;
+  if (reading > last + LARGEST_JUMP)
+    return `The last reading was ${last}. Check the hour meter again`;
   return null;
 }
 

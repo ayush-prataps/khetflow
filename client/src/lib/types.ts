@@ -57,5 +57,5 @@ export type HeldJob = Result<typeof heldJobs>[number];
 export type JobRecord = Result<typeof jobRecord>;
 export type BillList = Result<typeof listBills>;
 export type Bill = Result<typeof getBill>;
-export type DieselWeek = Result<typeof dieselWeek>;
+export type DieselMachine = Result<typeof dieselWeek>[number];
 export type PublicQueue = Result<typeof publicQueue>;

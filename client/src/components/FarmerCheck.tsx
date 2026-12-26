@@ -59,7 +59,7 @@ export function FarmerCheck(props: {
   };
   const byHour = job.unit === 'HOUR';
   const rows: [string, string, string?][] = [
-    ['Engine ran', hours(engineHours), `Meter ${work.meterStart} to ${work.meterEnd}`],
+    ['Engine ran', hours(engineHours), `Hour meter ${work.meterStart} to ${work.meterEnd}`],
     [
       'Stuck',
       work.stuckHours ? hours(work.stuckHours) : 'No',
