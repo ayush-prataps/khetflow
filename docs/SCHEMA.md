@@ -1,6 +1,6 @@
 # Database schema
 
-Status: **approved by Ayush on 26 December.** 36 small tables in total. Each slice adds only the ones it needs.
+Status: **approved by Ayush on 26 December.** 35 small tables in total. Each slice adds only the ones it needs.
 
 ## Draw this first: the main story (12 boxes)
 
@@ -50,22 +50,21 @@ Why a booking can have several jobs: **a job is one promise.** If rain or a brea
 | rental_types | What we hire out | name, unit (hour, acre, day), rate_paise, minutes_per_acre |
 | rental_type_machines | Machines each rental needs | rental_type_id, machine_type, income_share_pct (slice 5) |
 | group_rates | Agreed rates | group_id, rental_type_id, rate_paise |
-| seasons | Kharif, Rabi | name, starts_on, ends_on |
 | **requests** | Every call, missed call, voice note | source, phone, note, audio_file_id, received_at, times_called, status, closed_reason, handled_by, handled_at |
 | **bookings** | One rental for one farmer | token_no, request_id, farmer_id, field_id, rental_type_id, crop, acres, wanted_from, wanted_to, **asked_at**, unit, rate_paise, status, cancelled_reason, follow_up_of |
-| **jobs** | One visit to a field | booking_id, **planned_start, planned_end** (the promise), **started_at, finished_at** (what happened), status, called_off_reason, meter_start, meter_end, area_acres, lost_hours, lost_reason, photo_file_id |
+| **jobs** | One visit to a field | booking_id, **planned_start, planned_end** (the promise), **started_at, finished_at** (what happened), status, called_off_reason, meter_start, meter_end, area_acres, stuck_hours, photo_file_id |
 | **calendar_blocks** | What each machine or person is held for | machine_id or operator_id, reason (job, leave, rain; later service, breakdown), job_id, starts_at, ends_at |
-| job_confirmations | What the farmer agreed to, never edited | job_id, answer (agreed, not right, not present), signer_name, signer_relation, signature_file_id, farmer_said_acres, shown_hours, shown_lost_hours, shown_acres, shown_amount_paise, answered_at |
-| diesel_fills | Every fill | machine_id, job_id, litres, cost_paise, meter_reading |
-| files | Photos and voice notes | kind, type, size, path, uploaded_by |
+| job_confirmations | What the farmer saw and answered, never edited | job_id, answer (agreed, not right, not here), signer_name, signature_file_id, note, shown_hours, shown_stuck_hours, shown_acres, shown_amount_paise, answered_at |
+| diesel_fills | Every fill | machine_id, job_id, litres, filled_at, filled_by, entry_id |
+| files | Photos, signatures and voice notes | kind, type, size, path, uploaded_by |
 
-### Money (slice 3)
+### Money (slices 3 and 5)
 
 | Table | What it holds | Main columns |
 |---|---|---|
-| **bills** | One per farmer per season | bill_no, farmer_id, season_id, promised_on, share_code |
-| **khata_entries** | Every charge and payment, never edited | bill_id, kind, job_id, tool_rental_id, payment_id, description, quantity, unit, rate_paise, amount_paise, reverses_id |
-| **payments** | Money received | farmer_id, amount_paise, method, upi_ref, received_by, phone_entry_id |
+| **bills** | One per farmer per season | farmer_id, season. Slice 5: promised_on, share_code |
+| **khata_entries** | Every charge, later also every payment, never edited | bill_id, job_id, quantity, unit, rate_paise, amount_paise. Slices 4 and 5: kind, tool_rental_id, payment_id |
+| **payments** (slice 5) | Money received | farmer_id, amount_paise, method, upi_ref, received_by, phone_entry_id |
 
 ### Tools and upkeep (slice 4)
 
@@ -134,31 +133,31 @@ These hold even if our code has a bug. The ones marked "tested" were tried in a 
 | There must be time to drive from the previous job and to the next one | Trigger that locks the machine or operator, then compares the gap with the drive time | Yes: 15 pairs saved at once, 0 double promises |
 | A breakdown never leaves a job promised on the broken machine (slice 4) | Lock the machine, call off its jobs, then block it, all in one transaction | Yes: 15 breakdowns against 15 new bookings at the same instant, 0 left promised |
 | A breakdown calls off only jobs inside the repair time (slice 4) | The same transaction compares each job with the expected ready time | Yes: next day's job stayed until the repair was extended |
-| A machine or operator on an overdue, unfinished job takes no new jobs that day (slice 3) | Trigger | Yes: same day refused, next day accepted |
-| "Running late" holds the machine even if someone books at the same instant (slice 3) | Lock, move the next jobs, stretch the hold | Yes: 15 pairs at once, all 15 held |
 | Part costs add up to what was paid | Total stored on every row, part locked while used | Yes: 3,000 random buys and uses, difference 0 paise |
 | A real end time is always accepted | Real times sit on the job, outside the clash rule | Yes |
 | Deposit used and refund are never typed | Generated columns | Yes: damage of ₹0, ₹600 and ₹1,400 |
 | A used part always belongs to a machine | Check constraint | Yes |
 | A charge equals quantity x rate | Check constraint | Yes |
-| Khata, deposit, stock and confirmation records are never changed | Trigger refuses update and delete | Yes, on the khata |
+| Khata, deposit, stock and confirmation records are never changed | Trigger refuses update and delete | Yes, on the khata and confirmations |
 | A tool is with one farmer at most | Unique index on tools not yet returned | Yes |
-| A job is charged once | Unique index on job charges | |
-| One bill per farmer per season | Unique constraint | |
+| A job is charged once | Unique constraint on the job | Yes: the same finish sent 3 times at once, 1 charge |
+| One bill per farmer per season | Unique constraint | Yes |
+| A finished job has a reading, acres and a photo | Check constraint | Yes |
+| A signed answer has a name and a signature | Check constraint | |
 | Ringing again keeps one line on the list, at the first time | Unique index on open missed calls per phone | Yes: 10 calls at once, 1 line |
 | A field is not booked twice for the same machine | Unique index on waiting and planned bookings | Yes: 8 saves at once, 1 booking |
 | A booking's field belongs to its farmer | Foreign key on field + farmer | Yes |
 | One straw reaper follow-up per harvest | Unique constraint on `follow_up_of` | |
 | A booking has one planned time at most | Unique index on planned jobs per booking | Yes: two managers save one plan, 1 accepted |
-| End meter is not below start meter | Check constraint | |
+| End meter is above start meter, and stuck time fits in between | Check constraint | |
 
-One thing the database does not check: that a job's machine and operator are held for the same hours. One function writes both (`store` in `server/rules/plan.ts`).
+Two things the database does not check. A machine still at work past its time gets no new job that day: the planner sees to that, and an operator cannot start a job while another on the same machine is unfinished. And it does not check that a job's machine and operator are held for the same hours. One function writes both (`store` in `server/rules/plan.ts`).
 
 **Why the drive-time rule needs a lock:** two people can save neighbouring jobs in the same instant, and neither sees the other. We tested without the lock and all 15 pairs were wrongly accepted.
 
 ## Built so far
 
-20 of the tables, in `db/migrations/001` to `004`. The clash, drive-time and "one planned time per booking" rules above are now in the app, with tests that fail when a guard is removed.
+24 of the tables, in `db/migrations/001` to `005`. The clash, drive-time and "one planned time per booking" rules above are now in the app, with tests that fail when a guard is removed.
 
 Small differences from the first plan:
 - **requests** has no farmer_id. Two families can share a phone, so the farmer is looked up by number and staff pick the right one.
@@ -168,7 +167,11 @@ Small differences from the first plan:
 - **group_rates** has no dates. A booking copies its rate, so changing or removing a rate never touches earlier bookings.
 - **calendar_blocks** also holds rain, on every machine, so the same rule keeps jobs off wet days.
 - No settings table. Working hours are in one file, `shared/plan.ts`.
-- **jobs** has only the planned times so far. Real times, meter, area and photo arrive in slice 3.
+- **jobs** has no reason for stuck time. The statement names one reason, wet soil.
+- **job_confirmations** has no farmer_said_acres. The booking and the field already keep what the farmer said.
+- **bills** has the season as text, worked out from the day the job was finished (`seasonOf` in `shared/job.ts`). So there is no seasons table.
+- **khata_entries** holds only job charges so far. Payments join in slice 5.
+- **diesel_fills** has no cost yet. It comes with the running cost of a machine in slice 5.
 
 ## Conventions
 
@@ -182,4 +185,4 @@ Small differences from the first plan:
 
 - Request: new, booked, closed
 - Booking: waiting, scheduled, done, cancelled
-- Job: planned, started, waiting for farmer, disputed, confirmed, called off
+- Job: planned, started, held (the farmer has not confirmed), done, called off
