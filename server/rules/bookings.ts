@@ -1,13 +1,14 @@
 import { sql } from 'kysely';
 import type { z } from 'zod';
-import type { Crop, Source } from '@shared/labels.ts';
+import type { BookingListName, Crop, Source } from '@shared/labels.ts';
 import type { bookingListQuery } from '@shared/schemas.ts';
+import { timeGivenFrom } from '@shared/plan.ts';
 import { today } from '../clock.ts';
 import { db, type Db } from '../db.ts';
 import { AppError, invalid, notFound } from '../errors.ts';
 import { booked } from '../messaging/hindi.ts';
 import { logActivity } from './activity.ts';
-import { dropJob, lockPlan } from './plan.ts';
+import { dropJob, lastDayToPlan, lockPlan } from './plan.ts';
 import type { CurrentUser } from './login.ts';
 import { saveMessages, sendWaitingMessages } from './messages.ts';
 import { turnInQueue } from './queue.ts';
@@ -93,10 +94,12 @@ export async function createBookings(user: CurrentUser, order: BookingOrder) {
         id: row.id,
         token: row.token_no,
         turn,
+        rental: rental.name,
         farmer: person.name,
         phone: person.phone,
         message,
         farmerId: row.farmer_id,
+        timeGivenFrom: timeGivenFrom(rental.unit, order.wantedFrom),
       };
     });
     await saveMessages(
@@ -194,20 +197,29 @@ async function turnsFor(tx: Db, rentalTypeId: number) {
   return new Map(rows.map((row) => [row.id, row.turn]));
 }
 
+/** Without a rental, lists every machine but no tools, since only machines are given a time. */
 export async function listBookings({
-  status,
+  list,
   rentalTypeId,
   page,
 }: z.output<typeof bookingListQuery>) {
-  const inStatus = db
+  // Turns are counted before the lists are split, so they match the farmer's message.
+  const open = db
     .selectFrom('bookings')
     .selectAll()
     .select(turnInQueue.as('turn'))
-    .where('status', '=', status)
-    .$if(!!rentalTypeId, (query) => query.where('rental_type_id', '=', rentalTypeId!));
+    .select(
+      sql<BookingListName>`CASE WHEN status = 'SCHEDULED' THEN 'HAS_TIME'
+        WHEN unit <> 'DAY' AND wanted_from > ${lastDayToPlan()} THEN 'LATER'
+        ELSE 'NEEDS_TIME' END`.as('list'),
+    )
+    .where('status', 'in', ['WAITING', 'SCHEDULED'])
+    .where(
+      rentalTypeId ? sql<boolean>`rental_type_id = ${rentalTypeId}` : sql<boolean>`unit <> 'DAY'`,
+    );
   const [rows, counted] = await Promise.all([
     db
-      .selectFrom(inStatus.as('b'))
+      .selectFrom(open.as('b'))
       .innerJoin('farmers as f', 'f.id', 'b.farmer_id')
       .innerJoin('villages as v', 'v.id', 'f.village_id')
       .innerJoin('rental_types as r', 'r.id', 'b.rental_type_id')
@@ -215,24 +227,10 @@ export async function listBookings({
       .leftJoin('jobs as j', (join) =>
         join.onRef('j.booking_id', '=', 'b.id').on('j.status', '=', 'PLANNED'),
       )
-      .select('j.planned_start')
-      .select([
-        'b.id',
-        'b.token_no',
-        'b.turn',
-        'b.status',
-        'b.asked_at',
-        'b.wanted_from',
-        'b.wanted_to',
-      ])
-      .select(['b.acres', 'b.crop', 'b.farmer_id', 'b.cancelled_reason', 'b.rate_paise', 'b.unit'])
-      .select([
-        'f.name as farmer',
-        'f.phone',
-        'v.name as village',
-        'r.name as rental',
-        'x.name as field',
-      ])
+      .select(['b.id', 'b.token_no', 'b.turn', 'b.asked_at', 'b.wanted_from', 'b.wanted_to'])
+      .select(['b.acres', 'b.farmer_id', 'b.rate_paise', 'b.unit', 'j.planned_start'])
+      .select(['f.name as farmer', 'v.name as village', 'r.name as rental', 'x.name as field'])
+      .where('b.list', '=', list)
       .orderBy('j.planned_start')
       .orderBy('b.asked_at')
       .orderBy('b.id')
@@ -240,11 +238,22 @@ export async function listBookings({
       .offset((page - 1) * PAGE)
       .execute(),
     db
-      .selectFrom(inStatus.as('b'))
-      .select((eb) => eb.fn.countAll<number>().as('total'))
-      .executeTakeFirstOrThrow(),
+      .selectFrom(open.as('b'))
+      .select((eb) => ['b.list', eb.fn.countAll<number>().as('total')])
+      .groupBy('b.list')
+      .execute(),
   ]);
-  return { rows, total: counted.total, pageSize: PAGE };
+  const totalOf = (one: BookingListName) => counted.find((row) => row.list === one)?.total ?? 0;
+  return {
+    rows,
+    total: totalOf(list),
+    totals: {
+      NEEDS_TIME: totalOf('NEEDS_TIME'),
+      LATER: totalOf('LATER'),
+      HAS_TIME: totalOf('HAS_TIME'),
+    },
+    pageSize: PAGE,
+  };
 }
 
 export async function cancelBooking(user: CurrentUser, id: number, reason: string) {

@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   CalendarDays,
@@ -15,7 +14,8 @@ import {
 import { NavLink, Outlet } from 'react-router';
 import { ROLES } from '@shared/labels.ts';
 import { api } from '../lib/api.ts';
-import type { TodayView, User } from '../lib/types.ts';
+import { useToday } from '../lib/hooks.ts';
+import type { User } from '../lib/types.ts';
 import { Dialog } from './form.tsx';
 import { ButtonLink } from './ui.tsx';
 
@@ -44,12 +44,11 @@ export const Brand = () => (
 /** The office layout: a side menu on a laptop, a bottom bar on a phone. */
 export function Shell({ user }: { user: User }) {
   const [more, setMore] = useState(false);
-  const today = useQuery({
-    queryKey: ['today'],
-    queryFn: () => api.get<TodayView>('/today'),
-    refetchInterval: 15_000,
-  });
-  const open = today.data?.openRequests ?? 0;
+  const today = useToday().data;
+  const toDo: Record<string, number | undefined> = {
+    '/requests': today?.requests.open,
+    '/bookings': today?.needTime.now,
+  };
 
   return (
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -68,9 +67,9 @@ export function Shell({ user }: { user: User }) {
               }
             >
               <Icon className="size-5" aria-hidden /> {label}
-              {to === '/requests' && open > 0 && (
+              {!!toDo[to] && (
                 <span className="bg-mustard-light text-mustard ml-auto rounded px-2 text-sm font-medium">
-                  {open}
+                  {toDo[to]}
                 </span>
               )}
             </NavLink>
@@ -117,9 +116,9 @@ export function Shell({ user }: { user: User }) {
             }
           >
             <Icon className="size-5" aria-hidden /> {label}
-            {to === '/requests' && open > 0 && (
+            {!!toDo[to] && (
               <span className="bg-mustard-light text-mustard absolute top-1 left-1/2 ml-2 rounded px-1 text-xs font-semibold">
-                {open}
+                {toDo[to]}
               </span>
             )}
           </NavLink>

@@ -51,16 +51,19 @@ export function DayTrack(props: {
   now: number;
   blocks: PlanBlock[];
   onOpen: (block: PlanBlock) => void;
+  /** A second line for each job, which makes the bar taller. */
+  detail?: (block: PlanBlock) => string;
 }) {
-  const { day, blocks, onOpen } = props;
+  const { day, blocks, onOpen, detail } = props;
   const now = place(day, props.now);
   return (
-    <div className="bg-leaf-light relative h-9 overflow-hidden rounded">
+    <div className={`bg-leaf-light relative overflow-hidden rounded ${detail ? 'h-12' : 'h-9'}`}>
       {blocks.map((block) => {
         const from = place(day, block.from);
         const to = place(day, block.to);
         const leaves = place(day, +new Date(block.from) - block.driveMinutes * 60_000);
         const label = AWAY[block.reason] ?? block.village ?? '';
+        const more = block.reason === 'JOB' && detail?.(block);
         return (
           <div key={block.id}>
             {leaves < from && (
@@ -69,13 +72,14 @@ export function DayTrack(props: {
             <button
               type="button"
               onClick={() => onOpen(block)}
-              title={`${label}, ${time(block.from)} to ${time(block.to)}`}
-              className={`absolute inset-y-0 truncate border-r border-white px-1.5 text-left text-sm -outline-offset-2 ${
+              title={`${label}, ${more ? `${more}, ` : ''}${time(block.from)} to ${time(block.to)}`}
+              className={`absolute inset-y-0 border-r border-white px-1.5 text-left text-sm leading-tight -outline-offset-2 ${
                 block.reason === 'JOB' ? 'bg-leaf hover:bg-leaf-dark text-white' : 'bg-line'
               }`}
               style={span(from, to)}
             >
-              {label}
+              <span className="block truncate">{label}</span>
+              {more && <span className="block truncate">{more}</span>}
             </button>
           </div>
         );
@@ -91,12 +95,18 @@ export function DayTrack(props: {
   );
 }
 
+/** The part of the working day still ahead: all of it, or what is left if it is today. */
+export function workLeft(day: string, now: number) {
+  const from = new Date(Math.max(+atHour(day, DAY_STARTS), now));
+  const to = atHour(day, DAY_ENDS);
+  return { from, to, over: from >= to };
+}
+
 /** Says in words when a machine or operator is free, for the rest of the day if it is today. */
 export function whenFree(day: string, now: number, blocks: PlanBlock[]) {
   const opens = atHour(day, DAY_STARTS);
-  const closes = atHour(day, DAY_ENDS);
-  const from = new Date(Math.max(+opens, now));
-  if (from >= closes) return { text: 'Day is over', whole: false };
+  const { from, to: closes, over } = workLeft(day, now);
+  if (over) return { text: 'Day is over', whole: false };
   const free = freeTimes(blocks, from, closes);
   if (!free.length) {
     const away = blocks.find((block) => block.reason in AWAY);

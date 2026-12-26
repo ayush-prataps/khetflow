@@ -3,8 +3,10 @@ import { INDIA } from './format.ts';
 /** The working day in hours, the same for every machine and operator. */
 export const DAY_STARTS = 6;
 export const DAY_ENDS = 19;
-/** "Plan waiting bookings" covers everyone who needs a machine within this many days. */
+/** Bookings get a time once their first day is this close. */
 export const PLAN_AHEAD_DAYS = 7;
+/** The Plan page shows this many days side by side. */
+export const DAYS_SHOWN = 7;
 
 const MINUTE = 60_000;
 const SHORTEST_GAP = 30 * MINUTE;
@@ -15,6 +17,10 @@ export const atHour = (day: string, hour: number) =>
 
 export const addDays = (day: string, days: number) =>
   new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The first day a booking can be given a time, or null for tools, which never need one. */
+export const timeGivenFrom = (unit: string, wantedFrom: string) =>
+  unit === 'DAY' ? null : addDays(wantedFrom, -PLAN_AHEAD_DAYS);
 
 /** The day in India that a moment falls on, as 'YYYY-MM-DD'. */
 export const dayOf = (at: string | Date) =>

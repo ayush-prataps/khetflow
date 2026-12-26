@@ -1,14 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
-import { acres, count, day } from '@shared/format.ts';
+import { useState } from 'react';
+import { Check, PhoneIncoming } from 'lucide-react';
+import { acres, count, day, timeAgo, weekday } from '@shared/format.ts';
+import { PLAN_AHEAD_DAYS } from '@shared/plan.ts';
+import { Dialog } from '../components/form.tsx';
 import { QuickRequest } from '../components/QuickRequest.tsx';
-import { RequestItem } from '../components/RequestItem.tsx';
-import { Empty, Loaded, PageHeader } from '../components/ui.tsx';
-import { api } from '../lib/api.ts';
+import { Button, ButtonLink, Loaded, PageHeader } from '../components/ui.tsx';
+import { GIVE_TIMES, useToday } from '../lib/hooks.ts';
 import type { TodayView } from '../lib/types.ts';
 
+/** The day's work in order. The first step with something to do has the green button. */
 export function TodayPage() {
-  const today = useQuery({ queryKey: ['today'], queryFn: () => api.get<TodayView>('/today') });
+  const today = useToday();
+  const [calling, setCalling] = useState(false);
   const booked = today.data?.booked;
   return (
     <>
@@ -20,80 +23,102 @@ export function TodayPage() {
             ? `${count(booked.bookings, 'booking')} made today for ${count(booked.farmers, 'farmer')}, ${acres(booked.acres)}`
             : 'No bookings made yet today')
         }
-      />
-      <QuickRequest />
-      <div className="mt-8 grid gap-10 xl:grid-cols-[3fr_2fr]">
-        <section>
-          <div className="flex items-baseline justify-between">
-            <h2>Waiting for an answer</h2>
-            <Link to="/requests" className="text-leaf font-medium">
-              See all requests
-            </Link>
-          </div>
-          <Loaded query={today}>
-            {({ requests, openRequests }) =>
-              requests.length ? (
-                <>
-                  <ul>
-                    {requests.map((request) => (
-                      <RequestItem key={request.id} request={request} />
-                    ))}
-                  </ul>
-                  {openRequests > requests.length && (
-                    <p className="text-soft mt-3">
-                      and {openRequests - requests.length} more, longest wait first
-                    </p>
-                  )}
-                </>
-              ) : (
-                <div className="mt-3">
-                  <Empty title="Nobody is waiting.">
-                    New calls and missed calls appear here by themselves.
-                  </Empty>
-                </div>
-              )
-            }
-          </Loaded>
-        </section>
-        <section>
-          <h2>Waiting for a machine</h2>
-          <Loaded query={today}>
-            {({ waiting }) => (
-              <table className="mt-2 w-full">
-                <thead className="text-soft text-left text-sm">
-                  <tr>
-                    <th className="py-2 font-normal">Machine or tool</th>
-                    <th className="py-2 text-right font-normal">Bookings</th>
-                    <th className="py-2 text-right font-normal">Acres</th>
-                    <th className="py-2 text-right font-normal">First needed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {waiting.map((line) => (
-                    <tr key={line.id} className="border-line border-t">
-                      <td className="py-3">
-                        <Link
-                          to={`/bookings?rental=${line.id}`}
-                          className="font-medium hover:underline"
-                        >
-                          {line.name}
-                        </Link>
-                      </td>
-                      <td className="py-3 text-right tabular-nums">{line.bookings}</td>
-                      <td className="py-3 text-right tabular-nums">
-                        {line.unit === 'DAY' ? '' : line.acres}
-                      </td>
-                      <td className="py-3 text-right whitespace-nowrap">
-                        {line.first_wanted ? day(line.first_wanted) : ''}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </Loaded>
-        </section>
-      </div>
+      >
+        <Button look="plain" onClick={() => setCalling(true)}>
+          <PhoneIncoming className="size-5" aria-hidden /> New call
+        </Button>
+      </PageHeader>
+      <Loaded query={today} rows={3}>
+        {(view) => {
+          const steps = stepsOf(view);
+          const next = steps.find((step) => step.number > 0);
+          return (
+            <ol className="border-line divide-line divide-y border-y">
+              {steps.map((step) => (
+                <StepRow key={step.action} step={step} isNext={step === next} />
+              ))}
+            </ol>
+          );
+        }}
+      </Loaded>
+      {calling && (
+        <Dialog title="New call" onClose={() => setCalling(false)}>
+          <QuickRequest />
+        </Dialog>
+      )}
     </>
   );
 }
+
+interface Step {
+  number: number;
+  title: string;
+  note: string;
+  action: string;
+  to: string;
+}
+
+function stepsOf({ requests, needTime, days }: TodayView): Step[] {
+  const [today, ...later] = days;
+  const jobs = today!.jobs;
+  const nextDay = later.find((one) => one.jobs > 0);
+  return [
+    {
+      number: requests.open,
+      title: requests.open
+        ? `${requests.open === 1 ? 'person' : 'people'} to call back`
+        : 'Nobody to call back',
+      note: requests.longestWaitSince
+        ? `The first one called ${timeAgo(requests.longestWaitSince)}`
+        : 'New calls and missed calls appear here by themselves',
+      action: 'Call back',
+      to: '/requests',
+    },
+    {
+      number: needTime.now,
+      title: needTime.now
+        ? `${needTime.now === 1 ? 'booking needs' : 'bookings need'} a time`
+        : 'No booking needs a time',
+      note: needTime.now
+        ? 'Whoever asked first gets a time first'
+        : needTime.later
+          ? `${count(needTime.later, 'booking')} for later, given a time ${PLAN_AHEAD_DAYS} days before`
+          : 'New bookings appear here by themselves',
+      action: 'Give times',
+      to: needTime.now ? GIVE_TIMES : `/bookings?list=${needTime.later ? 'LATER' : 'HAS_TIME'}`,
+    },
+    {
+      number: jobs,
+      title: jobs
+        ? `${jobs === 1 ? 'job' : 'jobs'} today`
+        : today!.rain
+          ? 'No jobs today, rain'
+          : 'No jobs today',
+      note:
+        jobs || !nextDay
+          ? 'Rain, or an operator away? Change it here'
+          : `Next: ${count(nextDay.jobs, 'job')} on ${weekday(nextDay.day)} ${day(nextDay.day)}`,
+      action: 'See the plan',
+      to: jobs || !nextDay ? '/plan' : `/plan?day=${nextDay.day}`,
+    },
+  ];
+}
+
+const StepRow = ({ step, isNext }: { step: Step; isNext: boolean }) => (
+  <li className="grid grid-cols-[3rem_1fr] items-center gap-x-4 gap-y-3 py-5 sm:grid-cols-[3rem_1fr_auto]">
+    <span className="flex justify-end text-3xl font-semibold tabular-nums">
+      {step.number || <Check className="text-leaf size-8" aria-hidden />}
+    </span>
+    <div>
+      <h2>{step.title}</h2>
+      <p className="text-soft">{step.note}</p>
+    </div>
+    <ButtonLink
+      to={step.to}
+      look={isNext ? 'primary' : 'plain'}
+      className="col-start-2 justify-self-start sm:col-start-3 sm:min-w-36"
+    >
+      {step.number || step.to.startsWith('/plan') ? step.action : 'See the list'}
+    </ButtonLink>
+  </li>
+);

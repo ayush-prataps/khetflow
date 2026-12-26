@@ -10,7 +10,7 @@ import { api } from '../lib/api.ts';
 import { useForm, useSave } from '../lib/hooks.ts';
 import type { RequestList } from '../lib/types.ts';
 
-const LISTS = { NEW: 'Waiting', BOOKED: 'Booked', CLOSED: 'Closed' };
+const LISTS = { NEW: 'To call back', BOOKED: 'Booked', CLOSED: 'Closed' };
 
 export function RequestsPage() {
   const [status, setStatus] = useState<keyof typeof LISTS>('NEW');
@@ -31,7 +31,9 @@ export function RequestsPage() {
           <PhoneMissed className="size-4" aria-hidden /> Try a missed call
         </Button>
       </PageHeader>
-      <QuickRequest />
+      <div className="bg-shade rounded-xl p-4 sm:p-5">
+        <QuickRequest />
+      </div>
       <div className="mt-8">
         <Choices
           label="Show"
@@ -56,7 +58,7 @@ export function RequestsPage() {
             </>
           ) : (
             <div className="mt-4">
-              <Empty title={status === 'NEW' ? 'Nobody is waiting.' : 'Nothing here yet.'} />
+              <Empty title={status === 'NEW' ? 'Nobody to call back.' : 'Nothing here yet.'} />
             </div>
           )
         }

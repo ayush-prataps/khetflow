@@ -1,6 +1,9 @@
 // Input checks used by both the browser and the server.
 import { z } from 'zod';
 
+// Our security header bans code made from text, so Zod must not try it.
+z.config({ jitless: true });
+
 const text = (label: string, max: number) =>
   z
     .string({ error: `Enter ${label}` })
@@ -172,7 +175,7 @@ export const requestListQuery = z.object({
   page,
 });
 export const bookingListQuery = z.object({
-  status: z.enum(['WAITING', 'SCHEDULED', 'CANCELLED']).default('WAITING'),
+  list: z.enum(['NEEDS_TIME', 'LATER', 'HAS_TIME']).default('NEEDS_TIME'),
   rentalTypeId: z.coerce.number().int().positive().optional(),
   page,
 });

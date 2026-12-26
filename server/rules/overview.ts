@@ -1,7 +1,8 @@
 import { sql } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
+import { today } from '../clock.ts';
 import { db } from '../db.ts';
-import { listRequests } from './requests.ts';
+import { countWithoutTime, daysFrom } from './plan.ts';
 
 /** Choices used by the forms. */
 export async function lookups() {
@@ -36,25 +37,20 @@ export async function lookups() {
   return { villages, rentalTypes, groups };
 }
 
-/** What needs attention right now. */
+/** The day's work in the order it is done: call people back, give bookings a time, do the jobs. */
 export async function todayView() {
   const startOfToday = sql<Date>`date_trunc('day', app_now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'`;
-  const [open, waiting, booked] = await Promise.all([
-    listRequests({ status: 'NEW', page: 1 }),
+  const [requests, needTime, days, booked] = await Promise.all([
     db
-      .selectFrom('rental_types as r')
-      .leftJoin('bookings as b', (join) =>
-        join.onRef('b.rental_type_id', '=', 'r.id').on('b.status', '=', 'WAITING'),
-      )
-      .select(['r.id', 'r.name', 'r.unit'])
+      .selectFrom('requests')
       .select((eb) => [
-        eb.fn.count<number>('b.id').as('bookings'),
-        eb.fn.coalesce(eb.fn.sum<number>('b.acres'), sql<number>`0`).as('acres'),
-        eb.fn.min('b.wanted_from').as('first_wanted'),
+        eb.fn.countAll<number>().as('open'),
+        eb.fn.min('received_at').as('longestWaitSince'),
       ])
-      .groupBy(['r.id', 'r.name', 'r.unit', 'r.sort_order'])
-      .orderBy('r.sort_order')
-      .execute(),
+      .where('status', '=', 'NEW')
+      .executeTakeFirstOrThrow(),
+    countWithoutTime(),
+    daysFrom(today()),
     db
       .selectFrom('bookings')
       .select((eb) => [
@@ -66,7 +62,7 @@ export async function todayView() {
       .where('status', '!=', 'CANCELLED')
       .executeTakeFirstOrThrow(),
   ]);
-  return { requests: open.rows.slice(0, 6), openRequests: open.total, waiting, booked };
+  return { requests, needTime, days, booked };
 }
 
 export async function fleet() {

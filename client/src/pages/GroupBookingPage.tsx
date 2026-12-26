@@ -3,9 +3,10 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { acres, count, phoneNumber } from '@shared/format.ts';
 import { groupBookingInput } from '@shared/schemas.ts';
+import { AfterBooking } from '../components/AfterBooking.tsx';
 import { VillageSelect } from '../components/FieldInputs.tsx';
 import { PhoneBox, SelectBox } from '../components/form.tsx';
-import { Button, ButtonLink, Empty, ErrorNote, Loaded, PageHeader } from '../components/ui.tsx';
+import { Button, Empty, ErrorNote, Loaded, PageHeader } from '../components/ui.tsx';
 import {
   CropAndDates,
   price,
@@ -268,9 +269,8 @@ function SavedList({ saved }: { saved: BookingSaved[] }) {
       <PageHeader
         title={`Booked for ${count(saved.length, 'family', 'families')}`}
         note="Each family has been sent its own Hindi message. Messages are simulated."
-      >
-        <ButtonLink to="/bookings">See the queue</ButtonLink>
-      </PageHeader>
+      />
+      <AfterBooking who="Each family" timeGivenFrom={saved[0]!.timeGivenFrom} />
       <table className="w-full">
         <thead className="text-soft text-left text-sm">
           <tr>
