@@ -13,6 +13,7 @@ import {
 } from '../../server/rules/money-out.ts';
 import { promise, remindUnpaid, takePayment, unpaidBills } from '../../server/rules/payments.ts';
 import { asIfAt } from './finished.ts';
+import { STORY_FARMERS } from './people.ts';
 
 /** How farmers pay, over and over: most pay soon, some pay a part, some wait for the mandi. */
 const HABITS: { pays: number; method?: PayMethod; promisesIn?: number }[] = [
@@ -36,7 +37,9 @@ export async function addPayments(manager: CurrentUser) {
       upiRef: method === 'UPI' ? String(536_100_000_000 + number * 7919) : null,
       secondsAgo: 0,
     });
-  const bills = (await unpaidBills()).sort((a, b) => a.id - b.id);
+  const bills = (await unpaidBills())
+    .filter((bill) => bill.farmer_id <= STORY_FARMERS)
+    .sort((a, b) => a.id - b.id);
   for (const [i, bill] of bills.entries()) {
     const isRamesh = bill.farmer_id === 1;
     const firstDay = dayOf(bill.first_charge_at);

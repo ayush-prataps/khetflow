@@ -38,8 +38,8 @@ const SEASON: [number, string[]][] = [
 /** The owner pays the operators after these days of work. */
 const PAY_AFTER = [33, 15];
 
-/** Has work left on their phone, so the job sheet can be shown. */
-const STILL_WORKING = 'Bhagwan Damor';
+/** They have work left on their phones at any hour, so the job sheet can be shown. */
+const STILL_WORKING = ['Bhagwan Damor', 'Jitendra Rajput'];
 
 const asset = (name: string) => readFileSync(new URL(name, import.meta.url));
 
@@ -153,7 +153,10 @@ const nextPastJob = () =>
     .where('j.status', '=', 'PLANNED')
     .where('j.planned_end', '<', now())
     .where((eb) =>
-      eb.or([eb('u.name', '<>', STILL_WORKING), eb('j.planned_start', '<', atHour(today(), 0))]),
+      eb.or([
+        eb('u.name', 'not in', STILL_WORKING),
+        eb('j.planned_start', '<', atHour(today(), 0)),
+      ]),
     )
     .orderBy('j.planned_start')
     .orderBy('j.id')

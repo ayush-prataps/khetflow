@@ -94,21 +94,27 @@ export async function addFleetAndRentals() {
       type: 'TRACTOR',
       prefix: 'TR',
       total: 8,
-      names: ['Mahindra 575', 'Swaraj 744', 'Sonalika 745', 'John Deere 5050'],
+      names: [
+        ...['Mahindra 575 DI', 'Swaraj 744 FE', 'Sonalika DI 745', 'John Deere 5050 D'],
+        ...['New Holland 3630', 'Massey Ferguson 241', 'Eicher 380', 'Kubota MU4501'],
+      ],
     },
     {
       type: 'SEED_DRILL',
       prefix: 'SD',
       total: 5,
-      names: ['Seed drill, 9 rows', 'Seed drill, 11 rows'],
+      names: [
+        ...['National drill, 9 rows', 'Khedut drill, 11 rows', 'Landforce drill, 9 rows'],
+        ...['Fieldking drill, 11 rows', 'National drill, 11 rows'],
+      ],
     },
     {
       type: 'HARVESTER',
       prefix: 'HV',
       total: 2,
-      names: ['Combine harvester (old)', 'Combine harvester (new)'],
+      names: ['Kartar 4000 (old)', 'Preet 987 (new)'],
     },
-    { type: 'STRAW_REAPER', prefix: 'SR', total: 2, names: ['Straw reaper'] },
+    { type: 'STRAW_REAPER', prefix: 'SR', total: 2, names: ['Dasmesh reaper', 'Landforce reaper'] },
   ];
   await db
     .insertInto('machines')
@@ -405,7 +411,43 @@ async function sendOperatorHome(manager: CurrentUser) {
   );
 }
 
-/** Calls still waiting for someone to pick up. */
+/** How they reached us, how many minutes ago, and what the office wrote down. */
+const MORE_CALLS: [Source, number, string?][] = [
+  ['CALL', 182, 'Rotavator for 8 bigha before the wheat goes in, by Tuesday'],
+  ['MISSED_CALL', 171],
+  ['CALL', 164, 'Harvester for maize, about 5 bigha. Asked for the rate per acre'],
+  ['WALK_IN', 149, 'Sprayer for 2 days, insects in the gram crop'],
+  ['CALL', 141, 'Got our number from a neighbour in Hatod. Needs a seed drill'],
+  ['MISSED_CALL', 126],
+  ['CALL', 118, 'Straw reaper after the harvest. The field is behind the school'],
+  ['CALL', 104, 'Pump for one night, the canal water comes on Monday'],
+  ['MISSED_CALL', 88],
+  ['WALK_IN', 81, 'New farmer, 2 fields near the highway. Rotavator, then seed drill'],
+  ['CALL', 73, 'Wants to move the booking from Monday to Wednesday'],
+  ['CALL', 57, 'Sarpanch: 12 families want the harvester in the same week'],
+  ['MISSED_CALL', 44],
+  ['CALL', 36, 'Seed drill for 6 bigha, the seed is ready at home'],
+  ['MISSED_CALL', 29],
+  ['CALL', 17, 'Asks if the tractor can come after 4, the field is wet until then'],
+  ['MISSED_CALL', 11],
+];
+/** Calls that ended without a booking, and why. */
+const CLOSED_CALLS: [Source, string | null, string][] = [
+  ['CALL', 'Asked for the harvester rate', 'Only wanted the price'],
+  ['MISSED_CALL', null, 'Called back 3 times, no answer'],
+  ['MISSED_CALL', null, 'Wrong number'],
+  ['CALL', 'Rotavator for 4 bigha', 'Took a tractor from a neighbour'],
+  ['WALK_IN', 'Wanted a pump for a month', 'We only give tools for a few days'],
+  ['CALL', 'Wants a loan for a tractor', 'Not something we do. Sent to the bank'],
+  ['MISSED_CALL', null, 'Already booked by a brother, same field'],
+  ['CALL', 'Seed drill for next week', 'Will call again when the seed has come'],
+  ['CALL', 'Asked for a trolley', 'We do not have one'],
+  ['MISSED_CALL', null, 'Only wanted to know when the operator comes. Told on the phone'],
+  ['CALL', 'Harvester near Bhopal', 'Too far from us'],
+  ['WALK_IN', 'Asked for the bill on paper', 'Printed and given'],
+];
+
+/** Calls still waiting for someone to pick up, and some that were closed. */
 async function addOpenRequests(manager: CurrentUser) {
   const audio = await saveFile(
     manager,
@@ -451,6 +493,33 @@ async function addOpenRequests(manager: CurrentUser) {
       },
       { source: 'MISSED_CALL', phone: known(14), received_at: minutesAgo(21), times_called: 2 },
       { source: 'MISSED_CALL', phone: known(17), received_at: minutesAgo(6) },
+      ...MORE_CALLS.map(([source, ago, note], i) => ({
+        source,
+        // Every fifth caller is new to us.
+        phone: i % 5 === 4 ? `70009900${60 + i}` : known(20 + i),
+        received_at: minutesAgo(ago),
+        note: note ?? null,
+        taken_by: source === 'MISSED_CALL' ? null : manager.id,
+      })),
     ])
+    .execute();
+  await db
+    .insertInto('requests')
+    .values(
+      CLOSED_CALLS.map(([source, note, reason], i) => {
+        const at = callTime();
+        return {
+          source,
+          phone: i % 3 === 2 ? `70009901${10 + i}` : known(60 + i),
+          received_at: at,
+          note,
+          status: 'CLOSED',
+          closed_reason: reason,
+          taken_by: source === 'MISSED_CALL' ? null : manager.id,
+          handled_by: manager.id,
+          handled_at: new Date(Math.min(+at + (15 + i * 3) * 60_000, +now())),
+        };
+      }),
+    )
     .execute();
 }
