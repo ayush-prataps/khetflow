@@ -20,6 +20,7 @@ import { closeTime, cut, lockCalendar } from './calendar.ts';
 import { takeMyJob } from './jobs.ts';
 import type { CurrentUser } from './login.ts';
 import { saveMessages, sendWaitingMessages } from './messages.ts';
+import { countedFrom, meterNow, overdue } from './service.ts';
 
 const HOUR = 3_600_000;
 const paise = (rupees: number) => Math.round(rupees * 100);
@@ -45,18 +46,8 @@ export async function machinesView() {
       .selectFrom('machines as m')
       .select(['m.id', 'm.code', 'm.name', 'm.active', 'm.service_every_hours'])
       .select((eb) => eb.ref('m.type').$castTo<MachineType>().as('type'))
-      .select([
-        // The latest reading an operator or the mechanic wrote down.
-        sql<number | null>`greatest(
-          (SELECT max(coalesce(j.meter_end, j.meter_start)) FROM calendar_blocks c
-            JOIN jobs j ON j.id = c.job_id WHERE c.machine_id = m.id),
-          (SELECT max(s.meter_reading) FROM service_records s WHERE s.machine_id = m.id))`.as(
-          'meter',
-        ),
-        sql<number | null>`(SELECT max(s.meter_reading) FROM service_records s
-          WHERE s.machine_id = m.id)`.as('serviced_at_hours'),
-        upkeepSince(new Date(0)).as('spent_paise'),
-      ])
+      .select([meterNow.as('meter'), countedFrom.as('counted_from'), overdue.as('overdue')])
+      .select(upkeepSince(new Date(0)).as('spent_paise'))
       .orderBy('m.type')
       .orderBy('m.id')
       .execute(),
@@ -97,13 +88,13 @@ function serviceOf(
   machine: {
     service_every_hours: number | null;
     meter: number | null;
-    serviced_at_hours: number | null;
+    counted_from: number | null;
   },
   jobs: { starts_at: Date; ends_at: Date }[],
 ) {
   if (!machine.service_every_hours) return null;
   const meter = machine.meter ?? 0;
-  const dueAt = (machine.serviced_at_hours ?? 0) + machine.service_every_hours;
+  const dueAt = (machine.counted_from ?? 0) + machine.service_every_hours;
   const hoursLeft = Math.round((dueAt - meter) * 10) / 10;
   let left = hoursLeft;
   const last = jobs.find((job) => (left -= (+job.ends_at - +job.starts_at) / HOUR) <= 0);

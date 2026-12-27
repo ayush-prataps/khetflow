@@ -15,6 +15,7 @@ Use two browsers or one private window, so the manager and the farmer are both o
 | 2:45 | Manager | Calendar, tomorrow, "Rain". One press: the farmers of that day get a new time and a message. Ramesh's page already shows the new time | Rain is normal work, and nobody else is disturbed |
 | 3:30 | Operator | Today's job: start meter, "Machine broke down", "Yes, some". Finish: acres done, acres left, photo. The farmer checks and signs. "Take payment": ₹500 in cash, and the rest stays on the bill | The bill follows the record, the rest books itself, and field cash cannot be forgotten |
 | 4:30 | Mechanic | The broken machine is already on top. "Repaired", one belt from the store | Told at once, and the cost is on the machine |
+| 4:45 | Mechanic | HV-1 is 80 hours over its service, so New booking offers only HV-2. Press "Serviced", and HV-1 can be booked again | A tired machine is not promised to anyone |
 | 5:00 | Manager | Tools: a late sprayer comes back cracked. Late days, damage and refund work themselves out. Bills: tools and jobs on one bill | No argument about the deposit |
 | 5:45 | Manager | Bills: settle the job where the farmer says 2 hours stuck, not 1. Diesel: the tractor marked "Check" got twice as much as its work explains | Disputes settled by the record |
 | 6:00 | Owner | Business: what made the most, what sat idle, who still owes, in three lines. Open the village on top, then the farmer's bill. Share: the text for WhatsApp | The simple question, answered |

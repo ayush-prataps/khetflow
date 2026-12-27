@@ -75,7 +75,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R50 | Machines are serviced by engine hours | Machine shows "80 hours over" | 4 | D |
+| R50 | Machines are serviced by engine hours | Machine shows "80 hours over", and nobody can book it until it is serviced | 4 | D |
 | R51 | Spare parts are stocked before the season | Parts below what we should keep are on top, with how many to buy | 4 | D |
 | R52 | A breakdown reaches the mechanic at once | Operator reports it in three taps; the mechanic's page and a message show it | 4 | D |
 | R53 | Waiting farmers are told | Each affected farmer gets one Hindi message with the new time, the moment it is reported. A farmer whose machine is swapped at the same time gets none, because nothing changed | 4 | D |
@@ -180,7 +180,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | A28 | How long does an acre take? | Rotavator 60 minutes, seed drill 40, harvester and straw reaper 30. Used only to plan; the bill uses what was measured | |
 | A29 | How far does a job move when a day is lost? | Up to 7 days. After that the booking is cancelled and the farmer is told | Agreed |
 | A30 | How do farmers hear their time, or a change? | On the phone while booking, in the Hindi message, and on their own page | Agreed |
-| A31 | How often is a machine serviced? | Every 250 engine hours. Set per machine in the database | |
+| A31 | How often is a machine serviced? | Every 250 engine hours. Set per machine in the database. A machine new to us counts from its first job here | |
 | A32 | Which bill does a payment go to? | The oldest one. A farmer pays an amount, not a line | |
 | A33 | When is work counted as earned? | When it is on the bill, so when the farmer has confirmed it. Its diesel and pay count from the day of the work | |
 | A34 | What does an operator earn? | ₹100 an hour to start with. The owner sets it for each operator | |

@@ -203,7 +203,11 @@
 ## D31. Service by engine hours
 - **What:** each tractor and harvester is due 250 hours after its last service. The page says "80 hours over" or "Service by Mon 28 Dec", worked out from the jobs already booked.
 - **Why:** hours wear a machine, not months. The meter is already written down on every job, so nobody keeps a second list.
-- **Left out:** servicing does not block the calendar. The mechanic does it between jobs and records it. Blocking days can be added, because a repair already does the same.
+- **Over its hours, no new bookings (Ayush, 27 December):** the office, a group and the farmer are only offered the other machines. The moment the mechanic presses "Serviced", it can be booked again. New booking, Calendar and Service say why.
+- **Jobs promised before stay.** After rain they stay with the same machine, but an overdue machine takes over no job from another one.
+- **Instead of:** only warning, as before. A warning can be overlooked on a busy day, and a harvester that fails mid-harvest costs far more than a service.
+- **Q: Why not cancel its booked jobs too?** Those farmers have a promise. The mechanic can service it between two jobs, and a breakdown moves jobs anyway.
+- **Q: Can a machine be booked that will only be over its hours next week?** Yes. The service list already names the day, so the mechanic can do it before.
 
 ## D32. The owner manages machines
 - **What:** add, rename, remove, bring back. A machine with jobs left cannot be removed.

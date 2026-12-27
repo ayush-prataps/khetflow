@@ -32,6 +32,8 @@ export interface Block {
 export interface Machine {
   id: number;
   type: MachineType;
+  /** Over its service hours: no new work, but jobs already promised on it may stay with it. */
+  overdue: boolean;
   blocks: Block[];
 }
 export interface Operator {
@@ -119,7 +121,9 @@ export function placeAt(at: Date, work: Work, calendar: Calendar): Place | null 
   // The tractor or harvester and its operator are chosen together, so nobody swaps without need.
   const operators = free(calendar.operators);
   const [pair] = free(
-    calendar.machines.filter(({ type }) => DRIVEN.includes(type) && work.needs.includes(type)),
+    calendar.machines
+      .filter(({ type }) => DRIVEN.includes(type) && work.needs.includes(type))
+      .filter((machine) => !machine.overdue || isKept(machine)),
   )
     .flatMap((machine) =>
       operators.map((operator) => ({

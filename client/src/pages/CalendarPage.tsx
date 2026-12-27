@@ -136,7 +136,8 @@ function LostTime({ shown }: { shown: CalendarDay }) {
   const inRepair = machines.filter((one) =>
     one.blocks.some((block) => block.reason === 'REPAIR' && new Date(block.to) > new Date()),
   );
-  if (!rain && !away.length && !inRepair.length) return null;
+  const overdue = canChange ? machines.filter((one) => one.overdue) : [];
+  if (!rain && !away.length && !inRepair.length && !overdue.length) return null;
   return (
     <ul className="bg-shade mb-6 space-y-1 rounded-lg px-4 py-3">
       {rain && (
@@ -169,6 +170,18 @@ function LostTime({ shown }: { shown: CalendarDay }) {
           </span>
           <Link to="/machines" className="text-leaf min-h-8 font-medium">
             See the machine
+          </Link>
+        </li>
+      ))}
+      {overdue.map((one) => (
+        <li key={one.id} className="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <span className="font-medium">{one.code}</span> (
+            {MACHINE_KINDS[one.type as MachineType].toLowerCase()}) needs its service. No new
+            bookings until then
+          </span>
+          <Link to="/machines?show=service" className="text-leaf min-h-8 font-medium">
+            See the service
           </Link>
         </li>
       ))}
