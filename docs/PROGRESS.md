@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 27 December 2026, 08:20, after the mentor's last feedback._
+_Last updated: 27 December 2026, 09:20, after fuller demo data._
 
 ## Now
 Slices 1 to 5 work end to end and are merged into `main` (27 December).
@@ -15,6 +15,7 @@ A copy of the project that was running before this needs `npm run db:reset`, bec
 - **Farmer:** one thing on each screen. Book, search the machine, choose the day, see from when until when it is free, choose start and end (D40).
 - **Calendar:** three days side by side, hours running down, jobs instead of machines (D39).
 - **Data:** 10,000 farmers and 20,000 past jobs. The demo story is unchanged (D41).
+- **Fuller pages:** 25 open and 12 closed calls, 7 farmers waiting for a tool, years of services and repairs, 20 spare parts, and about 90 unpaid or part-paid bills. Only `db/seed/` changed.
 
 **Tested on the real iPhone (27 December, 07:07 to 07:14):** farmer login, operator login, start work, finish work with a photo and a finger signature, and a cash payment. All of it is saved, and the money adds up.
 
@@ -91,7 +92,7 @@ A copy of the project that was running before this needs `npm run db:reset`, bec
 - `server/rules/finder.ts` finds free times and has no database in it: calendar in, times out. Times are on the quarter hour.
 - `asIfAt` in `db/seed/finished.ts` moves the server's clock, not `app_now()` on connections that are already open. Rules that must be dated right write their time themselves.
 - `npm run db:reset` plays the season and the last days through the app's own rules (`db/seed/`), so demo bills, moves and messages are real results. It was tried at eleven different times of day.
-- Demo people: Ramesh Patidar (70002 00001) is the farmer to follow. Bhagwan Damor (70001 00011) keeps today's job open for showing the job sheet. Lokesh Panwar is away. One tractor is marked "Check" on the Diesel page; which one depends on when the data was loaded. Ramesh has paid ₹1,100 of ₹2,700. TR-4 has one overdue EMI. HV-1 is 80 hours over its service. SD-5 is broken. Two tools are late and three farmers wait for a pump.
+- Demo people: Ramesh Patidar (70002 00001) is the farmer to follow. Jitendra Rajput (70001 00018, on HV-1) and Bhagwan Damor (70001 00011) keep today's jobs open for showing the job sheet. Lokesh Panwar is away. One tractor is marked "Check" on the Diesel page; which one depends on when the data was loaded. Ramesh has paid ₹1,100 of ₹2,700. TR-4 has one overdue EMI. HV-1 is 80 hours over its service. SD-5 and SR-2 are in repair. Three tools are late, three farmers wait for a pump and four for a sprayer.
 - Farmers who share a phone have no PIN in the demo data. The office gives each their own with "New PIN".
 - Queries and saves use `networkMode: 'always'`. Without it, the browser would hold back every request when the laptop has no Wi-Fi.
 - TypeScript stays on 6.0 until typescript-eslint supports 7.

@@ -21,6 +21,8 @@ const BUSY_MONTHS = [3, 4, 6, 7, 10, 11, 12];
 /** The story of this season begins two months ago. The past ends before it. */
 const LAST_DAY_AGO = 75;
 const MESSAGES_AT_ONCE = 4000;
+/** One farmer in this many has paid nothing for the last season, and as many have paid a half. */
+const ONE_IN = 90;
 
 /**
  * Real amounts of data under the demo story: the seasons before this one, all worked, signed and
@@ -49,6 +51,9 @@ export async function addPastSeasons(manager: CurrentUser) {
   /** Looks random, but the same number always gives the same answer, so every load is alike. */
   const mixed = (n: ReturnType<typeof sql>) => sql`(hashint4(${n}) & 65535)`;
   const bigha = sql`4 + ${mixed(sql`f.id * 10 + k`)} % 13`;
+  /** Of the season before this one, some bills are unpaid (0) and some are half paid (1). */
+  const waits = sql`${mixed(sql`farmer_id * 7`)} % ${ONE_IN}`;
+  const lastSeason = days[0]!.season;
   await db.transaction().execute(async (tx) => {
     const run = (query: ReturnType<typeof sql>) => query.execute(tx);
     await run(sql`
@@ -169,10 +174,21 @@ export async function addPastSeasons(manager: CurrentUser) {
       FROM past p JOIN bills b USING (farmer_id, season) ORDER BY n`);
     await run(sql`
       INSERT INTO payments (farmer_id, amount_paise, method, upi_ref, received_by, received_at, entry_id)
-      SELECT farmer_id, sum(round(quantity * rate_paise)), CASE min(n) % 5 WHEN 0 THEN 'UPI' ELSE 'CASH' END,
-        CASE min(n) % 5 WHEN 0 THEN (436100000000 + min(n) * 7919)::text END, ${manager.id},
-        max(finished_at) + interval '3 days', gen_random_uuid()
-      FROM past GROUP BY farmer_id, season ORDER BY max(finished_at)`);
+      SELECT farmer_id,
+        CASE WHEN ${waits} = 1 AND season = ${lastSeason}
+          THEN greatest(1, round(sum(quantity * rate_paise) / 20000)) * 10000
+          ELSE sum(round(quantity * rate_paise)) END,
+        CASE WHEN min(n) % 5 < 2 THEN 'UPI' ELSE 'CASH' END,
+        CASE WHEN min(n) % 5 < 2 THEN (400000000000 + min(n) * 482711 * 7919 % 99999999977)::text END,
+        ${manager.id}, max(finished_at) + (1 + min(n) % 6) * interval '1 day', gen_random_uuid()
+      FROM past GROUP BY farmer_id, season
+      HAVING NOT (${waits} = 0 AND season = ${lastSeason}) ORDER BY max(finished_at)`);
+    // Some named the day their crop is sold. The others are reminded every week by the app's own rule.
+    await run(sql`
+      UPDATE bills SET
+        promised_on = CASE WHEN farmer_id % 3 = 0 THEN ${today()}::date + 2 + farmer_id % 24 END,
+        reminded_at = ${today()}::date - 45 - farmer_id % 7 + time '09:00'
+      WHERE season = ${lastSeason} AND ${waits} < 2`);
     for (const table of ['requests', 'bookings', 'jobs'])
       await run(sql`
         SELECT setval(pg_get_serial_sequence(${table}, 'id'), (SELECT max(id) FROM ${sql.table(table)}))`);

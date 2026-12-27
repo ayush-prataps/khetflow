@@ -2,7 +2,7 @@
 
 Run `npm run db:reset` first. One story runs through all five users.
 
-**Who is who:** farmer Ramesh Patidar of Sanwer (70002 00001, one field of 12 bigha), manager Neha Sharma (70001 00002), operator Bhagwan Damor (70001 00011), mechanic Raju Bhuriya (70001 00031), owner Dharmendra Joshi (70001 00001).
+**Who is who:** farmer Ramesh Patidar of Sanwer (70002 00001, one field of 12 bigha), manager Neha Sharma (70001 00002), operator Jitendra Rajput (70001 00018), mechanic Raju Bhuriya (70001 00031), owner Dharmendra Joshi (70001 00001).
 
 Use two browsers or one private window, so the manager and the farmer are both open.
 
