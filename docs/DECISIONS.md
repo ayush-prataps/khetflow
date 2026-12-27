@@ -143,7 +143,7 @@
 - **Q: Is plain HTTP safe?** Not for real use, because others on the Wi-Fi could read it. For the demo we use our own hotspot. Real use needs HTTPS, and the app has a setting ready for it.
 
 ## D23. Three steps instead of five: call, book, calendar
-- **What:** Today lists what needs doing, one button each. Booking is one page, gives the time and puts the job in the calendar with its machine and operator. After "Book" the calendar opens at that day with the new job marked. "Plan" is now "Calendar", one row per tractor or harvester with its operator and drill.
+- **What:** Today lists what needs doing, one button each. Booking is one page, gives the time and puts the job in the calendar with its machine and operator. After "Book" the calendar opens at that day with the new job marked. "Plan" is now "Calendar" (D39).
 - **Why:** the rules worked, but staff had to book, give times, check, save and phone. Now the farmer hears the time while still on the phone.
 - **Instead of:** a page of figures and charts, which says how things are but not what to do.
 - **Q: Who chooses the machine and the operator?** The app: the first ones free on that day with enough time to drive there. The manager sees them before pressing Book, and only chooses the day.
@@ -182,7 +182,7 @@
 - **Limit:** one tank lasts more than one job, so we compare a week, not a single job.
 
 ## D28. Farmers have their own page, with a phone number and a PIN
-- **What:** one page in Hindi or English: my work, what is free, book, my bill, my messages. The office can do all of it for farmers who prefer to call.
+- **What:** a small app in Hindi or English: my work, book (D40), my bill, my messages, one thing on each screen. The office can do all of it for farmers who prefer to call.
 - **Why:** fewer calls for the office, and the farmer can look up the time instead of asking. Our mentor suggested it.
 - **Instead of:** a private link, which a whole family could pass around. Or a one-time code by SMS, which costs money and needs a network.
 - **Q: Is 4 digits safe?** Five wrong tries lock that number for 15 minutes, and after ten in a day only a new PIN from the office helps. The PIN is stored hashed, like a password. A farmer page can only see and book that farmer's own things.
@@ -252,3 +252,23 @@
 - **Why:** family gets the text, the accountant the spreadsheet, the bank the paper.
 - **Instead of:** a share button. Phones switch it off without a secure address, and sending is then in the owner's hands, not ours.
 - **Q: Can a farmer's name break the spreadsheet?** No. A name that starts with "=" would run as a formula in Excel, so we put a quote in front.
+
+## D39. The calendar shows three days, and jobs instead of machines
+- **What:** three days side by side, the hours run down. One card for each job: farmer, time, village, kind of work. A tap shows the machine, operator and drive. One filter by kind of work. Our mentor asked for it.
+- **Why:** callers ask "when do you come to me?", never "what does TR-4 do?". The app picks the machine, so the office needs the day, not the fleet. Rain and an absent operator also move work to the next days, and now both days are on one screen.
+- **Instead of:** one day with a row for each of ten machines, which had to be read sideways.
+- **Q: Where do I see what is free?** In New booking: it shows the first free time of each day for the work the farmer wants.
+- **Q: What if a machine cannot work?** The box on top names it with the reason: rain, repair, service, or operator away.
+
+## D40. The farmer chooses from when until when
+- **What:** search for the machine or the work ("buwai" or "कटाई" finds it too), then the day, start and end. The end fills itself in from the size of the field. Free: it is booked. Not free: one sentence, that whole day with its busy and free hours, and one tap to take a free one.
+- **Why:** a farmer plans by the day: water comes at 4, helpers at 8. "Not free" alone would mean a call to the office.
+- **More hours than needed** are taken as "any time in here", and the first free time inside them is booked.
+- **Refused early, in plain words:** too few hours for the field, the same machine already booked for that field, a field too big for one day, a rainy day.
+- **Q: Whose schedule is shown?** That of the kind of machine: busy means that no seed drill, tractor or operator is left. No names are shown and no machine numbers, because eight tractors are the same to a farmer.
+- **Q: Two farmers press Book at once?** One gets it. The other sees the new free hours.
+
+## D41. 10,000 farmers and 20,000 past jobs in the demo data
+- **What:** 500 farmers belong to the demo story. The others, with six seasons of finished and paid work, are there to show the speed.
+- **How:** written straight into the tables in one go (`db/seed/history.ts`), in about ten seconds. The database checks these rows too, except the drive time, which is right by plan: each machine stays in one village all day.
+- **Q: How fast is it?** On this laptop a search among 10,000 farmers takes about 8 thousandths of a second, the calendar 30, and the slowest page, the farmer's own, 200.

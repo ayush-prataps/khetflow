@@ -10,9 +10,8 @@ import {
   type JobStatus,
   type MachineType,
 } from '@shared/labels.ts';
-import { addDays, dayOf, DAYS_SHOWN } from '@shared/days.ts';
+import { addDays, atHour, CALENDAR_DAYS, dayOf } from '@shared/days.ts';
 import { awayInput, rainInput } from '@shared/schemas.ts';
-import { DayTrack, HourMarks, TrackLegend } from '../components/DayTrack.tsx';
 import { Dialog, SelectBox, TextBox } from '../components/form.tsx';
 import { JustBooked, useJustBooked } from '../components/JustBooked.tsx';
 import { MovedJobs } from '../components/MovedJobs.tsx';
@@ -20,11 +19,11 @@ import { ReasonDialog } from '../components/ReasonDialog.tsx';
 import { Button, Empty, ErrorNote, Facts, Loaded, PageHeader, Tag } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { dayFromToday, useForm, useSave } from '../lib/hooks.ts';
-import type { CalendarBlock, CalendarDay, CalendarMachine, Moved } from '../lib/types.ts';
+import type { CalendarBlock, CalendarDay, Moved } from '../lib/types.ts';
 
 type Operators = CalendarDay['operators'];
 
-/** One day's work: a row for each tractor and harvester, with its operator, jobs and drives. */
+/** Three days side by side, time running down. One card for each job, whichever machine does it. */
 export function CalendarPage() {
   const [address, setAddress] = useSearchParams();
   const today = dayFromToday();
@@ -43,7 +42,7 @@ export function CalendarPage() {
   const from = day < today ? today : day;
   return (
     <>
-      <PageHeader title="Calendar" note="Who goes where and when, with drive time included.">
+      <PageHeader title="Calendar" note="Who goes where and when, three days at a time.">
         <Button look="plain" onClick={() => setOpen('rain')}>
           <CloudRain className="size-5" aria-hidden /> Rain
         </Button>
@@ -55,9 +54,8 @@ export function CalendarPage() {
       <Loaded query={calendar} rows={10}>
         {(shown) => (
           <>
-            <DayStrip days={shown.days} chosen={day} onChoose={show} />
             <LostTime shown={shown} />
-            <DayView shown={shown} now={calendar.dataUpdatedAt} onOpen={setOpen} />
+            <ThreeDays shown={shown} chosen={day} onChoose={show} onOpen={setOpen} />
           </>
         )}
       </Loaded>
@@ -72,98 +70,61 @@ export function CalendarPage() {
   );
 }
 
-/** Seven days side by side, so rain and busy days show before a day is opened. */
-function DayStrip(props: {
-  days: CalendarDay['days'];
-  chosen: string;
-  onChoose: (day: string) => void;
-}) {
-  const { days, chosen, onChoose } = props;
-  const today = dayFromToday();
-  return (
-    <div className="mb-6">
-      <ul className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-        {days.map(({ day, jobs, rain }) => (
-          <li key={day}>
-            <button
-              type="button"
-              aria-pressed={day === chosen}
-              onClick={() => onChoose(day)}
-              className={`border-line aria-pressed:border-leaf aria-pressed:ring-leaf h-full w-full rounded-lg border px-1 py-2 leading-snug aria-pressed:ring-1 ${rain ? 'bg-shade' : 'hover:bg-shade'}`}
-            >
-              <span className="block font-medium">
-                {day === today ? 'Today' : `${weekday(day)} ${dayText(day)}`}
-              </span>
-              <span className="text-soft flex items-center justify-center gap-1 text-sm">
-                {rain && <CloudRain className="size-4" aria-hidden />}
-                {rain ? 'Rain' : jobs ? count(jobs, 'job') : 'No jobs'}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button look="quiet" onClick={() => onChoose(addDays(chosen, -DAYS_SHOWN))}>
-          <ChevronLeft className="size-4" aria-hidden /> Earlier
-        </Button>
-        <Button look="quiet" onClick={() => onChoose(addDays(chosen, DAYS_SHOWN))}>
-          Later <ChevronRight className="size-4" aria-hidden />
-        </Button>
-        <label className="text-soft flex items-center gap-2 sm:ml-auto">
-          Another day
-          <input
-            type="date"
-            value={chosen}
-            onChange={(event) => onChoose(event.target.value)}
-            className="border-line text-ink min-h-11 rounded-lg border bg-white px-3 sm:min-h-10"
-          />
-        </label>
-      </div>
-    </div>
-  );
-}
+const dayName = (day: string) =>
+  day === dayFromToday() ? 'Today' : `${weekday(day)} ${dayText(day)}`;
 
-/** Everything that keeps a machine or operator from working on this day, in one place. */
+/** Everything that keeps a machine or operator from working in these days, in one place. */
 function LostTime({ shown }: { shown: CalendarDay }) {
-  const { day, days, machines, operators } = shown;
-  const canChange = day >= dayFromToday();
-  const dry = useSave(() => api.post('/calendar/rain-over', { day }));
-  const back = useSave((operatorId: number) =>
-    api.post('/calendar/operator-back', { operatorId, day }),
+  const { machines, operators } = shown;
+  const today = dayFromToday();
+  const dry = useSave((day: string) => api.post('/calendar/rain-over', { day }));
+  const back = useSave((input: { operatorId: number; day: string }) =>
+    api.post('/calendar/operator-back', input),
   );
-  const rain = days.find((one) => one.day === day)?.rain;
-  const away = operators.filter((one) => one.blocks.some((block) => block.reason === 'LEAVE'));
-  const inRepair = machines.filter((one) =>
-    one.blocks.some((block) => block.reason === 'REPAIR' && new Date(block.to) > new Date()),
-  );
-  const overdue = canChange ? machines.filter((one) => one.overdue) : [];
-  if (!rain && !away.length && !inRepair.length && !overdue.length) return null;
+  const wet = shown.days.slice(0, CALENDAR_DAYS).filter((one) => one.rain);
+  /** The first day on screen that someone or something is missing. */
+  const firstDay = (blocks: CalendarBlock[], reason: string) => {
+    const block = blocks.find((one) => one.reason === reason && new Date(one.to) > new Date());
+    return block && [dayOf(block.from), shown.day, today].sort().at(-1)!;
+  };
+  const away = operators.flatMap((one) => {
+    const day = firstDay(one.blocks, 'LEAVE');
+    return day ? [{ ...one, day }] : [];
+  });
+  const inRepair = machines.filter((one) => firstDay(one.blocks, 'REPAIR'));
+  const overdue = machines.filter((one) => one.overdue);
+  if (!wet.length && !away.length && !inRepair.length && !overdue.length) return null;
+  const row = 'flex flex-wrap items-center justify-between gap-2';
   return (
-    <ul className="bg-shade mb-6 space-y-1 rounded-lg px-4 py-3">
-      {rain && (
-        <li className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-medium">Rain. Machines stay in.</span>
-          {canChange && (
-            <Button look="plain" busy={dry.isPending} onClick={() => dry.mutate(undefined)}>
+    <ul className="bg-shade mb-5 space-y-1 rounded-lg px-4 py-3">
+      {wet.map(({ day }) => (
+        <li key={day} className={row}>
+          <span>
+            <span className="font-medium">{dayName(day)}: rain.</span> Machines stay in
+          </span>
+          {day >= today && (
+            <Button look="plain" busy={dry.isPending} onClick={() => dry.mutate(day)}>
               Dry from {dayText(day)}
             </Button>
           )}
         </li>
-      )}
+      ))}
       {away.map((one) => (
-        <li key={one.id} className="flex flex-wrap items-center justify-between gap-2">
+        <li key={one.id} className={row}>
           <span>
             <span className="font-medium">{one.name}</span> is away
           </span>
-          {canChange && (
-            <Button look="plain" busy={back.isPending} onClick={() => back.mutate(one.id)}>
-              Back from {dayText(day)}
-            </Button>
-          )}
+          <Button
+            look="plain"
+            busy={back.isPending}
+            onClick={() => back.mutate({ operatorId: one.id, day: one.day })}
+          >
+            Back from {dayText(one.day)}
+          </Button>
         </li>
       ))}
       {inRepair.map((one) => (
-        <li key={one.id} className="flex flex-wrap items-center justify-between gap-2">
+        <li key={one.id} className={row}>
           <span>
             <span className="font-medium">{one.code}</span> (
             {MACHINE_KINDS[one.type as MachineType].toLowerCase()}) is in repair
@@ -174,7 +135,7 @@ function LostTime({ shown }: { shown: CalendarDay }) {
         </li>
       ))}
       {overdue.map((one) => (
-        <li key={one.id} className="flex flex-wrap items-center justify-between gap-2">
+        <li key={one.id} className={row}>
           <span>
             <span className="font-medium">{one.code}</span> (
             {MACHINE_KINDS[one.type as MachineType].toLowerCase()}) needs its service. No new
@@ -190,109 +151,168 @@ function LostTime({ shown }: { shown: CalendarDay }) {
   );
 }
 
-function DayView(props: {
+const hourOf = (at: string) => Math.floor((+new Date(at) - +atHour(dayOf(at), 0)) / 3_600_000);
+/** More jobs than this at one hour are folded, so a busy morning does not fill the screen. */
+const SHOWN_AT_ONCE = 5;
+
+function ThreeDays(props: {
   shown: CalendarDay;
-  now: number;
+  chosen: string;
+  onChoose: (day: string) => void;
   onOpen: (block: CalendarBlock) => void;
 }) {
-  const { shown, now, onOpen } = props;
-  const { day, machines } = shown;
-  const isNew = useIsNew();
-  const driven = machines.filter((machine) => DRIVEN.includes(machine.type as MachineType));
-  const jobs = driven.flatMap((machine) =>
-    machine.blocks
-      .filter((block) => block.reason === 'JOB')
-      .map((block) => ({ block, code: machine.code })),
-  );
-  if (!jobs.length)
-    return (
-      <Empty title={`No jobs on ${dayText(day)}.`}>
-        <p>Every booking shows here as soon as it is made.</p>
-      </Empty>
+  const { shown, chosen, onChoose, onOpen } = props;
+  const [kind, setKind] = useState('');
+  const days = shown.days.slice(0, CALENDAR_DAYS);
+  // Each job once. The machine that is driven holds it, whatever it pulls.
+  const all = shown.machines
+    .filter((machine) => DRIVEN.includes(machine.type as MachineType))
+    .flatMap((machine) => machine.blocks.filter((block) => block.reason === 'JOB'))
+    .sort((a, b) => a.from.localeCompare(b.from));
+  const kinds = [...new Set(all.map((job) => job.rental!))].sort();
+  const jobs = kinds.includes(kind) ? all.filter((job) => job.rental === kind) : all;
+  const hours = [...new Set(jobs.map((job) => hourOf(job.from)))].sort((a, b) => a - b);
+  const jobsAt = (day: string, hour?: number) =>
+    jobs.filter(
+      (job) => dayOf(job.from) === day && (hour === undefined || hourOf(job.from) === hour),
     );
+  const heading = (day: string, rain: boolean) => (
+    <>
+      <span className="text-lg font-semibold">{dayName(day)}</span>{' '}
+      <span className="text-soft">
+        {rain ? 'Rain' : jobsAt(day).length ? count(jobsAt(day).length, 'job') : 'No jobs'}
+      </span>
+    </>
+  );
   return (
     <>
-      <section className="hidden md:block">
-        <div className="mb-2 flex justify-end">
-          <TrackLegend />
-        </div>
-        <div className="grid grid-cols-[10rem_1fr] gap-x-4">
-          <div className="col-start-2">
-            <HourMarks />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button look="plain" onClick={() => onChoose(addDays(chosen, -CALENDAR_DAYS))}>
+          <ChevronLeft className="size-4" aria-hidden /> Earlier
+        </Button>
+        <Button look="plain" onClick={() => onChoose(dayFromToday())}>
+          Today
+        </Button>
+        <Button look="plain" onClick={() => onChoose(addDays(chosen, CALENDAR_DAYS))}>
+          Later <ChevronRight className="size-4" aria-hidden />
+        </Button>
+        <input
+          type="date"
+          aria-label="Another day"
+          value={chosen}
+          onChange={(event) => onChoose(event.target.value)}
+          className="border-line text-ink min-h-11 rounded-lg border bg-white px-3 sm:min-h-10"
+        />
+        <select
+          aria-label="Kind of work"
+          value={kinds.includes(kind) ? kind : ''}
+          onChange={(event) => setKind(event.target.value)}
+          className="border-line text-ink min-h-11 rounded-lg border bg-white px-3 sm:ml-auto sm:min-h-10"
+        >
+          <option value="">All work</option>
+          {kinds.map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+      </div>
+      {!jobs.length ? (
+        <Empty title="No jobs on these days.">
+          <p>Every booking shows here as soon as it is made.</p>
+        </Empty>
+      ) : (
+        <>
+          <table className="hidden w-full table-fixed border-collapse md:table">
+            <thead>
+              <tr className="border-line border-b">
+                <th className="w-16" aria-label="Time" />
+                {days.map(({ day, rain }) => (
+                  <th key={day} scope="col" className="px-2 py-2 text-left font-normal">
+                    {heading(day, rain)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {hours.map((hour) => (
+                <tr key={hour} className="border-line border-b align-top">
+                  <th scope="row" className="text-soft py-3 text-left font-normal">
+                    {hour % 12 || 12} {hour < 12 ? 'am' : 'pm'}
+                  </th>
+                  {days.map(({ day, rain }) => (
+                    <td
+                      key={day}
+                      className={`border-line border-l px-2 py-2 ${rain ? 'bg-shade' : ''}`}
+                    >
+                      <JobCards key={kind} jobs={jobsAt(day, hour)} onOpen={onOpen} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="space-y-6 md:hidden">
+            {days.map(({ day, rain }) => (
+              <section key={day}>
+                <h2 className="mb-2">{heading(day, rain)}</h2>
+                <JobCards key={kind} jobs={jobsAt(day)} onOpen={onOpen} />
+              </section>
+            ))}
           </div>
-        </div>
-        <ul className="border-line divide-line divide-y border-y">
-          {driven.map((machine) => (
-            <MachineRow key={machine.id} {...{ machine, day, now, onOpen }} />
-          ))}
-        </ul>
-      </section>
-      <ol className="border-line divide-line divide-y border-y md:hidden">
-        {jobs
-          .sort((a, b) => a.block.from.localeCompare(b.block.from))
-          .map(({ block, code }) => (
-            <li key={block.id}>
-              <button
-                type="button"
-                onClick={() => onOpen(block)}
-                className="grid w-full grid-cols-[5.5rem_1fr] gap-x-3 py-3 text-left leading-snug"
-              >
-                <span className="font-medium tabular-nums">{time(block.from)}</span>
-                <span>
-                  <span className="font-medium">
-                    {block.farmer}, {block.village}
-                  </span>{' '}
-                  {isNew(block) && <Tag tone="good">New</Tag>}
-                  <span className="text-soft block">
-                    {code}
-                    {pulled(block, code)} with {block.operator}
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-      </ol>
+        </>
+      )}
     </>
   );
 }
 
-/** The jobs booked a moment ago stand out, so the office sees where they went. */
-function useIsNew() {
-  const tokens = useJustBooked().map((one) => one.token);
-  return (block: CalendarBlock) => tokens.includes(block.token_no ?? 0);
-}
-
-/** ", SD-2" when the tractor pulls something. */
-const pulled = (block: CalendarBlock, code: string) => {
-  const others = block.machines.filter((one) => one !== code).join(', ');
-  return others && `, ${others}`;
-};
-
-/** A tractor or harvester with whoever drives it that day. Each job names the farmer. */
-function MachineRow(props: {
-  machine: CalendarMachine;
-  day: string;
-  now: number;
-  onOpen: (block: CalendarBlock) => void;
-}) {
-  const { machine, ...track } = props;
-  const isNew = useIsNew();
-  const drivers = new Set(machine.blocks.flatMap((block) => block.operator ?? []));
+/** Who and where first, because that is what a caller asks about. The machine is one tap away. */
+function JobCards(props: { jobs: CalendarBlock[]; onOpen: (block: CalendarBlock) => void }) {
+  const { jobs, onOpen } = props;
+  const justBooked = useJustBooked().map((one) => one.token);
+  const isNew = (job: CalendarBlock) => justBooked.includes(job.token_no ?? 0);
+  const [all, setAll] = useState(false);
+  // One hidden job would take as much room as the button that shows it.
+  const folded = !all && jobs.length > SHOWN_AT_ONCE + 1;
+  const shown = folded ? jobs.filter((job, i) => i < SHOWN_AT_ONCE || isNew(job)) : jobs;
   return (
-    <li className="grid grid-cols-[10rem_1fr] items-center gap-x-4 py-1.5">
-      <div className="leading-snug">
-        <p className="font-medium">{machine.code}</p>
-        <p className="text-soft truncate text-sm">{[...drivers].join(', ') || 'Free'}</p>
-      </div>
-      <DayTrack
-        {...track}
-        blocks={machine.blocks}
-        isNew={isNew}
-        detail={(block) => `${block.farmer}${pulled(block, machine.code)}`}
-      />
-    </li>
+    <ul className="space-y-1.5">
+      {shown.map((job) => (
+        <li key={job.id}>
+          <button
+            type="button"
+            onClick={() => onOpen(job)}
+            className={`w-full rounded-lg border-l-4 px-3 py-1.5 text-left leading-snug ${LOOK[isNew(job) ? 'NEW' : (job.status as JobStatus)] ?? LOOK.PLANNED}`}
+          >
+            <span className="flex justify-between gap-2">
+              <span className="truncate font-medium">{job.farmer}</span>
+              {isNew(job) ? (
+                <Tag tone="good">New</Tag>
+              ) : (
+                job.status !== 'PLANNED' && <Tag>{JOB_STATUS[job.status as JobStatus]}</Tag>
+              )}
+            </span>
+            <span className="text-soft block truncate text-sm">
+              {time(job.from)}, {job.village}, {job.rental}
+            </span>
+          </button>
+        </li>
+      ))}
+      {folded && (
+        <li>
+          <Button look="quiet" onClick={() => setAll(true)}>
+            Show {jobs.length - shown.length} more
+          </Button>
+        </li>
+      )}
+    </ul>
   );
 }
+const LOOK: Partial<Record<JobStatus | 'NEW', string>> = {
+  PLANNED: 'border-leaf bg-leaf-light hover:bg-leaf-light/60',
+  STARTED: 'border-mustard bg-mustard-light',
+  HELD: 'border-line bg-shade',
+  DONE: 'border-line bg-shade',
+  NEW: 'border-leaf bg-leaf-light ring-leaf ring-2',
+};
 
 /** The dialog stays open after saving, to show who moved and where to. */
 function CloseDays(props: {

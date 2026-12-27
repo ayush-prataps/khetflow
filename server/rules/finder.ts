@@ -82,6 +82,38 @@ export function findPlace(work: Work, calendar: Calendar): Place | null {
   return null;
 }
 
+/** The first free start for the whole work inside the hours the farmer gave, or null. */
+export function placeBetween(from: Date, to: Date, work: Work, calendar: Calendar): Place | null {
+  for (let at = quarterHour(+from); at + work.minutes * MINUTE <= +to; at += 15 * MINUTE) {
+    const place = placeAt(new Date(at), work, calendar);
+    if (place) return place;
+  }
+  return null;
+}
+
+/** One day as it really is: when someone could come for this work, and when nobody can. */
+export function busyAndFree(day: string, work: Work, calendar: Calendar) {
+  const opens = quarterHour(Math.max(+atHour(day, DAY_STARTS), +work.earliest));
+  const closes = +atHour(day, DAY_ENDS);
+  const free: { from: number; to: number; free: boolean }[] = [];
+  let startedBefore = false;
+  for (let at = opens; at < closes; at += 15 * MINUTE) {
+    const fits = !!placeAt(new Date(at), work, calendar);
+    const to = at + work.minutes * MINUTE;
+    if (fits && startedBefore) free.at(-1)!.to = to;
+    else if (fits) free.push({ from: at, to, free: true });
+    startedBefore = fits;
+  }
+  const all: typeof free = [];
+  let since = opens;
+  for (const one of [...free, { from: closes, to: closes, free: false }]) {
+    if (one.from > since) all.push({ from: since, to: one.from, free: false });
+    if (one.free) all.push(one);
+    since = Math.max(since, one.to);
+  }
+  return all.map((one) => ({ ...one, from: new Date(one.from), to: new Date(one.to) }));
+}
+
 /** Writes the time down, so the next piece of work sees it as taken. */
 export function takePlace(work: Work, place: Place, calendar: Calendar) {
   const block = {

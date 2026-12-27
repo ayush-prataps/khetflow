@@ -1,15 +1,34 @@
 import { sql } from 'kysely';
 import type { z } from 'zod';
 import type { MachineType } from '@shared/labels.ts';
-import { addDays, atHour, DAY_STARTS, dayOf, DAYS_SHOWN, MOVE_WITHIN_DAYS } from '@shared/days.ts';
+import {
+  addDays,
+  atHour,
+  CALENDAR_DAYS,
+  DAY_ENDS,
+  DAY_STARTS,
+  dayOf,
+  DAYS_SHOWN,
+  MOVE_WITHIN_DAYS,
+} from '@shared/days.ts';
+import { jobMinutes } from '@shared/job.ts';
 import type { awayInput, rainInput } from '@shared/schemas.ts';
-import { now, today } from '../clock.ts';
+import { now } from '../clock.ts';
 import { db, type Db } from '../db.ts';
 import { invalid, notFound } from '../errors.ts';
 import { calledOff, moved } from '../messaging/hindi.ts';
 import { logActivity } from './activity.ts';
 import { staffId, type CurrentUser } from './login.ts';
-import { findPlace, placeAt, takePlace, type Calendar, type Place, type Work } from './finder.ts';
+import {
+  busyAndFree,
+  findPlace,
+  placeAt,
+  placeBetween,
+  takePlace,
+  type Calendar,
+  type Place,
+  type Work,
+} from './finder.ts';
 import { saveMessages, sendWaitingMessages } from './messages.ts';
 import { overdue } from './service.ts';
 
@@ -24,12 +43,9 @@ const MINUTE = 60_000;
 const NOTICE_MINUTES = 60;
 /** A time on screen can still be taken for this long after it was shown. */
 const STILL_TAKEN_MINUTES = 30;
-const SHORTEST_JOB = 30;
 const REASONS = { RAIN: 'Rain', LEAVE: 'Operator away', REPAIR: 'Machine broke down' };
 
 const roundUp = (value: number, step: number) => Math.ceil(value / step) * step;
-const jobMinutes = (acres: number, perAcre: number) =>
-  Math.max(SHORTEST_JOB, roundUp(acres * perAcre, 15));
 const soonest = (asOf: Date) => new Date(roundUp(+asOf + NOTICE_MINUTES * MINUTE, 15 * MINUTE));
 const later = (a: Date, b: Date) => (a > b ? a : b);
 
@@ -146,6 +162,42 @@ export async function timesToChoose(ask: {
   });
 }
 
+/**
+ * What a farmer sees when the wished time is not free: that whole day as it really is,
+ * and the next free time. No names, only busy and free.
+ */
+export async function dayInstead(
+  tx: Db,
+  ask: { rentalTypeId: number; villageId: number; minutes: number; start: Date },
+) {
+  const asOf = now();
+  const day = dayOf(ask.start);
+  const needs = await machinesNeeded(tx);
+  const { calendar } = await readCalendar(tx, asOf);
+  const work: Work = {
+    bookingId: 0,
+    village: ask.villageId,
+    minutes: ask.minutes,
+    needs: needs.get(ask.rentalTypeId) ?? [],
+    earliest: soonest(asOf),
+    lastDay: addDays(day, DAYS_SHOWN - 1),
+  };
+  const rain = await tx
+    .selectFrom('calendar_blocks')
+    .select('id')
+    .where('reason', '=', 'RAIN')
+    .where('starts_at', '<', atHour(day, DAY_ENDS))
+    .where('ends_at', '>', atHour(day, DAY_STARTS))
+    .executeTakeFirst();
+  const next = findPlace({ ...work, earliest: later(work.earliest, ask.start) }, calendar);
+  return {
+    day,
+    rain: !!rain,
+    hours: busyAndFree(day, work, calendar),
+    next: next && next.start,
+  };
+}
+
 async function machinesNeeded(tx: Db) {
   const rows = await tx.selectFrom('rental_type_machines').selectAll().execute();
   return new Map(
@@ -186,14 +238,15 @@ async function workFor(tx: Db, bookingIds: number[]) {
 }
 
 /**
- * Gives new bookings their time. With a chosen start it is that time or none.
+ * Gives new bookings their time. With a chosen start it is that time or none, and with
+ * an end as well, the first free time between the two.
  * Otherwise each gets the first free time from the day on, in the order people asked.
  */
 export async function giveTimes(
   tx: Db,
   user: CurrentUser,
   bookingIds: number[],
-  ask: { from: string; days: number; start?: Date },
+  ask: { from: string; days: number; start?: Date; end?: Date },
 ) {
   const asOf = now();
   const [work, { calendar, names }] = [await workFor(tx, bookingIds), await readCalendar(tx, asOf)];
@@ -206,11 +259,14 @@ export async function giveTimes(
       lastDay: addDays(ask.from, ask.days - 1),
     };
     const inTime = ask.start && +ask.start >= +asOf + STILL_TAKEN_MINUTES * MINUTE;
-    const place = ask.start
-      ? inTime
-        ? placeAt(ask.start, wanted, calendar)
-        : null
-      : findPlace(wanted, calendar);
+    const place =
+      ask.start && ask.end
+        ? placeBetween(later(ask.start, soonest(asOf)), ask.end, wanted, calendar)
+        : ask.start
+          ? inTime
+            ? placeAt(ask.start, wanted, calendar)
+            : null
+          : findPlace(wanted, calendar);
     if (place) {
       takePlace(wanted, place, calendar);
       await saveTime(tx, user, one.id, place);
@@ -583,14 +639,8 @@ export async function daysFrom(first: string) {
   });
 }
 
-/** Weeks are counted from today, so the days on screen stay put when another one is chosen. */
-const weekWith = (day: string) => {
-  const daysAway = (Date.parse(day) - Date.parse(today())) / 86_400_000;
-  return addDays(today(), Math.floor(daysAway / DAYS_SHOWN) * DAYS_SHOWN);
-};
-
-/** One day of every machine and operator, side by side. */
-export async function calendarDay(day: string) {
+/** Three days of work from one day on, with who and what stands still in them. */
+export async function calendarFrom(day: string) {
   const [machines, operators, blocks, days] = await Promise.all([
     db
       .selectFrom('machines as m')
@@ -631,15 +681,14 @@ export async function calendarDay(day: string) {
         // Drive from the job before it on the same day, by the same machine or operator.
         sql<number>`coalesce(CASE WHEN c.reason = 'JOB' THEN drive_minutes(
           lag(CASE WHEN c.reason = 'JOB' THEN x.village_id END)
-            OVER (PARTITION BY c.machine_id, c.operator_id ORDER BY c.starts_at), x.village_id) END, 0)`.as(
-          'driveMinutes',
-        ),
+            OVER (PARTITION BY c.machine_id, c.operator_id, (c.starts_at AT TIME ZONE 'Asia/Kolkata')::date
+              ORDER BY c.starts_at), x.village_id) END, 0)`.as('driveMinutes'),
       )
-      .where('c.starts_at', '<', atHour(addDays(day, 1), 0))
+      .where('c.starts_at', '<', atHour(addDays(day, CALENDAR_DAYS), 0))
       .where('c.ends_at', '>', atHour(day, 0))
       .orderBy('c.starts_at')
       .execute(),
-    daysFrom(weekWith(day)),
+    daysFrom(day),
   ]);
   const jobs = blocks.map(({ machine_id, operator_id, ...block }) => ({
     ...block,

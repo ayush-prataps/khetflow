@@ -14,7 +14,7 @@ export async function whatIsFree(villageId?: number) {
   const [types, village, tools] = await Promise.all([
     db
       .selectFrom('rental_types')
-      .select(['id', 'code', 'name', 'unit', 'rate_paise'])
+      .select(['id', 'code', 'name', 'unit', 'rate_paise', 'minutes_per_acre'])
       .orderBy('sort_order')
       .execute(),
     villageId ??

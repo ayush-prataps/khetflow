@@ -1,3 +1,5 @@
+import type { DayInstead } from './types.ts';
+
 /** An error from our server, with a message that can be shown as it is. */
 export class ApiError extends Error {
   constructor(
@@ -5,6 +7,8 @@ export class ApiError extends Error {
     message: string,
     readonly fields: Record<string, string> = {},
     readonly code?: string,
+    /** When the wished time is not free: that day as it really is. */
+    readonly instead?: DayInstead,
   ) {
     super(message);
   }
@@ -29,6 +33,7 @@ async function call<T>(method: string, path: string, body?: object): Promise<T> 
     data?.message ?? 'The office computer did not answer properly. Please try again.',
     data?.fields,
     data?.code,
+    data?.instead,
   );
 }
 

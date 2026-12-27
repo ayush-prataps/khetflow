@@ -70,7 +70,7 @@ Five users, fixed from the start. All use the same login page, and the server de
 | Owner | Password | Every manager screen, plus Staff, changing prices, bigha sizes and agreed rates, adding and removing machines, deleting a group, the diesel price, and Business: numbers, operator pay, loans and subsidy |
 | Operator (phone) | Password | My jobs, Job sheet, Machine broke down, Take payment |
 | Mechanic (phone) | Password | One page: broken now, service, spare parts |
-| Farmer (phone) | 4-digit PIN | One page in Hindi or English: my work, what is free, book, my bill, my messages |
+| Farmer (phone) | 4-digit PIN | Hindi or English, one thing on each screen: my work, book, my bill, my messages |
 | Anyone | Nothing | What is free and who comes when. Names and villages, no phone numbers |
 
 ## Booking and the calendar
@@ -78,8 +78,10 @@ Five users, fixed from the start. All use the same login page, and the server de
 ```mermaid
 flowchart LR
   A[Call, missed call or voice note] --> B[Book: seven days, each with its first free time]
-  F[Farmer's own phone] --> B
+  F[Farmer's own phone] --> D[Book: machine, day, start and end]
   B --> C[Calendar and Hindi message, saved together]
+  D -->|free| C
+  D -->|not free| E[That day's busy and free hours, one tap to take one] --> D
 ```
 
 **Booking is planning.** There is no second step. After "Book" the office lands on the calendar at the day of the job. A note on top says who, when, which machine and which operator, and the new job is marked "Just booked". A sprayer or pump lands on the Tools page in the same way (`client/src/components/JustBooked.tsx`).
@@ -87,6 +89,8 @@ flowchart LR
 **The rule for farmers:** whoever books first chooses first. Nobody already booked is moved for someone else.
 
 - `server/rules/finder.ts` finds the first time on a day when every needed machine and an operator are free, drive time included. Among machines free at that time, a tractor and the operator already on it that day stay together, then the shortest drive wins. It has no database in it: calendar in, times out.
+- **The farmer's own hours:** `placeBetween` takes the first free time inside them. If there is none, the answer is "not free" together with that day's busy and free hours (`dayInstead` in `server/rules/calendar.ts`). Nothing is saved.
+- **The Calendar page** gets three days in one request and shows each job once, sorted by time.
 - Saving takes a lock on the calendar and looks again. If someone else took that time a second earlier, the screen says so and shows the new times.
 - The database has the last word. If our code ever made a mistake, it would refuse the save.
 - Sprayers and pumps have no hours. A farmer books the days, and if none is here the farmer stands in a line, first asked first.

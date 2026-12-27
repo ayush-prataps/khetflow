@@ -17,7 +17,7 @@ npm run demo
 
 Open http://localhost:4000. To use a phone, join the same Wi-Fi and open the second address the command prints.
 
-`db:setup` creates the `khetflow` database with 500 invented farmers in 15 villages. `npm run db:reset` puts the demo data back.
+`db:setup` creates the `khetflow` database with 10,000 invented farmers in 15 villages and 20,000 past jobs. It takes about 20 seconds. `npm run db:reset` puts the demo data back.
 
 ## Demo logins
 

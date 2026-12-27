@@ -2,12 +2,13 @@ import { sql } from 'kysely';
 import type { Crop, Source } from '@shared/labels.ts';
 import { DAYS_SHOWN } from '@shared/days.ts';
 import { acres, count, dayAndTime } from '@shared/format.ts';
+import { jobMinutes } from '@shared/job.ts';
 import { today } from '../clock.ts';
 import { db, type Db } from '../db.ts';
 import { AppError, invalid, notFound } from '../errors.ts';
 import { booked, restBooked, strawBooked } from '../messaging/hindi.ts';
 import { logActivity } from './activity.ts';
-import { dropJob, giveTimes, lockCalendar, timesToChoose } from './calendar.ts';
+import { dayInstead, dropJob, giveTimes, lockCalendar, timesToChoose } from './calendar.ts';
 import { staffId, type CurrentUser } from './login.ts';
 import { saveMessages, sendWaitingMessages } from './messages.ts';
 
@@ -27,6 +28,8 @@ export interface BookingOrder {
   until?: string | null;
   /** The time that was on screen. Without it, everyone gets the first free time from the day on. */
   start?: string | null;
+  /** With this too, the first free time between the two. Farmers choose this way. */
+  end?: string | null;
   families: { farmerId: number; fieldId?: number | null }[];
   /** Set when one person, such as a sarpanch, books for many families. */
   callerPhone?: string;
@@ -64,6 +67,7 @@ export async function createBookings(user: CurrentUser, order: BookingOrder) {
       throw invalid({ fieldId: 'Choose the field' });
 
     const people = await loadFamilies(tx, order.families, rental.id, !isTool);
+    const wished = order.start && order.end && !isTool ? wishedHours(order, rental, people) : null;
     const request = await takeRequest(tx, user, order, order.callerPhone ?? people[0]!.phone);
     const rows = await tx
       .insertInto('bookings')
@@ -97,8 +101,14 @@ export async function createBookings(user: CurrentUser, order: BookingOrder) {
             from: order.day,
             days: DAYS_SHOWN,
             start: order.start ? new Date(order.start) : undefined,
+            end: wished?.end,
           },
         );
+    if (wished && !times!.get(rows[0]!.id))
+      throw new AppError(409, 'This machine is not free at that time.', {
+        code: 'NOT_FREE',
+        instead: await dayInstead(tx, wished),
+      });
     if (times) stopIfFull([...times.values()], order);
     const turns = isTool ? await toolTurns(tx, rental.id) : null;
 
@@ -152,6 +162,20 @@ export async function createBookings(user: CurrentUser, order: BookingOrder) {
   return saved;
 }
 
+/** The hours a farmer gave must be long enough for the field. */
+function wishedHours(
+  order: BookingOrder,
+  rental: { id: number; minutes_per_acre: number | null },
+  people: { area_acres: number | null; village_id: number | null }[],
+) {
+  const [start, end] = [new Date(order.start!), new Date(order.end!)];
+  const [{ area_acres, village_id }] = people as [(typeof people)[number]];
+  const minutes = jobMinutes(area_acres!, rental.minutes_per_acre!);
+  if (+end - +start < minutes * 60_000)
+    throw invalid({ end: `This field needs ${minutes} minutes. Choose a later end` });
+  return { rentalTypeId: rental.id, villageId: village_id!, minutes, start, end };
+}
+
 function checkDay(day: string) {
   const first = today();
   if (day < first) throw invalid({ day: 'This day has already passed' });
@@ -190,7 +214,8 @@ async function loadFamilies(
       join.onRef('a.group_id', '=', 'f.group_id').on('a.rental_type_id', '=', rentalTypeId),
     )
     .select(['f.id as farmer_id', 'f.name', 'f.phone', 'a.rate_paise as agreed_paise'])
-    .select(['x.id as field_id', 'x.name as field', 'x.area_acres', 'v.name as field_village'])
+    .select(['x.id as field_id', 'x.name as field', 'x.area_acres', 'x.village_id'])
+    .select('v.name as field_village')
     .where(
       'f.id',
       'in',
@@ -201,7 +226,14 @@ async function loadFamilies(
     const rows = found.filter((row) => row.farmer_id === family.farmerId);
     if (!rows.length) throw notFound('farmer');
     if (!needsField)
-      return { ...rows[0]!, field_id: null, field: null, area_acres: null, field_village: null };
+      return {
+        ...rows[0]!,
+        field_id: null,
+        field: null,
+        area_acres: null,
+        village_id: null,
+        field_village: null,
+      };
     const match = rows.find((row) => row.field_id === family.fieldId);
     if (!match) throw new AppError(400, `That field does not belong to ${rows[0]!.name}.`);
     return match;

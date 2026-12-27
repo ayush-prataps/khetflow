@@ -213,15 +213,13 @@ describe('a machine over its service hours', () => {
         .where('j.status', '=', 'PLANNED')
         .executeTakeFirstOrThrow()
     ).code;
-  const offered = async (as: Person, path: string, fieldId: number) =>
+  const offered = async (fieldId: number) =>
     (
-      await as(
+      await manager(
         'GET',
-        `${path}?rentalTypeId=${RENTAL.HARVESTER}&fieldId=${fieldId}&from=${inDays(1)}`,
+        `/times?rentalTypeId=${RENTAL.HARVESTER}&fieldId=${fieldId}&from=${inDays(1)}`,
       )
-    ).body.map(
-      (one: { free: { machines?: string[] } | null }) => one.free && (one.free.machines ?? true),
-    );
+    ).body.map((one: { free: { machines: string[] } | null }) => one.free && one.free.machines);
 
   test('cannot be booked by the office, a group or a farmer until it is serviced', async () => {
     const first = await book('Ramesh Patidar', '7000200001', harvest);
@@ -230,15 +228,12 @@ describe('a machine over its service hours', () => {
 
     const second = await book('Suresh Jat', '7000200002', harvest);
     expect(await harvesterOf(second.id)).toBe('HV-2');
-    expect(await offered(manager, '/times', first.fieldId)).toEqual(Array(7).fill(['HV-2']));
+    expect(await offered(first.fieldId)).toEqual(Array(7).fill(['HV-2']));
 
     await runOver(HV2);
     const { farmer, ...family } = await logInAsFarmer(manager);
     const order = seedDrill(family, harvest);
-    expect(await offered(manager, '/times', family.fieldId)).toEqual(Array(7).fill(null));
-    expect(await offered(farmer, '/farmer-page/times', family.fieldId)).toEqual(
-      Array(7).fill(null),
-    );
+    expect(await offered(family.fieldId)).toEqual(Array(7).fill(null));
     const { farmerId, fieldId, ...rest } = order;
     const neighbour = await addFarmer(manager, 'Mohan Patel', '7000200003');
     const families = [{ farmerId, fieldId }, neighbour];

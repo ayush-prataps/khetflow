@@ -1,10 +1,10 @@
 import type { z } from 'zod';
-import type { ownBookingInput, timesQuery } from '@shared/schemas.ts';
+import { dayOf } from '@shared/days.ts';
+import type { ownBookingInput } from '@shared/schemas.ts';
 import type { BookingStatus } from '@shared/labels.ts';
 import { db } from '../db.ts';
-import { notFound } from '../errors.ts';
 import { getBill } from './bills.ts';
-import { createBookings, timesForField } from './bookings.ts';
+import { createBookings } from './bookings.ts';
 import { getFarmer } from './farmers.ts';
 import { whatIsFree } from './free.ts';
 import type { CurrentUser } from './login.ts';
@@ -75,33 +75,13 @@ export async function farmerPage(user: CurrentUser) {
   };
 }
 
-export async function ownTimes(user: CurrentUser, ask: z.output<typeof timesQuery>) {
-  await checkOwnField(user, ask.fieldId);
-  // The farmer needs the day and time. Which tractor comes is the office's business.
-  const days = await timesForField(ask);
-  return days.map(({ day, rain, free }) => ({
-    day,
-    rain,
-    free: free && { start: free.start, end: free.end },
-  }));
-}
-
 export async function bookOwn(user: CurrentUser, input: z.output<typeof ownBookingInput>) {
   const { fieldId, ...order } = input;
   const [saved] = await createBookings(user, {
     ...order,
+    day: order.start ? dayOf(order.start) : order.day,
     source: 'FARMER_PAGE',
     families: [{ farmerId: user.id, fieldId }],
   });
   return saved!;
-}
-
-async function checkOwnField(user: CurrentUser, fieldId: number) {
-  const field = await db
-    .selectFrom('fields')
-    .select('id')
-    .where('id', '=', fieldId)
-    .where('farmer_id', '=', user.id)
-    .executeTakeFirst();
-  if (!field) throw notFound('field');
 }

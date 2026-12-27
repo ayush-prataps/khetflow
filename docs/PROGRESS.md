@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 27 December 2026, 07:55, after Ayush's test on the iPhone._
+_Last updated: 27 December 2026, 08:20, after the mentor's last feedback._
 
 ## Now
 Slices 1 to 5 work end to end and are merged into `main` (27 December).
@@ -10,6 +10,11 @@ Slices 1 to 5 work end to end and are merged into `main` (27 December).
 A copy of the project that was running before this needs `npm run db:reset`, because of the new migration 008.
 
 **New since the final test:** a machine over its service hours cannot be booked by anyone until it is serviced (D31). All 170 tests, types and lint pass. No new migration.
+
+**New since then (mentor's last feedback, 27 December, 08:06):** no new migration, all 174 tests pass.
+- **Farmer:** one thing on each screen. Book, search the machine, choose day, start and end. Not free: that day's busy and free hours, one tap to take one (D40).
+- **Calendar:** three days side by side, hours running down, jobs instead of machines (D39).
+- **Data:** 10,000 farmers and 20,000 past jobs. The demo story is unchanged (D41).
 
 **Tested on the real iPhone (27 December, 07:07 to 07:14):** farmer login, operator login, start work, finish work with a photo and a finger signature, and a cash payment. All of it is saved, and the money adds up.
 
@@ -23,7 +28,7 @@ A copy of the project that was running before this needs `npm run db:reset`, bec
 
 ## What Ayush decided from it
 - **Five users from the start:** owner, manager, operator, mechanic, farmer. One login page. Farmers use their phone number and a 4-digit PIN.
-- **500 farmers in 15 villages** in the demo data.
+- **10,000 farmers in 15 villages** in the demo data, 500 of them in the demo story.
 - **Plan is now Calendar.** The day and time are given while booking.
 - **Rain, operator away, breakdown:** only the jobs of those days move, each into free time within 7 days. If there is none, the booking is cancelled and the farmer is told. Nobody else is moved.
 - **Offline entries** on the operator's phone stay.
@@ -37,7 +42,7 @@ A copy of the project that was running before this needs `npm run db:reset`, bec
 - Added: no second tool while one is late; "Service by Mon 28 Dec" worked out from the booked jobs; a photo of the damage.
 
 ## Next
-1. Reset the demo data before presenting, with Ayush's OK: his iPhone test finished one of today's jobs.
+1. After any practice run, reset the demo data before presenting, with Ayush's OK. It takes about 20 seconds.
 2. Stop for direction: rehearse the demo, the video, or an extra idea.
 3. Only if time is left: a real missed call through Exotel. The trial needs an account that only Ayush can open. "Try a missed call" stays as the working way.
 
@@ -63,7 +68,7 @@ A copy of the project that was running before this needs `npm run db:reset`, bec
 - **Calls:** any call saved with just a number. Voice notes can be attached. Repeat missed calls stay one line, at the first time. A call leaves the list only by booking or with a reason.
 - **New booking:** farmer, machine, field, then seven days with the first free time of each. "Book" promises the machine, the operator and the time and writes the Hindi message, all in one step, and opens the calendar at that day with the new job marked.
 - **Many families:** a group or village in one form, all or none, one time after the other.
-- **Calendar:** seven days on top, below one row per tractor or harvester with its operator, drives and jobs. "Rain" and "Operator away" move the jobs of those days and list who got which new time.
+- **Calendar:** three days side by side with every job by the hour, a filter by kind of work, and a box on top for rain, repair, service and operators away. "Rain" and "Operator away" move the jobs of those days and list who got which new time.
 - **Tools:** how many are here, who is waiting in which order, who has one and who is late. Give takes the deposit, take back works out rent, late days, damage and refund.
 - **Machines:** broken ones on top, service by engine hours, spare parts with what to buy, prices. The owner also adds, renames and removes machines.
 - **Bills:** one per farmer per season, with jobs, tools and payments. Those with something left are on top. Take a payment (cash or UPI, all or a part), undo one that was typed wrong, save the day a farmer promised, remind now. Reminders go out by themselves. Nobody types a total.

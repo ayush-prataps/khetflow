@@ -21,7 +21,7 @@ import {
 } from '../components/WhatAndWhen.tsx';
 import { api } from '../lib/api.ts';
 import { dayFromToday, useForm, useLookups, useSave } from '../lib/hooks.ts';
-import type { BookingSaved, FarmerDetail, FreeDay, RequestRow } from '../lib/types.ts';
+import type { BookingSaved, FarmerDetail, RequestRow } from '../lib/types.ts';
 
 const dayTime = (start: string) => `${weekday(start)} ${day(start)}, ${time(start)}`;
 
@@ -123,7 +123,7 @@ function BookingForm(props: {
   const rental = useRental(values.rentalTypeId);
   const agreed = useLookups().data?.groups.find((group) => group.id === farmer.group_id)?.rates;
   const onField = needsField(rental);
-  const times = useTimes<FreeDay>('/times', {
+  const times = useTimes({
     rentalTypeId: onField ? values.rentalTypeId : null,
     fieldId: values.fieldId,
   });
