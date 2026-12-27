@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import { addDays, atHour } from '@shared/days.ts';
-import type { MachineType } from '@shared/labels.ts';
+import { DRIVEN, type MachineType } from '@shared/labels.ts';
 import { toolCharge } from '@shared/tool.ts';
 import { today } from '../../server/clock.ts';
 import { db } from '../../server/db.ts';
@@ -17,6 +17,7 @@ import {
   setReadyOn,
 } from '../../server/rules/upkeep.ts';
 import { asIfAt } from './finished.ts';
+import { meterAtStart, STORY_FARMERS } from './people.ts';
 
 /** Days ago it went out, days until it is due counted from then, and how it came back, if it did. */
 const RENTALS: {
@@ -52,6 +53,7 @@ export async function addToolRentals(manager: CurrentUser) {
     .selectFrom('farmers')
     .select(['id', 'phone'])
     .where('group_id', 'is', null)
+    .where('id', '<=', STORY_FARMERS)
     .orderBy('id')
     .execute();
   const inOrder = [...RENTALS.entries()].sort(([, a], [, b]) => b.out - a.out);
@@ -173,9 +175,7 @@ export async function addUpkeep(manager: CurrentUser) {
         .filter((one) => SINCE_SERVICE[one.code])
         .map((one) => ({
           machine_id: one.id,
-          meter_reading: Math.round(
-            (one.meter ?? 1200 + one.id * 137.5) - SINCE_SERVICE[one.code]!,
-          ),
+          meter_reading: Math.round((one.meter ?? meterAtStart(one.id)) - SINCE_SERVICE[one.code]!),
           labour_paise: 80_000,
           note: 'Oil and filters changed',
           done_by: mechanic.id,
@@ -183,10 +183,15 @@ export async function addUpkeep(manager: CurrentUser) {
         })),
     )
     .execute();
+  await db
+    .updateTable('machines')
+    .set({ service_every_hours: 250 })
+    .where('type', 'in', DRIVEN)
+    .execute();
   const fresh = machines.find((one) => one.code === 'TR-5')!;
   await asIfAt(atHour(addDays(today(), -2), 19), () =>
     serviced(mechanic, fresh.id, {
-      meterReading: fresh.meter ?? 1200 + fresh.id * 137.5,
+      meterReading: fresh.meter ?? meterAtStart(fresh.id),
       parts: [{ partId: partIds.get('Oil filter')!, quantity: 1 }],
       labourRupees: 600,
       note: null,

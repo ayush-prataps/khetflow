@@ -11,6 +11,7 @@ import { saveFile } from '../../server/rules/files.ts';
 import { addDiesel, finishJob, startJob } from '../../server/rules/jobs.ts';
 import type { CurrentUser } from '../../server/rules/login.ts';
 import { operatorPay, payOperator } from '../../server/rules/money-out.ts';
+import { meterAtStart, STORY_FARMERS } from './people.ts';
 
 /** What was booked on each of the last three days, oldest first. */
 const LAST_DAYS = [
@@ -74,6 +75,7 @@ const usualFarmers = () =>
     .where('x.area_acres', '<=', 4)
     // The first half is for the bookings of today and later, so nobody books the same thing twice.
     .where('f.id', '>', 250)
+    .where('f.id', '<=', STORY_FARMERS)
     .orderBy('x.id')
     .execute();
 
@@ -181,7 +183,7 @@ export async function finishPastJobs({ asPlanned = false } = {}) {
     const odd = !asPlanned && i === 4;
     const stuckHours = answer === 'NOT_RIGHT' ? 1 : odd ? 0.5 : 0;
     const acres = Math.round(job.acres! * (i % 3 ? 0.95 : 0.9) * 10) / 10;
-    const meterStart = meters.get(job.machine_id) ?? 1200 + job.machine_id * 137.5;
+    const meterStart = meters.get(job.machine_id) ?? meterAtStart(job.machine_id);
     const ran = Math.round(acres * (job.unit === 'HOUR' ? 0.9 : 0.6) * 10) / 10 + stuckHours;
     const meterEnd = Math.round((meterStart + ran) * 10) / 10;
     meters.set(job.machine_id, meterEnd);
