@@ -11,6 +11,7 @@ import { logActivity } from './activity.ts';
 import { staffId, type CurrentUser } from './login.ts';
 import { findPlace, placeAt, takePlace, type Calendar, type Place, type Work } from './finder.ts';
 import { saveMessages, sendWaitingMessages } from './messages.ts';
+import { overdue } from './service.ts';
 
 /** Time that is lost: to rain, to an operator who is away, or to a broken machine. */
 export type Closure =
@@ -41,10 +42,10 @@ async function readCalendar(tx: Db, asOf: Date) {
   const endOfToday = atHour(dayOf(asOf), 24);
   const [machines, operators, blocks, broken, drives] = await Promise.all([
     tx
-      .selectFrom('machines')
-      .select(['id', 'code', 'type'])
-      .where('active', '=', true)
-      .orderBy('id')
+      .selectFrom('machines as m')
+      .select(['m.id', 'm.code', 'm.type', overdue.as('overdue')])
+      .where('m.active', '=', true)
+      .orderBy('m.id')
       .execute(),
     tx
       .selectFrom('users')
@@ -83,9 +84,10 @@ async function readCalendar(tx: Db, asOf: Date) {
         bookingId: block.booking_id,
       }));
   const calendar: Calendar = {
-    machines: machines.map(({ id, type }) => ({
+    machines: machines.map(({ id, type, overdue }) => ({
       id,
       type: type as MachineType,
+      overdue,
       blocks: [
         ...blocksOf('machine_id', id),
         ...(broken.some((one) => one.machine_id === id)
@@ -591,12 +593,12 @@ const weekWith = (day: string) => {
 export async function calendarDay(day: string) {
   const [machines, operators, blocks, days] = await Promise.all([
     db
-      .selectFrom('machines')
-      .select(['id', 'code', 'name', 'type'])
-      .where('active', '=', true)
+      .selectFrom('machines as m')
+      .select(['m.id', 'm.code', 'm.name', 'm.type', overdue.as('overdue')])
+      .where('m.active', '=', true)
       // Tractors first, also those the owner adds later.
-      .orderBy('type', 'desc')
-      .orderBy('id')
+      .orderBy('m.type', 'desc')
+      .orderBy('m.id')
       .execute(),
     db
       .selectFrom('users')

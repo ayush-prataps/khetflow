@@ -31,12 +31,14 @@ export const useMachines = () =>
 export const useParts = () =>
   useQuery({ queryKey: ['parts'], queryFn: () => api.get<Part[]>('/upkeep/parts') });
 
+/** Over its service hours, so nobody can book it. */
+export const isOverdue = (one: Machine) => one.active && one.overdue;
 const SOON_HOURS = 25;
 /** What the service line says, and how loudly. Null for machines without an engine. */
-export function serviceNote({ service }: Machine) {
+export function serviceNote({ service, overdue }: Machine) {
   if (!service) return null;
   const { hoursLeft, dueOn } = service;
-  if (hoursLeft <= 0)
+  if (overdue)
     return { tone: 'bad' as const, text: `Service ${Math.round(-hoursLeft)} hours over` };
   if (dueOn) return { tone: 'wait' as const, text: `Service by ${weekday(dueOn)} ${day(dueOn)}` };
   if (hoursLeft <= SOON_HOURS)
@@ -273,6 +275,7 @@ export function ServiceList({ machines }: { machines: Machine[] }) {
                 </p>
                 <p className="text-soft text-sm">
                   Meter {one.meter ?? 0}, due at {one.service!.dueAt}
+                  {isOverdue(one) && '. No new bookings until it is serviced'}
                 </p>
               </div>
               <Tag tone={note.tone}>{note.text}</Tag>

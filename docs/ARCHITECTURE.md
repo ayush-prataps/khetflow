@@ -157,7 +157,7 @@ flowchart LR
 
 ## Upkeep
 
-- **Service** goes by the hour meter from the job sheets: last service + 250 hours. The hours of the booked jobs tell the day it will be due.
+- **Service** goes by the hour meter from the job sheets: last service + 250 hours. The hours of the booked jobs tell the day it will be due. Over its hours, the finder leaves the machine out for every new booking. The rule is one query in `server/rules/service.ts`, so the calendar and the Machines page cannot disagree.
 - **Spare parts:** the store is always bought minus used, never typed. Using a part puts its last price on the machine it went into.
 
 ## The operator's phone

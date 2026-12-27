@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 27 December 2026, 03:30, after the final test._
+_Last updated: 27 December 2026, 07:55, after Ayush's test on the iPhone._
 
 ## Now
 Slices 1 to 5 work end to end and are merged into `main` (27 December).
@@ -9,7 +9,11 @@ Slices 1 to 5 work end to end and are merged into `main` (27 December).
 
 A copy of the project that was running before this needs `npm run db:reset`, because of the new migration 008.
 
-**To check on the real iPhone:** the farmer page, the "Listen" button (needs a Hindi voice on the phone), "Machine broke down", "Acres left to do" and "Take payment". They were only checked in a phone-sized browser window on the laptop.
+**New since the final test:** a machine over its service hours cannot be booked by anyone until it is serviced (D31). All 170 tests, types and lint pass. No new migration.
+
+**Tested on the real iPhone (27 December, 07:07 to 07:14):** farmer login, operator login, start work, finish work with a photo and a finger signature, and a cash payment. All of it is saved, and the money adds up.
+
+**Not seen in the data from the iPhone:** a farmer's own booking, "Machine broke down" and "Acres left to do". "Listen" leaves no record, so only Ayush knows.
 
 ## What the mentor said (26 December, for the whole app)
 - Own ideas are welcome where they help in real life, each with a reason.
@@ -25,14 +29,15 @@ A copy of the project that was running before this needs `npm run db:reset`, bec
 - **Offline entries** on the operator's phone stay.
 - **Slice 4 tables:** no list of deposits, and a used part costs the last price paid.
 - **Machines:** the owner adds, renames, removes and brings back.
+- **Service:** a machine over its hours cannot be booked. Jobs promised before stay.
 
 ## Our own choices, still to be confirmed by Ayush
 - "How busy" is shown as days worked, with the hours next to it, not as a share of all hours.
-- Left out: blocking a machine's day for servicing, and correcting the stock by counting.
+- Left out: correcting the stock by counting.
 - Added: no second tool while one is late; "Service by Mon 28 Dec" worked out from the booked jobs; a photo of the damage.
 
 ## Next
-1. Ayush tests on the laptop and the iPhone. Bugs he reports are fixed first.
+1. Reset the demo data before presenting, with Ayush's OK: his iPhone test finished one of today's jobs.
 2. Stop for direction: rehearse the demo, the video, or an extra idea.
 3. Only if time is left: a real missed call through Exotel. The trial needs an account that only Ayush can open. "Try a missed call" stays as the working way.
 
@@ -49,7 +54,7 @@ A copy of the project that was running before this needs `npm run db:reset`, bec
 | 2 Calendar | Done, simplified |
 | 3 Job sheet and bill | Done |
 | 4 Tools and upkeep | Done |
-| 5 Owner | Done, waiting for Ayush's test on the iPhone |
+| 5 Owner | Done |
 | Audit, innovation, freeze, video | Not started |
 
 ## What works

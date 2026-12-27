@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { acres, day, phoneNumber, time, timeAgo, weekday } from '@shared/format.ts';
 import { usualCrop } from '@shared/job.ts';
 import { CROPS, SOURCES, type Source } from '@shared/labels.ts';
@@ -11,6 +11,7 @@ import { Choices, Dialog } from '../components/form.tsx';
 import { useShowBooked } from '../components/JustBooked.tsx';
 import { TimePicker, useTimes } from '../components/TimePicker.tsx';
 import { Button, ButtonLink, ErrorNote, Loaded, PageHeader } from '../components/ui.tsx';
+import { isOverdue, useMachines } from '../components/Upkeep.tsx';
 import {
   needsField,
   price,
@@ -127,6 +128,9 @@ function BookingForm(props: {
     fieldId: values.fieldId,
   });
   const free = onField ? times.picked?.free : undefined;
+  // Everything but the harvester is pulled or driven by a tractor.
+  const engine = rental?.code === 'HARVESTER' ? 'HARVESTER' : 'TRACTOR';
+  const overdue = useMachines().data?.filter((one) => one.type === engine && isOverdue(one)) ?? [];
   const showBooked = useShowBooked();
   const save = useSave(
     (input: object) => api.post<BookingSaved>('/bookings', input),
@@ -210,7 +214,18 @@ function BookingForm(props: {
             options={CROPS}
             onChange={(crop) => set('crop', crop)}
           />
-          <TimePicker times={times} />
+          <div>
+            <TimePicker times={times} />
+            {overdue.length > 0 && (
+              <p className="bg-mustard-light mt-3 rounded-lg px-4 py-3">
+                {overdue.map((one) => one.code).join(' and ')} cannot be booked until the mechanic
+                has done the service.{' '}
+                <Link to="/machines?show=service" className="text-leaf font-medium">
+                  See the service
+                </Link>
+              </p>
+            )}
+          </div>
         </>
       )}
       {rental && !onField && (

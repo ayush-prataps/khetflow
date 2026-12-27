@@ -4,8 +4,10 @@ import { today } from '../server/clock.ts';
 import { db } from '../server/db.ts';
 import {
   addFarmer,
+  addJob,
   inDays,
   logInAs,
+  logInAsFarmer,
   PHONES,
   RENTAL,
   seedDrill,
@@ -182,6 +184,100 @@ describe('service by engine hours', () => {
       .execute();
     await book('Ramesh Patidar', '7000200001', { day: inDays(2) });
     expect((await machine(TR1)).service.dueOn).toBe(inDays(2));
+  });
+});
+
+describe('a machine over its service hours', () => {
+  const [HV1, HV2] = [14, 15];
+  const harvest = { rentalTypeId: RENTAL.HARVESTER };
+  /** Serviced at 1000. Some days ago its hour meter said 1330: 80 hours over. */
+  async function runOver(machineId: number) {
+    const service = { meterReading: 1000, labourRupees: 800 };
+    await mechanic('POST', `/upkeep/machines/${machineId}/service`, service);
+    const { id } = await addJob(manager, {
+      rental: RENTAL.HARVESTER,
+      machine: machineId,
+      day: inDays(-machineId),
+    });
+    await db.updateTable('jobs').set({ meter_start: 1330 }).where('id', '=', id).execute();
+    expect(await machine(machineId)).toMatchObject({ overdue: true, service: { hoursLeft: -80 } });
+  }
+  const harvesterOf = async (bookingId: number) =>
+    (
+      await db
+        .selectFrom('jobs as j')
+        .innerJoin('calendar_blocks as c', 'c.job_id', 'j.id')
+        .innerJoin('machines as m', 'm.id', 'c.machine_id')
+        .select(['m.code', 'j.planned_start'])
+        .where('j.booking_id', '=', bookingId)
+        .where('j.status', '=', 'PLANNED')
+        .executeTakeFirstOrThrow()
+    ).code;
+  const offered = async (as: Person, path: string, fieldId: number) =>
+    (
+      await as(
+        'GET',
+        `${path}?rentalTypeId=${RENTAL.HARVESTER}&fieldId=${fieldId}&from=${inDays(1)}`,
+      )
+    ).body.map(
+      (one: { free: { machines?: string[] } | null }) => one.free && (one.free.machines ?? true),
+    );
+
+  test('cannot be booked by the office, a group or a farmer until it is serviced', async () => {
+    const first = await book('Ramesh Patidar', '7000200001', harvest);
+    expect(await harvesterOf(first.id)).toBe('HV-1');
+    await runOver(HV1);
+
+    const second = await book('Suresh Jat', '7000200002', harvest);
+    expect(await harvesterOf(second.id)).toBe('HV-2');
+    expect(await offered(manager, '/times', first.fieldId)).toEqual(Array(7).fill(['HV-2']));
+
+    await runOver(HV2);
+    const { farmer, ...family } = await logInAsFarmer(manager);
+    const order = seedDrill(family, harvest);
+    expect(await offered(manager, '/times', family.fieldId)).toEqual(Array(7).fill(null));
+    expect(await offered(farmer, '/farmer-page/times', family.fieldId)).toEqual(
+      Array(7).fill(null),
+    );
+    const { farmerId, fieldId, ...rest } = order;
+    const neighbour = await addFarmer(manager, 'Mohan Patel', '7000200003');
+    const families = [{ farmerId, fieldId }, neighbour];
+    const group = { ...rest, callerPhone: '7000200003', families };
+    const tries = [
+      await manager('POST', '/bookings', order),
+      await manager('POST', '/bookings/group', group),
+      await farmer('POST', '/farmer-page/bookings', order),
+    ];
+    expect(tries.map((one) => [one.status, one.body.code])).toEqual(Array(3).fill([409, 'FULL']));
+
+    // What was promised before stays promised.
+    expect(await harvesterOf(first.id)).toBe('HV-1');
+    const done = { meterReading: 1335, labourRupees: 800 };
+    await mechanic('POST', `/upkeep/machines/${HV1}/service`, done);
+    const booked = await manager('POST', '/bookings', order);
+    expect(booked.status).toBe(201);
+    expect(await harvesterOf(booked.body.id)).toBe('HV-1');
+  });
+
+  test('keeps its own jobs after rain, but takes over none from another machine', async () => {
+    const own = await book('Ramesh Patidar', '7000200001', harvest);
+    await runOver(HV1);
+    const other = await book('Suresh Jat', '7000200002', harvest);
+    await manager('POST', '/calendar/rain', { from: inDays(1), until: inDays(2) });
+    expect([await harvesterOf(own.id), await harvesterOf(other.id)]).toEqual(['HV-1', 'HV-2']);
+    await report(HV2);
+    const { id } = (await machine(HV2)).breakdown;
+    const { body } = await mechanic('POST', `/upkeep/breakdowns/${id}/ready-on`, {
+      readyOn: inDays(4),
+    });
+    expect(body).toMatchObject({ sameTime: 0, moved: [{ bookingId: other.id }] });
+    expect(await harvesterOf(other.id)).toBe('HV-2');
+  });
+
+  test('a machine new to us counts its hours from the first job here', async () => {
+    const { id } = await book('Ramesh Patidar', '7000200001', harvest);
+    await db.updateTable('jobs').set({ meter_start: 4200 }).where('booking_id', '=', id).execute();
+    expect(await machine(HV1)).toMatchObject({ overdue: false, service: { dueAt: 4450 } });
   });
 });
 
