@@ -1,10 +1,13 @@
 import type { z } from 'zod';
-import { dayOf } from '@shared/days.ts';
-import type { ownBookingInput } from '@shared/schemas.ts';
+import { atHour, DAY_STARTS, dayOf } from '@shared/days.ts';
+import { jobMinutes } from '@shared/job.ts';
+import type { ownBookingInput, timesQuery } from '@shared/schemas.ts';
 import type { BookingStatus } from '@shared/labels.ts';
 import { db } from '../db.ts';
+import { notFound } from '../errors.ts';
 import { getBill } from './bills.ts';
 import { createBookings } from './bookings.ts';
+import { dayPlan } from './calendar.ts';
 import { getFarmer } from './farmers.ts';
 import { whatIsFree } from './free.ts';
 import type { CurrentUser } from './login.ts';
@@ -73,6 +76,24 @@ export async function farmerPage(user: CurrentUser) {
     tools,
     bill,
   };
+}
+
+/** From when until when a machine is free for one of the farmer's own fields, on one day. */
+export async function ownDay(user: CurrentUser, ask: z.output<typeof timesQuery>) {
+  const work = await db
+    .selectFrom('fields as x')
+    .innerJoin('rental_types as r', (join) => join.on('r.id', '=', ask.rentalTypeId))
+    .select(['x.village_id', 'x.area_acres', 'r.minutes_per_acre'])
+    .where('x.id', '=', ask.fieldId)
+    .where('x.farmer_id', '=', user.id)
+    .executeTakeFirst();
+  if (!work?.minutes_per_acre) throw notFound('field');
+  return dayPlan(db, {
+    rentalTypeId: ask.rentalTypeId,
+    villageId: work.village_id,
+    minutes: jobMinutes(work.area_acres, work.minutes_per_acre),
+    start: atHour(ask.from, DAY_STARTS),
+  });
 }
 
 export async function bookOwn(user: CurrentUser, input: z.output<typeof ownBookingInput>) {

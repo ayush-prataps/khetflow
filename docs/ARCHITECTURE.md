@@ -81,7 +81,8 @@ flowchart LR
   F[Farmer's own phone] --> D[Book: machine, day, start and end]
   B --> C[Calendar and Hindi message, saved together]
   D -->|free| C
-  D -->|not free| E[That day's busy and free hours, one tap to take one] --> D
+  E[That day's busy and free hours, one tap to take one] --> D
+  D -->|not free| E
 ```
 
 **Booking is planning.** There is no second step. After "Book" the office lands on the calendar at the day of the job. A note on top says who, when, which machine and which operator, and the new job is marked "Just booked". A sprayer or pump lands on the Tools page in the same way (`client/src/components/JustBooked.tsx`).
@@ -89,7 +90,7 @@ flowchart LR
 **The rule for farmers:** whoever books first chooses first. Nobody already booked is moved for someone else.
 
 - `server/rules/finder.ts` finds the first time on a day when every needed machine and an operator are free, drive time included. Among machines free at that time, a tractor and the operator already on it that day stay together, then the shortest drive wins. It has no database in it: calendar in, times out.
-- **The farmer's own hours:** `placeBetween` takes the first free time inside them. If there is none, the answer is "not free" together with that day's busy and free hours (`dayInstead` in `server/rules/calendar.ts`). Nothing is saved.
+- **The farmer's own hours:** `placeBetween` takes the first free time inside them. If there is none, the answer is "not free" and nothing is saved. The day's busy and free hours come from `dayPlan` in `server/rules/calendar.ts`, both before booking and with a "not free".
 - **The Calendar page** gets three days in one request and shows each job once, sorted by time.
 - Saving takes a lock on the calendar and looks again. If someone else took that time a second earlier, the screen says so and shows the new times.
 - The database has the last word. If our code ever made a mistake, it would refuse the save.

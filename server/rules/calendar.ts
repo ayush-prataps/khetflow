@@ -163,10 +163,10 @@ export async function timesToChoose(ask: {
 }
 
 /**
- * What a farmer sees when the wished time is not free: that whole day as it really is,
- * and the next free time. No names, only busy and free.
+ * What a farmer sees while choosing a time, and again if it is taken: that whole day as it
+ * really is, and the next free time. No names, only busy and free.
  */
-export async function dayInstead(
+export async function dayPlan(
   tx: Db,
   ask: { rentalTypeId: number; villageId: number; minutes: number; start: Date },
 ) {

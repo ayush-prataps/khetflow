@@ -8,7 +8,7 @@ import { db, type Db } from '../db.ts';
 import { AppError, invalid, notFound } from '../errors.ts';
 import { booked, restBooked, strawBooked } from '../messaging/hindi.ts';
 import { logActivity } from './activity.ts';
-import { dayInstead, dropJob, giveTimes, lockCalendar, timesToChoose } from './calendar.ts';
+import { dayPlan, dropJob, giveTimes, lockCalendar, timesToChoose } from './calendar.ts';
 import { staffId, type CurrentUser } from './login.ts';
 import { saveMessages, sendWaitingMessages } from './messages.ts';
 
@@ -107,7 +107,7 @@ export async function createBookings(user: CurrentUser, order: BookingOrder) {
     if (wished && !times!.get(rows[0]!.id))
       throw new AppError(409, 'This machine is not free at that time.', {
         code: 'NOT_FREE',
-        instead: await dayInstead(tx, wished),
+        instead: await dayPlan(tx, wished),
       });
     if (times) stopIfFull([...times.values()], order);
     const turns = isTool ? await toolTurns(tx, rental.id) : null;

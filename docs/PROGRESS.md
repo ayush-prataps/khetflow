@@ -11,8 +11,8 @@ A copy of the project that was running before this needs `npm run db:reset`, bec
 
 **New since the final test:** a machine over its service hours cannot be booked by anyone until it is serviced (D31). All 170 tests, types and lint pass. No new migration.
 
-**New since then (mentor's last feedback, 27 December, 08:06):** no new migration, all 174 tests pass.
-- **Farmer:** one thing on each screen. Book, search the machine, choose day, start and end. Not free: that day's busy and free hours, one tap to take one (D40).
+**New since then (mentor's last feedback, 27 December, 08:06):** no new migration, all 175 tests pass.
+- **Farmer:** one thing on each screen. Book, search the machine, choose the day, see from when until when it is free, choose start and end (D40).
 - **Calendar:** three days side by side, hours running down, jobs instead of machines (D39).
 - **Data:** 10,000 farmers and 20,000 past jobs. The demo story is unchanged (D41).
 

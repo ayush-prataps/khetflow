@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Check, Search } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { atHour, DAY_ENDS, DAY_STARTS, dayOf } from '@shared/days.ts';
@@ -6,11 +7,11 @@ import { jobMinutes, usualCrop } from '@shared/job.ts';
 import { ownBookingInput } from '@shared/schemas.ts';
 import { api } from '../lib/api.ts';
 import { dayFromToday, useForm, useSave } from '../lib/hooks.ts';
-import type { BookingSaved, DayInstead, FarmerPageData } from '../lib/types.ts';
+import type { BookingSaved, DayPlan, FarmerPageData } from '../lib/types.ts';
 import { isFound, WORDS, type Words } from '../lib/words.ts';
 import { Back, CallOffice, Spoken } from './FarmerPieces.tsx';
 import { Choices, SelectBox, TextBox } from './form.tsx';
-import { BIG, Button, ErrorNote } from './ui.tsx';
+import { BIG, Button, ErrorNote, Loaded } from './ui.tsx';
 import { ToolDays } from './WhatAndWhen.tsx';
 
 type FreeType = FarmerPageData['free'][number];
@@ -181,6 +182,13 @@ function MachineForm({ data, words, type, onSaved }: FormProps & { data: FarmerP
   const { fieldId, day, start, end } = values;
   const minutes = lengthOf(fieldId);
   const save = useBook(onSaved);
+  const hours = useQuery({
+    queryKey: ['farmer-day', type.id, fieldId, day],
+    queryFn: () =>
+      api.get<DayPlan>(`/farmer-page/day?rentalTypeId=${type.id}&fieldId=${fieldId}&from=${day}`),
+    enabled: !!day,
+    refetchInterval: 30_000,
+  });
   /** A new start or field moves the end along with it. */
   const update = (changes: Partial<typeof values>) => {
     const next = { ...values, ...changes };
@@ -242,6 +250,19 @@ function MachineForm({ data, words, type, onSaved }: FormProps & { data: FarmerP
               onChange={(event) => update({ day: event.target.value })}
               error={errors.day}
             />
+            {day && (
+              <Loaded query={hours} rows={3}>
+                {(plan) => (
+                  <DayHours
+                    // After a "no" this is the newest answer: someone else was quicker.
+                    plan={save.error?.instead ?? plan}
+                    name={words.machine(type.code, type.name)}
+                    {...{ data, words }}
+                    onTake={(at) => update({ day: dayOf(at), start: minutesOf(at) })}
+                  />
+                )}
+              </Loaded>
+            )}
             <div className="grid grid-cols-2 gap-4">
               <SelectBox
                 label={words.start}
@@ -266,12 +287,7 @@ function MachineForm({ data, words, type, onSaved }: FormProps & { data: FarmerP
             <p className="text-soft">{words.needs(words.length(minutes))}</p>
           </div>
           {save.error?.instead ? (
-            <NotFree
-              instead={save.error.instead}
-              name={words.machine(type.code, type.name)}
-              {...{ data, words }}
-              onTake={(at) => update({ day: dayOf(at), start: minutesOf(at) })}
-            />
+            <ErrorNote error={{ message: words.notFree }} />
           ) : (
             <Failed error={save.error} words={words} />
           )}
@@ -284,41 +300,41 @@ function MachineForm({ data, words, type, onSaved }: FormProps & { data: FarmerP
   );
 }
 
-/** One plain sentence, then that whole day: when it is busy and when it is free. */
-function NotFree(props: {
-  instead: DayInstead;
+/** The chosen day from morning to evening: from when until when the machine is free. */
+function DayHours(props: {
+  plan: DayPlan;
   name: string;
   data: FarmerPageData;
   words: Words;
   onTake: (at: string) => void;
 }) {
-  const { instead, name, data, words, onTake } = props;
-  const { day, rain, hours, next } = instead;
+  const { plan, name, data, words, onTake } = props;
+  const { day, rain, hours, next } = plan;
+  const hasFree = hours.some((one) => one.free);
   return (
-    <section role="alert" className="border-brick space-y-3 rounded-xl border p-4">
-      <p className="text-brick text-lg font-semibold">{rain ? words.rainy : words.notFree}</p>
-      {!rain && hours.length > 0 && (
-        <div>
-          <h2 className="mb-1">{words.dayPlan(name, day)}</h2>
-          <ul className="divide-line divide-y">
-            {hours.map((one) => (
-              <li key={one.from} className="flex min-h-12 items-center justify-between gap-3">
-                <span>
-                  {words.clock(one.from)} - {words.clock(one.to)}
-                </span>
-                {one.free ? (
-                  <Button look="plain" onClick={() => onTake(one.from)}>
-                    {words.free}: {words.take}
-                  </Button>
-                ) : (
-                  <span className="text-soft">{words.busy}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+    <section className="border-line space-y-3 rounded-xl border px-4 py-3">
+      <h2>{words.dayPlan(name, day)}</h2>
+      {rain ? (
+        <p className="font-medium">{words.rainy}</p>
+      ) : (
+        <ul className="divide-line divide-y">
+          {hours.map((one) => (
+            <li key={one.from} className="flex min-h-12 items-center justify-between gap-3">
+              <span className={one.free ? 'text-leaf-dark font-medium' : 'text-soft'}>
+                {words.clock(one.from)} - {words.clock(one.to)}
+              </span>
+              {one.free ? (
+                <Button look="plain" onClick={() => onTake(one.from)}>
+                  {words.free}: {words.take}
+                </Button>
+              ) : (
+                <span className="text-soft">{words.busy}</span>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-      {next && !hours.some((one) => one.free) && (
+      {next && !hasFree && (
         <Button look="plain" className={BIG} onClick={() => onTake(next)}>
           {words.next(next)}
         </Button>

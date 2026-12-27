@@ -13,7 +13,7 @@ import type { CurrentUser } from '../../../server/rules/login.ts';
 import type { listMessages } from '../../../server/rules/messages.ts';
 import type { loans, operatorPay, subsidyClaims } from '../../../server/rules/money-out.ts';
 import type { lookups, operators, todayView } from '../../../server/rules/overview.ts';
-import type { calendarFrom, closeAndMove, dayInstead } from '../../../server/rules/calendar.ts';
+import type { calendarFrom, closeAndMove, dayPlan } from '../../../server/rules/calendar.ts';
 import type { farmerPage } from '../../../server/rules/farmer-page.ts';
 import type { publicPage } from '../../../server/rules/free.ts';
 import type { getRequest, listRequests } from '../../../server/rules/requests.ts';
@@ -45,7 +45,7 @@ export type FarmerField = Farmer['fields'][number];
 export type Family = Result<typeof families>[number];
 export type FreeDay = Result<typeof timesForField>[number];
 /** One day in busy and free hours, when the farmer's own time is not free. */
-export type DayInstead = Result<typeof dayInstead>;
+export type DayPlan = Result<typeof dayPlan>;
 export type BookingSaved = Result<typeof createBookings>[number];
 export type MessageList = Result<typeof listMessages>;
 export type Group = Lookups['groups'][number];

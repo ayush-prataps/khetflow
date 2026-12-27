@@ -112,6 +112,9 @@ api.get('/free', async (req, res) => {
 api.get('/farmer-page', farmer, async (req, res) => {
   res.json(await own.farmerPage(req.user!));
 });
+api.get('/farmer-page/day', farmer, async (req, res) => {
+  res.json(await own.ownDay(req.user!, parse(timesQuery, req.query)));
+});
 api.post('/farmer-page/bookings', farmer, async (req, res) => {
   res.status(201).json(await own.bookOwn(req.user!, parse(ownBookingInput, req.body)));
 });
