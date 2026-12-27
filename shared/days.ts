@@ -3,7 +3,9 @@ import { INDIA } from './format.ts';
 /** The working day in hours, the same for every machine and operator. */
 export const DAY_STARTS = 6;
 export const DAY_ENDS = 19;
-/** The Calendar and every choice of a time show this many days side by side. */
+/** The Calendar shows this many days side by side. */
+export const CALENDAR_DAYS = 3;
+/** Every choice of a time looks this many days ahead. */
 export const DAYS_SHOWN = 7;
 /** A job that rain, a breakdown or an absent operator pushes out gets a new time this soon, or none. */
 export const MOVE_WITHIN_DAYS = 7;

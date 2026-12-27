@@ -8,7 +8,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
 | R1 | One system covers request, booking, job, bill and payment | One farmer's page shows fields, bookings, bills, what is left to pay and every message | 1-5 | D |
-| R2 | Holds the farmers and villages of the business, growing soybean and wheat | Demo data has 500 farmers in 15 villages, by Ayush's choice: easier to show. The number is one constant in `db/seed/index.ts` | 1 | D |
+| R2 | Holds the farmers and villages of the business, growing soybean and wheat | Demo data has 10,000 farmers in 15 villages, to show the speed. 500 of them carry the demo story. The number is one constant in `db/seed/history.ts` | 1 | D |
 | R3 | Knows the fleet: 8 tractors, 5 seed drills, 2 harvesters, 2 straw reapers, small tools, 10 operators | Fleet list comes from the database; the owner can change it | 1, 4 | D |
 | R4 | Tractor + rotavator costs ₹1,000 per hour, operator and diesel included | Bill has one hourly line and no diesel line | 3 | D |
 | R5 | Seed drill costs ₹900 per acre and needs a drill, a tractor and an operator | Booking one reserves all three together | 2, 3 | D |
@@ -32,7 +32,7 @@ Status: `-` not started, `P` partly done, `D` done and tested. Slice numbers mat
 
 | ID | Requirement | How we check it | Slice | Status |
 |---|---|---|---|---|
-| R20 | Staff see at a glance which machine and operator is free, and when | Booking shows the first free time on each of seven days. The Calendar shows each tractor and harvester with its operator | 2 | D |
+| R20 | Staff see at a glance which machine and operator is free, and when | Booking shows the first free time on each of seven days, with its machine and operator. The Calendar shows three days of jobs and names every machine or operator that is out | 2 | D |
 | R21 | Drive time between villages is counted | A slot that leaves too little drive time is refused | 2 | D |
 | R22 | A machine is never promised to two farmers at the same time | 30 simultaneous saves of one slot: exactly 1 succeeds | 2 | D |
 | R23 | Bookings are served in a fair order that everyone can see | `/free` shows who comes when and the rule, without a login | 2 | D |

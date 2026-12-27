@@ -1,3 +1,8 @@
+/** The farmers of the demo story come first. Everyone after them is there for the past seasons. */
+export const STORY_FARMERS = 500;
+/** What the hour meters said when this season began. */
+export const meterAtStart = (machineId: number) => 4200 + machineId * 137.5;
+
 // Invented people. Names are common ones; phone numbers run in a plain series.
 export const FIRST_NAMES: string[] = [
   'Ramesh',
@@ -41,6 +46,37 @@ export const FIRST_NAMES: string[] = [
   'Maya',
   'Radha',
 ];
+/** Only for the farmers of the past, so searching for someone in the demo story finds one person. */
+export const OTHER_LAST_NAMES: string[] = [
+  'Mandloi',
+  'Kushwah',
+  'Lodhi',
+  'Gurjar',
+  'Songara',
+  'Parihar',
+  'Tanwar',
+  'Sendhav',
+  'Bhati',
+  'Nagar',
+  'Pawar',
+  'Kaushal',
+  'Bamniya',
+  'Barod',
+  'Gehlot',
+  'Rawat',
+  'Ahirwar',
+  'Vaskel',
+  'Bhabar',
+  'Chandel',
+  'Tomar',
+  'Bundela',
+  'Gurjarwal',
+  'Nayak',
+  'Mourya',
+  'Prajapati',
+  'Lohana',
+];
+
 export const LAST_NAMES: string[] = [
   'Patidar',
   'Choudhary',

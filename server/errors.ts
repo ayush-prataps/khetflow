@@ -7,7 +7,7 @@ export class AppError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    readonly extra: { code?: string; fields?: Record<string, string> } = {},
+    readonly extra: { code?: string; fields?: Record<string, string>; instead?: object } = {},
   ) {
     super(message);
   }

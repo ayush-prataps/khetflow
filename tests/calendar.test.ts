@@ -233,11 +233,16 @@ test('the calendar shows seven days with their jobs and rain', async () => {
     ...[false, true, true],
     ...[false, false, false, false],
   ]);
-  // Choosing another day of the same week does not shift the days on screen.
-  const shown = async (day: string) => (await manager('GET', `/calendar?day=${day}`)).body.days;
-  expect(await shown(inDays(6))).toEqual(days);
-  expect((await shown(inDays(8)))[0].day).toBe(inDays(7));
-  expect((await shown(inDays(-1)))[0].day).toBe(inDays(-7));
+  // The chosen day comes first, and the work of three days is shown.
+  await book(2, { day: inDays(4) });
+  await book(3, { day: inDays(5) });
+  const from = async (day: string) => (await manager('GET', `/calendar?day=${day}`)).body;
+  const shown = await from(inDays(3));
+  expect(shown.days[0].day).toBe(inDays(3));
+  const jobs = shown.machines
+    .filter((one: { type: string }) => one.type === 'TRACTOR')
+    .flatMap((one: { blocks: { reason: string }[] }) => one.blocks);
+  expect(jobs.filter((one: { reason: string }) => one.reason === 'JOB')).toHaveLength(3);
 });
 
 describe('rain', () => {
@@ -363,7 +368,8 @@ describe('an operator goes home', () => {
     expect((await away(driver)).status).toBe(400);
     await manager('POST', '/calendar/operator-back', { operatorId: driver, day: inDays(2) });
     const { body } = await manager('GET', `/calendar?day=${inDays(2)}`);
-    expect(body.operators[0].blocks).toEqual([]);
+    // Only the moved job is left on the calendar, no time away.
+    expect(body.operators[0].blocks).toMatchObject([{ reason: 'JOB' }]);
   });
 });
 

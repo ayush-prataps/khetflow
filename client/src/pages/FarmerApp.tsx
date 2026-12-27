@@ -1,29 +1,28 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { ArrowLeft, Check, Phone, Volume2 } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronRight, Plus } from 'lucide-react';
+import { useSearchParams } from 'react-router';
 import { phoneNumber, rupees } from '@shared/format.ts';
-import { usualCrop } from '@shared/job.ts';
-import { ownBookingInput } from '@shared/schemas.ts';
-import { Choices, Dialog } from '../components/form.tsx';
+import { FarmerBook } from '../components/FarmerBook.tsx';
+import { Back, CallOffice, Spoken } from '../components/FarmerPieces.tsx';
+import { Dialog } from '../components/form.tsx';
 import { Brand, logOut } from '../components/Shell.tsx';
-import { TimePicker, useTimes } from '../components/TimePicker.tsx';
-import { BIG, Button, ErrorNote, Loaded, PhoneMessage, Tag } from '../components/ui.tsx';
-import { ToolDays } from '../components/WhatAndWhen.tsx';
-import type { ApiError } from '../lib/api.ts';
+import { BIG, Button, ErrorNote, Loaded, Tag } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
-import { dayFromToday, useForm, useSave } from '../lib/hooks.ts';
-import type { BookingSaved, FarmerPageData, OwnFreeDay, User } from '../lib/types.ts';
+import { dayFromToday, useSave } from '../lib/hooks.ts';
+import type { FarmerPageData, User } from '../lib/types.ts';
 import { WORDS, type Language, type Words } from '../lib/words.ts';
 
-type FreeType = FarmerPageData['free'][number];
 const LANGUAGE = 'khetflow-language';
+type Screen = 'book' | 'bill' | 'messages';
 
-/** The farmer's whole app: what is booked, what is free, and one way to book it. */
+/** The farmer's whole app. One thing on each screen, and the phone's back button works. */
 export function FarmerApp({ user }: { user: User }) {
   const [language, setLanguage] = useState<Language>(() =>
     localStorage.getItem(LANGUAGE) === 'en' ? 'en' : 'hi',
   );
-  const [booking, setBooking] = useState<FreeType | null>(null);
+  const [address, setAddress] = useSearchParams();
+  const show = address.get('show') as Screen | null;
   const words = WORDS[language];
   const page = useQuery({
     queryKey: ['farmer-page'],
@@ -36,6 +35,7 @@ export function FarmerApp({ user }: { user: User }) {
     localStorage.setItem(LANGUAGE, next);
     setLanguage(next);
   };
+  const home = () => setAddress({});
   return (
     <div lang={language}>
       <header className="border-line flex items-center justify-between gap-2 border-b px-4 py-2">
@@ -52,15 +52,14 @@ export function FarmerApp({ user }: { user: User }) {
       <main className="mx-auto max-w-lg px-4 pt-5 pb-16">
         <Loaded query={page}>
           {(data) =>
-            booking ? (
-              <Book
-                key={booking.id}
-                {...{ data, words }}
-                type={booking}
-                onDone={() => setBooking(null)}
-              />
+            show === 'book' ? (
+              <FarmerBook {...{ data, words }} onDone={home} />
+            ) : show === 'bill' ? (
+              <Bill {...{ data, words }} onBack={home} />
+            ) : show === 'messages' ? (
+              <Messages {...{ data, words }} onBack={home} />
             ) : (
-              <Home {...{ data, words, user }} onBook={setBooking} />
+              <Home {...{ data, words, user }} onOpen={(next) => setAddress({ show: next })} />
             )
           }
         </Loaded>
@@ -74,15 +73,20 @@ interface Props {
   words: Words;
 }
 
+/** What comes next, and one big button. Bill and messages are one tap away. */
 function Home({
   data,
   words,
   user,
-  onBook,
-}: Props & { user: User; onBook: (t: FreeType) => void }) {
+  onOpen,
+}: Props & { user: User; onOpen: (screen: Screen) => void }) {
+  const owed = data.bill ? leftToPay(data.bill) : 0;
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <h1>{words.hello(user.name)}</h1>
+      <Button className={BIG} onClick={() => onOpen('book')}>
+        <Plus className="size-6" aria-hidden /> {words.book}
+      </Button>
       <section>
         <h2 className="mb-2">{words.yourWork}</h2>
         {data.bookings.length || data.tools.length ? (
@@ -108,43 +112,44 @@ function Home({
           <p className="bg-shade rounded-lg px-4 py-3">{words.nothing}</p>
         )}
       </section>
-      <section>
-        <h2>{words.book}</h2>
-        <p className="text-soft mb-2">{words.bookNote}</p>
-        <ul className="space-y-2">
-          {data.free.map((type) => {
-            const isFree = type.unit === 'DAY' || !!type.firstFree;
-            return (
-              <li key={type.id}>
-                <button
-                  type="button"
-                  onClick={() => onBook(type)}
-                  className="border-line hover:bg-shade block w-full rounded-xl border px-4 py-3 text-left"
-                >
-                  <span className="flex justify-between gap-3">
-                    <span className="text-lg font-semibold">
-                      {words.machine(type.code, type.name)}
-                    </span>
-                    <span className="text-soft shrink-0 pt-0.5">
-                      {words.price(type.rate_paise, type.unit)}
-                    </span>
-                  </span>
-                  <span className={isFree ? 'text-leaf-dark' : 'text-soft'}>
-                    {type.unit === 'DAY'
-                      ? words.left(type.toolsLeft ?? 0)
-                      : type.firstFree
-                        ? words.from(type.firstFree)
-                        : words.full}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <ul className="border-line divide-line divide-y border-y">
+        {data.bill && (
+          <LinkRow
+            name={words.bill}
+            note={owed ? `${words.leftToPay} ${rupees(owed)}` : words.allPaid}
+            onOpen={() => onOpen('bill')}
+          />
+        )}
+        {data.messages.length > 0 && (
+          <LinkRow name={words.messages} note="" onOpen={() => onOpen('messages')} />
+        )}
+      </ul>
+      <CallOffice {...{ data, words }} />
+    </div>
+  );
+}
+
+const LinkRow = (props: { name: string; note: string; onOpen: () => void }) => (
+  <li>
+    <button
+      type="button"
+      onClick={props.onOpen}
+      className="hover:bg-shade flex min-h-14 w-full items-center gap-3 text-left"
+    >
+      <span className="flex-1 text-lg font-medium">{props.name}</span>
+      <span className="tabular-nums">{props.note}</span>
+      <ChevronRight className="text-soft size-5" aria-hidden />
+    </button>
+  </li>
+);
+
+function Bill({ data, words, onBack }: Props & { onBack: () => void }) {
+  return (
+    <div>
+      <Back words={words} onBack={onBack} />
+      <h1 className="mb-4">{words.bill}</h1>
       {data.bill && (
-        <section>
-          <h2 className="mb-2">{words.bill}</h2>
+        <>
           <ul className="border-line divide-line divide-y border-y">
             {data.bill.lines.map((line) => (
               <li key={line.id} className="flex justify-between gap-4 py-2">
@@ -159,29 +164,36 @@ function Home({
             ))}
           </ul>
           <Account bill={data.bill} words={words} />
-        </section>
+        </>
       )}
-      {data.messages.length > 0 && (
-        <section>
-          <h2 className="mb-2">{words.messages}</h2>
-          <ul className="space-y-3">
-            {data.messages.map((message) => (
-              <li key={message.id}>
-                <Spoken body={message.body} words={words} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <CallOffice {...{ data, words }} />
     </div>
   );
 }
 
+function Messages({ data, words, onBack }: Props & { onBack: () => void }) {
+  return (
+    <div>
+      <Back words={words} onBack={onBack} />
+      <h1 className="mb-4">{words.messages}</h1>
+      <ul className="space-y-3">
+        {data.messages.map((message) => (
+          <li key={message.id}>
+            <Spoken body={message.body} words={words} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** This bill and whatever is left from the ones before. */
+const leftToPay = (bill: NonNullable<FarmerPageData['bill']>) =>
+  bill.owed_paise + bill.others.reduce((sum, one) => sum + one.owed_paise, 0);
+
 /** What was charged, what was paid and what is left, so nobody has to ask. */
 function Account({ bill, words }: { bill: NonNullable<FarmerPageData['bill']>; words: Words }) {
   const before = bill.others.reduce((sum, one) => sum + one.owed_paise, 0);
-  const owed = bill.owed_paise + before;
+  const owed = leftToPay(bill);
   const rows = [
     [words.total, bill.charged_paise],
     [words.paid, bill.charged_paise - bill.owed_paise],
@@ -205,36 +217,6 @@ function Account({ bill, words }: { bill: NonNullable<FarmerPageData['bill']>; w
         </p>
       )}
     </div>
-  );
-}
-
-const CallOffice = ({ data, words }: Props) =>
-  data.office && (
-    <a
-      href={`tel:${data.office.phone}`}
-      className={`${BIG} border-line hover:bg-shade flex items-center justify-center gap-2 rounded-lg border font-medium`}
-    >
-      <Phone className="size-5" aria-hidden /> {words.call}, {phoneNumber(data.office.phone)}
-    </a>
-  );
-
-/** The phone reads the message out, for farmers who would rather listen. */
-function Spoken({ body, words }: { body: string; words: Words }) {
-  const listen = () => {
-    const speech = new SpeechSynthesisUtterance(body);
-    speech.lang = 'hi-IN';
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(speech);
-  };
-  return (
-    <>
-      <PhoneMessage body={body} />
-      {'speechSynthesis' in window && (
-        <Button look="quiet" onClick={listen}>
-          <Volume2 className="size-5" aria-hidden /> {words.listen}
-        </Button>
-      )}
-    </>
   );
 }
 
@@ -295,116 +277,5 @@ function BookingCard(props: { booking: FarmerPageData['bookings'][number]; words
         </Dialog>
       )}
     </li>
-  );
-}
-
-function Book(props: Props & { type: FreeType; onDone: () => void }) {
-  const { data, words, type, onDone } = props;
-  const isTool = type.unit === 'DAY';
-  const { values, set, change, errors, setErrors, check } = useForm({
-    fieldId: data.fields[0]?.id ?? null,
-    crop: usualCrop(dayFromToday()),
-    day: dayFromToday(),
-    until: dayFromToday(1),
-  });
-  const times = useTimes<OwnFreeDay>('/farmer-page/times', {
-    rentalTypeId: isTool ? null : type.id,
-    fieldId: values.fieldId,
-  });
-  const start = times.picked?.free?.start;
-  const save = useSave((input: object) => api.post<BookingSaved>('/farmer-page/bookings', input));
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const input = check(ownBookingInput, {
-      ...values,
-      rentalTypeId: type.id,
-      ...(isTool ? { fieldId: null, crop: null } : { day: times.picked?.day, start, until: null }),
-    });
-    if (input)
-      save.mutate(input, {
-        onError: (error: ApiError) => {
-          setErrors(error.fields);
-          void times.query.refetch();
-        },
-      });
-  };
-  const name = words.machine(type.code, type.name);
-  if (save.data)
-    return (
-      <div className="space-y-5">
-        <p className="text-leaf-dark flex items-center gap-2 text-2xl font-semibold">
-          <Check className="size-8" aria-hidden /> {words.booked}
-        </p>
-        <Spoken body={save.data.message} words={words} />
-        <Button className={BIG} onClick={onDone}>
-          {words.yourWork}
-        </Button>
-      </div>
-    );
-  return (
-    <>
-      <Button look="quiet" className="-ml-4" onClick={onDone}>
-        <ArrowLeft className="size-5" aria-hidden /> {words.back}
-      </Button>
-      <h1>{name}</h1>
-      <p className="text-soft mb-5">{words.price(type.rate_paise, type.unit)}</p>
-      {!isTool && !data.fields.length ? (
-        <div className="space-y-4">
-          <p>{words.noField}</p>
-          <CallOffice {...{ data, words }} />
-        </div>
-      ) : (
-        <form onSubmit={submit} noValidate className="space-y-6">
-          {isTool ? (
-            <>
-              <ToolDays
-                day={values.day}
-                until={values.until}
-                errors={errors}
-                words={words.tool}
-                onChange={change}
-              />
-              <p className="text-soft">{words.toolNote}</p>
-            </>
-          ) : (
-            <>
-              <Choices
-                label={words.whichField}
-                value={String(values.fieldId)}
-                options={Object.fromEntries(
-                  data.fields.map((field) => [
-                    field.id,
-                    `${field.name}, ${words.acres(field.area_acres)}`,
-                  ]),
-                )}
-                onChange={(id) => set('fieldId', Number(id))}
-              />
-              <Choices
-                label={words.crop}
-                value={values.crop}
-                options={words.crops}
-                onChange={(crop) => set('crop', crop)}
-              />
-              <TimePicker times={times} words={words.times} />
-            </>
-          )}
-          {save.error && (
-            <ErrorNote
-              error={{
-                message:
-                  save.error.code === 'TIME_TAKEN'
-                    ? words.taken
-                    : words === WORDS.en
-                      ? save.error.message
-                      : words.failed,
-              }}
-            />
-          )}
-          <Button type="submit" className={BIG} busy={save.isPending} disabled={!isTool && !start}>
-            {words.bookThis(start)}
-          </Button>
-        </form>
-      )}
-    </>
   );
 }

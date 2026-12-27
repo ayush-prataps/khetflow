@@ -11,6 +11,11 @@ export interface Recorded {
   stuckHours: number;
 }
 
+const SHORTEST_JOB = 30;
+/** How long a field takes, in steps of 15 minutes. */
+export const jobMinutes = (acres: number, perAcre: number) =>
+  Math.max(SHORTEST_JOB, Math.ceil((acres * perAcre) / 15) * 15);
+
 /** Works in whole hundredths, so no decimal ever drifts. Half a paisa rounds up. */
 export function chargeFor(job: Recorded) {
   const hundredths = (value: number) => Math.round(value * 100);

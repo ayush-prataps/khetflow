@@ -1,5 +1,6 @@
 // Input checks used by both the browser and the server.
 import { z } from 'zod';
+import { dayOf } from './days.ts';
 import { chargeFor } from './job.ts';
 
 // Our security header bans code made from text, so Zod must not try it.
@@ -115,7 +116,14 @@ export const bookingInput = wish
   })
   .refine(backAfter, backError);
 /** The farmer books alone. Who they are comes from their login, never from the form. */
-export const ownBookingInput = wish.refine(backAfter, backError);
+export const ownBookingInput = wish
+  // The hours that suit the farmer. The work gets the first free time between them.
+  .extend({ end: chosenStart })
+  .refine(backAfter, backError)
+  .refine(({ start, end }) => !end || (!!start && end > start && dayOf(end) === dayOf(start)), {
+    path: ['end'],
+    message: 'Choose a later time on the same day',
+  });
 
 export const groupBookingInput = z.object({
   requestId: z.coerce.number().int().positive().nullish(),

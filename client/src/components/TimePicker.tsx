@@ -4,28 +4,22 @@ import { CloudRain } from 'lucide-react';
 import { day, time, weekday } from '@shared/format.ts';
 import { api } from '../lib/api.ts';
 import { dayFromToday } from '../lib/hooks.ts';
-import type { FreeDay, OwnFreeDay } from '../lib/types.ts';
+import type { FreeDay } from '../lib/types.ts';
 import { TextBox } from './form.tsx';
 import { Loaded } from './ui.tsx';
-
-/** The office also sees which machines and operator would come. */
-type AnyDay = OwnFreeDay & { free: FreeDay['free'] | OwnFreeDay['free'] };
 
 /**
  * The first free time on each of the next seven days. The earliest is chosen already,
  * so most bookings need no choice at all.
  */
-export function useTimes<Day extends AnyDay>(
-  path: '/times' | '/farmer-page/times',
-  ask: { rentalTypeId: number | null; fieldId: number | null },
-) {
+export function useTimes(ask: { rentalTypeId: number | null; fieldId: number | null }) {
   const [from, setFrom] = useState(dayFromToday());
   const [day, choose] = useState<string | null>(null);
   const { rentalTypeId, fieldId } = ask;
   const query = useQuery({
-    queryKey: ['times', path, rentalTypeId, fieldId, from],
+    queryKey: ['times', rentalTypeId, fieldId, from],
     queryFn: () =>
-      api.get<Day[]>(`${path}?rentalTypeId=${rentalTypeId}&fieldId=${fieldId}&from=${from}`),
+      api.get<FreeDay[]>(`/times?rentalTypeId=${rentalTypeId}&fieldId=${fieldId}&from=${from}`),
     enabled: !!rentalTypeId && !!fieldId && !!from,
     placeholderData: keepPreviousData,
     // Others are booking too.
@@ -36,29 +30,14 @@ export function useTimes<Day extends AnyDay>(
   return { query, from, setFrom, choose, picked };
 }
 
-const ENGLISH = {
-  title: 'When?',
-  hint: 'The first free time on each day. The earliest is already chosen.',
-  today: 'Today',
-  full: 'Full',
-  rain: 'Rain',
-  later: 'Show days from',
-  none: 'Everything is full on these days. Choose a later date.',
-  day: (value: string) => `${weekday(value)} ${day(value)}`,
-  time: (value: string) => time(value),
-};
-export type TimeWords = typeof ENGLISH;
-
-export function TimePicker<Day extends AnyDay>(props: {
-  times: ReturnType<typeof useTimes<Day>>;
-  words?: TimeWords;
-}) {
+export function TimePicker(props: { times: ReturnType<typeof useTimes> }) {
   const { query, from, setFrom, choose, picked } = props.times;
-  const words = props.words ?? ENGLISH;
   return (
     <fieldset>
-      <legend className="mb-1 font-medium">{words.title}</legend>
-      <p className="text-soft mb-2 text-sm">{words.hint}</p>
+      <legend className="mb-1 font-medium">When?</legend>
+      <p className="text-soft mb-2 text-sm">
+        The first free time on each day. The earliest is already chosen.
+      </p>
       <Loaded query={query} rows={2}>
         {(days) => (
           <>
@@ -77,29 +56,33 @@ export function TimePicker<Day extends AnyDay>(props: {
                     onChange={() => choose(one.day)}
                   />
                   <span className="text-sm">
-                    {one.day === dayFromToday() ? words.today : words.day(one.day)}
+                    {one.day === dayFromToday() ? 'Today' : `${weekday(one.day)} ${day(one.day)}`}
                   </span>
                   <span className="flex items-center gap-1 font-semibold">
                     {one.free ? (
-                      words.time(one.free.start)
+                      time(one.free.start)
                     ) : one.rain ? (
                       <>
-                        <CloudRain className="size-4" aria-hidden /> {words.rain}
+                        <CloudRain className="size-4" aria-hidden /> Rain
                       </>
                     ) : (
-                      words.full
+                      'Full'
                     )}
                   </span>
                 </label>
               ))}
             </div>
-            {!picked && <p className="text-brick mt-2">{words.none}</p>}
+            {!picked && (
+              <p className="text-brick mt-2">
+                Everything is full on these days. Choose a later date.
+              </p>
+            )}
           </>
         )}
       </Loaded>
       <div className="mt-3 max-w-56">
         <TextBox
-          label={words.later}
+          label="Show days from"
           type="date"
           min={dayFromToday()}
           value={from}

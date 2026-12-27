@@ -14,11 +14,10 @@ import type { CurrentUser } from '../../server/rules/login.ts';
 import { hashPassword } from '../../server/rules/passwords.ts';
 import { asIfAt, bookLastDays, finishPastJobs, workTheSeason } from './finished.ts';
 import { addLoansAndSubsidy, addPayments } from './money.ts';
-import { FIRST_NAMES, LAST_NAMES, STAFF } from './people.ts';
+import { addPastSeasons } from './history.ts';
+import { FIRST_NAMES, LAST_NAMES, STAFF, STORY_FARMERS } from './people.ts';
 import { DISTRICTS, VILLAGES } from './places.ts';
 import { addToolRentals, addUpkeep } from './store.ts';
-
-const FARMERS = 500;
 
 // The same numbers every time, so the demo is repeatable.
 let state = 20261226;
@@ -53,6 +52,7 @@ export async function seed() {
   await addVillages();
   await addFarmers();
   await addGroups();
+  await addPastSeasons(manager);
   await workTheSeason(manager, owner);
   await bookLastDays(manager);
   await addBookings(manager);
@@ -63,7 +63,13 @@ export async function seed() {
   await addUpkeep(manager);
   await addPayments(manager);
   await addLoansAndSubsidy(owner);
-  console.log(`Demo data is ready: ${FARMERS} farmers in ${VILLAGES.length} villages.`);
+  const { farmers, jobs } = await db
+    .selectNoFrom((eb) => [
+      eb.selectFrom('farmers').select(eb.fn.countAll<number>().as('n')).as('farmers'),
+      eb.selectFrom('jobs').select(eb.fn.countAll<number>().as('n')).as('jobs'),
+    ])
+    .executeTakeFirstOrThrow();
+  console.log(`Demo data is ready: ${farmers} farmers, ${jobs} jobs.`);
 }
 
 async function addStaff() {
@@ -227,7 +233,7 @@ async function addFarmers() {
     .orderBy('v.id')
     .execute();
   const pin_hash = await hashPassword(config.seedPin);
-  const people = Array.from({ length: FARMERS }, (_, i) => {
+  const people = Array.from({ length: STORY_FARMERS }, (_, i) => {
     // The first farmer is Ramesh Patidar of Sanwer, whom the demo follows.
     const [first, last] =
       i === 0 ? [FIRST_NAMES[0]!, LAST_NAMES[0]!] : [pick(FIRST_NAMES), pick(LAST_NAMES)];
@@ -411,6 +417,7 @@ async function addOpenRequests(manager: CurrentUser) {
     .select('phone')
     .where('group_id', 'is', null)
     .where('id', '>', 1)
+    .where('id', '<=', STORY_FARMERS)
     .orderBy('id')
     .execute();
   const known = (i: number) => farmers[(i * 71) % farmers.length]!.phone;

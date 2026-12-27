@@ -40,7 +40,7 @@ Why a booking can have several jobs: **a job is one promise.** If rain or a brea
 | districts | Bigha size | name, acres_per_bigha |
 | **villages** | 15 villages in the demo data | district_id, name, lat, lng |
 | farmer_groups | Groups with an agreed rate | name, village_id, head_farmer_id |
-| **farmers** | 500 farmers in the demo data | name, phone, village_id, group_id, pin_hash |
+| **farmers** | 10,000 farmers in the demo data | name, phone, village_id, group_id, pin_hash |
 | **fields** | Saved once, in acres | farmer_id, village_id, name, area_acres, said_value, said_unit |
 
 ### Work (slices 1-3)

@@ -112,9 +112,6 @@ api.get('/free', async (req, res) => {
 api.get('/farmer-page', farmer, async (req, res) => {
   res.json(await own.farmerPage(req.user!));
 });
-api.get('/farmer-page/times', farmer, async (req, res) => {
-  res.json(await own.ownTimes(req.user!, parse(timesQuery, req.query)));
-});
 api.post('/farmer-page/bookings', farmer, async (req, res) => {
   res.status(201).json(await own.bookOwn(req.user!, parse(ownBookingInput, req.body)));
 });
@@ -239,7 +236,7 @@ api.post('/bookings/:id/cancel', office, async (req, res) => {
 
 // The calendar: who goes where, and when. One press moves the jobs that lost their time
 api.get('/calendar', office, async (req, res) => {
-  res.json(await calendar.calendarDay(parse(dayQuery, req.query).day));
+  res.json(await calendar.calendarFrom(parse(dayQuery, req.query).day));
 });
 api.post('/calendar/rain', office, async (req, res) => {
   const closure = { kind: 'RAIN' as const, ...parse(rainInput, req.body) };
