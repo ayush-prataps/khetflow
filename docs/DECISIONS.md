@@ -261,8 +261,8 @@
 - **Q: What if a machine cannot work?** The box on top names it with the reason: rain, repair, service, or operator away.
 
 ## D40. The farmer chooses from when until when
-- **What:** search for the machine or the work ("buwai" or "कटाई" finds it too), then the day, start and end. The end fills itself in from the size of the field. Free: it is booked. Not free: one sentence, that whole day with its busy and free hours, and one tap to take a free one.
-- **Why:** a farmer plans by the day: water comes at 4, helpers at 8. "Not free" alone would mean a call to the office.
+- **What:** search for the machine or the work ("buwai" or "कटाई" finds it too), then the day, start and end. The end fills itself in from the size of the field. The page always shows from when until when the machine is free on that day, and one tap takes a free time. Not free: one sentence, and nothing is saved.
+- **Why:** a farmer plans by the day: water comes at 4, helpers at 8. Seeing the free hours first saves guessing, and "not free" alone would mean a call to the office.
 - **More hours than needed** are taken as "any time in here", and the first free time inside them is booked.
 - **Refused early, in plain words:** too few hours for the field, the same machine already booked for that field, a field too big for one day, a rainy day.
 - **Q: Whose schedule is shown?** That of the kind of machine: busy means that no seed drill, tractor or operator is left. No names are shown and no machine numbers, because eight tractors are the same to a farmer.

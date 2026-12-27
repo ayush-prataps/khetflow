@@ -127,6 +127,24 @@ describe('a farmer chooses from when until when', () => {
     expect(next > hours(8, 10).start).toBe(true);
   });
 
+  test('the free hours of a day are shown before booking, for own fields only', async () => {
+    await fill();
+    const day = (fieldId: number, as = farmer) =>
+      as(
+        'GET',
+        `/farmer-page/day?rentalTypeId=${RENTAL.HARVESTER}&fieldId=${fieldId}&from=${inDays(1)}`,
+      );
+    const { status, body } = await day(mine.fieldId);
+    expect(status).toBe(200);
+    // The same answer as the refusal gives, so the two can never disagree.
+    const refused = await book({ ...HARVEST, ...hours(8, 10) });
+    expect(body.hours).toEqual(refused.body.instead.hours);
+    expect(body.hours.map((one: { free: boolean }) => one.free)).toContain(true);
+    expect(JSON.stringify(body)).not.toMatch(/Busy Person|HV-/);
+    const other = await addFarmer(manager, 'Suresh Jat', '7000200002');
+    expect((await day(other.fieldId)).status).toBe(404);
+  });
+
   test('a rainy day says so and offers the next dry one', async () => {
     await manager('POST', '/calendar/rain', { from: inDays(1), until: inDays(2) });
     const { status, body } = await book({ ...HARVEST, ...hours(8, 13) });

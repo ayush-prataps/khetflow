@@ -8,7 +8,7 @@ Use two browsers or one private window, so the manager and the farmer are both o
 
 | Time | Who | Scene | What it proves |
 |---|---|---|---|
-| 0:00 | Farmer | Phone number and PIN, in Hindi. "Book a machine", search "कटाई", Combine Harvester. Tomorrow, 8 am: not free, and that day's busy and free hours appear. Tap a free one, Book | A farmer can book alone, in own language, and "no" always comes with a way on |
+| 0:00 | Farmer | Phone number and PIN, in Hindi. "Book a machine", search "कटाई", Combine Harvester. Choose tomorrow: the page shows from when until when it is free. Try 8 am: not free. Tap the free time, Book | A farmer can book alone, in own language, and "no" always comes with a way on |
 | 0:45 | Manager | Calendar, three days side by side: Ramesh's job is there. Tap it: machine, operator and drive time. Farmers: search a name among 10,000 | One calendar, no copying, and quick with real amounts of data |
 | 1:15 | Manager | Calls, "Try a missed call" with any farmer's number. Press Book: village and field are filled in, the first free time is chosen, Book. The calendar opens with the new job marked: tractor, drill, operator, and the Hindi message on top | No call is lost, booking and planning are one step |
 | 2:00 | Manager | "Book for many families", Ajnod Kisan Samuh, Choose all. The agreed ₹850 appears by itself, each family gets its own time. Open `/free`: everyone sees who comes when | Agreed rate; an order nobody can bend |

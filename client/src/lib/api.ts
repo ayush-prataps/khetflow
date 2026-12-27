@@ -1,4 +1,4 @@
-import type { DayInstead } from './types.ts';
+import type { DayPlan } from './types.ts';
 
 /** An error from our server, with a message that can be shown as it is. */
 export class ApiError extends Error {
@@ -8,7 +8,7 @@ export class ApiError extends Error {
     readonly fields: Record<string, string> = {},
     readonly code?: string,
     /** When the wished time is not free: that day as it really is. */
-    readonly instead?: DayInstead,
+    readonly instead?: DayPlan,
   ) {
     super(message);
   }
